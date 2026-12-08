@@ -71,12 +71,17 @@ pub(crate) const KINDS: &[(&str, &str, &str)] = &[
     (
         "FLOW_SUBAGENT_RUN",
         "FLOW_WATCH",
-        "A subagent ran its actions, from a person's manual trigger or an incident of its flow.",
+        "A subagent ran its actions, from a person's manual trigger or an incident on one of its flows.",
     ),
     (
         "FLOW_SUBAGENT_TERMINATED",
         "FLOW_WATCH",
-        "A subagent was terminated because its flow or one of its zones was removed.",
+        "A subagent was terminated because every flow and zone it worked on was removed.",
+    ),
+    (
+        "FLOW_SUBAGENT_MODEL",
+        "FLOW_WATCH",
+        "A subagent's model moved on its ladder: down a tag after quiet days, or back to strong after an incident.",
     ),
     (
         "FLOW_WATCHERS_EVALUATED",
@@ -194,6 +199,7 @@ mod tests {
             include_str!("../flow/agent.rs"),
             include_str!("../flow/watch.rs"),
             include_str!("../flow/subagent.rs"),
+            include_str!("../flow/ladder.rs"),
             include_str!("../cli/flow.rs"),
             include_str!("../hooks/runtime/tools.rs"),
         ]

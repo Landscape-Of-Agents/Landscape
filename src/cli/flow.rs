@@ -2,7 +2,7 @@
 // (revisions: retrace, rewind), reviews it, and approves it, which adds the flow to
 // .crane/governance.yaml and records the trace in the signed flow knowledge (.crane/flows.json).
 // The knowledge holds typed context (queries, metrics, latency, files, notes, links), a priority
-// that routes work to the organization's model tiers, the designated people, the approved tests
+// that routes work to the organization's model tags, the designated people, the approved tests
 // (some required in every release: 'crane flow tests run --required'), and the hard limits on the
 // read-only watchers agents start. Agents ask through their hooks ('crane-request', flow/agent.rs);
 // what they propose waits here for a person ('crane flow proposals'). Every change of the knowledge
@@ -15,11 +15,11 @@ use serde_json::{json, Value};
 use crate::cli::args::Args;
 use crate::cli::protocol::{finish, parse, Response, Status};
 use crate::flow::model::{
-    route, ContextItem, ContextKind, FlowBook, FlowTest, ModelEntry, Person, Priority, Role, Tier,
+    route, ContextItem, ContextKind, FlowBook, FlowTest, ModelEntry, Person, Priority, Role, Tag,
     MAX_CONTEXT, MAX_PEOPLE, MAX_TESTS, MAX_TEXT,
 };
 use crate::flow::watch::{self, Proposal, Watcher};
-use crate::flow::{implement, scenarios, store, subagent, trace};
+use crate::flow::{implement, ladder, scenarios, store, subagent, trace};
 use crate::governance::state::State;
 use crate::governance::workspace::Workspace;
 use crate::trust::require_human;
@@ -43,22 +43,26 @@ pub(crate) const USAGE: &str = "usage:
         [--mock TEXT] [--command TEXT] [--required] | test require ID TEST [--off] | test remove ID TEST
   crane flow tests run [ID] [--required]      (runs the tests' commands; fails when a required one fails)
   crane flow proposals [list] | proposals approve PROPOSAL [--required] | proposals reject PROPOSAL --reason TEXT
-  crane flow subagent add ID --type monitor|incident --purpose TEXT [--checks LIST] [--config JSON|@FILE]
-        | subagent configure WATCHER [--purpose TEXT] [--checks LIST] [--config JSON|@FILE]
+  crane flow subagent add ID|flow:ID|zone:ID --purpose TEXT [--targets flow:A,zone:B] [--checks LIST]
+        [--config JSON|@FILE] | subagent configure WATCHER [--purpose TEXT] [--checks LIST] [--config JSON|@FILE]
+        | subagent travel WATCHER [--to TARGET] [--from TARGET]   (works on other flows or zones)
         | subagent approve|reject|stop WATCHER | subagent trigger WATCHER --reason TEXT [--beyond TARGETS]
-        | subagent list [--all] | subagent prune | subagent catalog
-        (at most 3 per flow, one created by an agent; creating or configuring waits for approval)
+        | subagent list [--all] [--flow ID] | subagent prune | subagent catalog
+        (any flows and zones, at most 3 per flow or zone and one created by an agent; creating,
+        configuring, and travelling wait for approval. Its model starts strong and steps down after
+        quiet days: config models, pinned_model, quiet_days)
   crane flow watch list | watch add | watch edit | watch stop | watch run   (the same subagents)
   crane flow scenarios generate|show ID [--text] | scenarios save ID --file PATH|-
-  crane flow scenarios implement ID [--agent claude|codex|copilot|gemini] [--command LINE]
+  crane flow scenarios implement ID [--agent claude|codex|copilot|gemini] [--model M] [--command LINE]
         [--ids sc_A,sc_B] [--base BRANCH] [--timeout MINUTES] [--no-push] [--no-pull-request]
         (an agent writes the accepted scenarios as tests on a new branch; Crane checks only test
         files changed, commits, pushes, and opens the pull request)
   crane flow incidents
   crane flow limit ID --watchers N | limit --session N
-  crane flow models [list] | models add --provider P --model M --tier frontier|balanced|fast
-        | models remove MODEL | models available MODEL on|off | route ID
-  crane flow routing P0|P1|P2|P3 TIER[,TIER] | routing P0|P1|P2|P3 default
+  crane flow models [list] | models add --provider P --model M [--tag strong|frontier|light]
+        | models tag MODEL strong|frontier|light|none | models remove MODEL
+        | models available MODEL on|off | route ID   (a model has at most one tag)
+  crane flow routing P0|P1|P2|P3 TAG[,TAG] | routing P0|P1|P2|P3 default
   (agents ask through their hooks: 'crane-request help')";
 
 /** Run 'crane flow'
@@ -106,6 +110,7 @@ pub(crate) fn flow(args: &[String]) -> Result<(), String> {
         ["subagent", "approve", ..] => subagent_decide(rest(2), true),
         ["subagent", "reject", ..] => subagent_decide(rest(2), false),
         ["subagent", "trigger", ..] => subagent_trigger(rest(2)),
+        ["subagent", "travel", ..] => subagent_travel(rest(2)),
         ["subagent", "stop", ..] => watch_stop(rest(2)),
         ["subagent", "prune", ..] => subagent_prune(rest(2)),
         ["subagent", "catalog", ..] => subagent_catalog(rest(2)),
@@ -116,6 +121,7 @@ pub(crate) fn flow(args: &[String]) -> Result<(), String> {
         ["models", "add", ..] => models_add(rest(2)),
         ["models", "remove", ..] => models_remove(rest(2)),
         ["models", "available", ..] => models_available(rest(2)),
+        ["models", "tag", ..] => models_tag(rest(2)),
         ["models", "route", ..] => route_flow(rest(2)),
         ["models", ..] => models_list(
             rest(1)
@@ -740,7 +746,7 @@ fn priority(args: &[String]) -> Result<(), String> {
         "{id} is {}{}",
         priority.map_or("without a priority", Priority::name),
         match enforce {
-            Some(true) => "; changes from models outside its tiers need a person",
+            Some(true) => "; changes from models outside its tags need a person",
             Some(false) => "; its routing is guidance only",
             None => "",
         }
@@ -1589,27 +1595,41 @@ fn proposal_decide(args: &[String], approving: bool) -> Result<(), String> {
     finish(&args, response, &[])
 }
 
-/** Run 'crane flow watch list'
+/** Run 'crane flow watch list' (also 'crane flow subagent list'): the subagents of this machine,
+ * each with the flows its targets cover and its model ladder brought up to date first; --flow
+ * keeps those that work on one flow (through a flow or a zone target)
  * Input
     - args: &[String] - options
  * Output
     - Result<(), String>
 */
 fn watch_list(args: &[String]) -> Result<(), String> {
-    let args = parse(args, &[], &["all"])?;
-    let workspace = Workspace::locate()?;
-    let all = watch::watchers(&workspace.trust()?.runtime());
+    let args = parse(args, &["flow"], &["all"])?;
+    let (workspace, _, book) = open()?;
+    let runtime = workspace.trust()?.runtime();
+    // The ladders move with time; when a person lists them, they are brought up to date first. An
+    // agent may run this command through the operator switch, where it must stay read-only, so it
+    // then shows them as the last sync left them
+    if require_human("crane flow subagent list").is_ok() {
+        let _ = ladder::refresh_all(&workspace, &runtime, &book, crate::platform::now_millis());
+    }
+    let all = watch::watchers(&runtime);
+    let flow = args.value("flow");
     let shown = all
         .iter()
-        .filter(|watcher| args.flag("all") || watcher.active)
+        .filter(|watcher| args.flag("all") || watcher.active || subagent::holds_place(watcher))
+        .filter(|watcher| {
+            flow.as_ref()
+                .is_none_or(|flow| watcher.flows.contains(flow) || watcher.flow == *flow)
+        })
         .collect::<Vec<_>>();
     let detail = shown
         .iter()
         .map(|watcher| {
             format!(
-                "  {} on {} ({}) by {}: {}{}",
+                "  {} on {} ({}) by {}: {}{}{}",
                 watcher.watcher_id,
-                watcher.flow,
+                subagent::targets_of(watcher).join(", "),
                 watcher.checks.join(", "),
                 if watcher.created_by == "agent" {
                     format!(
@@ -1620,6 +1640,15 @@ fn watch_list(args: &[String]) -> Result<(), String> {
                     watcher.created_by.clone()
                 },
                 watcher.purpose,
+                watcher
+                    .model
+                    .model
+                    .as_ref()
+                    .map(|model| format!(
+                        " · model {model} ({})",
+                        watcher.model.level.map_or("not started", |tag| tag.name())
+                    ))
+                    .unwrap_or_default(),
                 if watcher.firing.is_empty() {
                     String::new()
                 } else {
@@ -1632,7 +1661,7 @@ fn watch_list(args: &[String]) -> Result<(), String> {
         "flow.watch.list",
         Status::Ok,
         format!(
-            "{} active watcher(s)",
+            "{} active subagent(s)",
             all.iter().filter(|watcher| watcher.active).count()
         ),
     )
@@ -1640,81 +1669,102 @@ fn watch_list(args: &[String]) -> Result<(), String> {
     finish(&args, response, &detail)
 }
 
-/** Run 'crane flow watch add ID' (also 'crane flow subagent add ID'): create a subagent of a
- * subtype, configured within its flow; it waits for a person's approval
+/** Run 'crane flow subagent add TARGET' (also 'crane flow watch add'): create a subagent that works
+ * on a flow (a bare id), a zone (zone:ID), and any more targets given with --targets. Subagents have
+ * no type: it starts with the read-only actions, and --config gives it others. It waits for a
+ * person's approval
  * Input
     - args: &[String] - arguments
  * Output
     - Result<(), String>
 */
 fn watch_add(args: &[String]) -> Result<(), String> {
-    let args = parse(args, &["purpose", "checks", "type", "config"], &[])?;
+    let args = parse(
+        args,
+        &["purpose", "checks", "type", "config", "targets"],
+        &[],
+    )?;
     args.expect_positional(
         1,
-        "crane flow subagent add ID --type monitor|incident --purpose TEXT [--checks LIST] [--config JSON]",
+        "crane flow subagent add ID|flow:ID|zone:ID --purpose TEXT [--targets flow:A,zone:B] [--checks LIST] [--config JSON]",
     )?;
-    let flow = args.positional[0].clone();
+    if args.value("type").is_some() {
+        return Err("subagents have no type any more: give the actions it takes with --config '{\"actions\": [...]}' ('crane flow subagent catalog' lists them)".into());
+    }
+    let mut targets = vec![subagent::target_of(&args.positional[0])];
+    for extra in args
+        .value("targets")
+        .unwrap_or_default()
+        .split(',')
+        .filter(|item| !item.trim().is_empty())
+    {
+        let target = subagent::target_of(extra);
+        if !targets.contains(&target) {
+            targets.push(target);
+        }
+    }
     let (workspace, _, book) = open()?;
-    declared(&workspace, &flow)?;
-    let kind = subagent::parse_subtype(&args.value("type").unwrap_or_default())?;
     let purpose = text(&args, "purpose", "why it exists")?;
-    let checks = match (args.value("checks"), kind.as_str()) {
-        (Some(list), _) => watch_checks(&list)?,
-        (None, "monitor") => watch::CHECKS
+    let checks = match args.value("checks") {
+        Some(list) => watch_checks(&list)?,
+        None => watch::CHECKS
             .iter()
             .map(|check| check.to_string())
             .collect(),
-        (None, _) => Vec::new(),
     };
-    let bounds = subagent::bounds_of(&workspace, &flow)?;
-    let mut config = subagent::default_config(&kind, &flow, &bounds);
+    let bounds = subagent::bounds_of(&workspace, &targets)?;
+    let mut config = subagent::default_config(&targets, &bounds);
     if let Some(patch) = args.value("config") {
         config = subagent::merge(&config, &json_value(&patch)?)?;
     }
-    subagent::check(&kind, &config, &checks, &bounds)?;
+    subagent::check(&config, &checks, &bounds, &book)?;
     // Every address in the configuration must answer before it is kept
     subagent::check_addresses(&config)?;
     let runtime = workspace.trust()?.runtime();
-    let inherited = watch::inherit(&workspace, &book, &flow)?;
+    let inherited = watch::inherit(&workspace, &book, &config.targets)?;
+    let governance = crate::governance::zones::load(&workspace)?;
+    let flows = subagent::covered_flows(&config.targets, &governance);
     let by = crate::platform::actor();
     let now = crate::platform::now_millis();
     let watcher = Watcher {
         watcher_id: watch::new_id("wat")?,
-        flow: flow.clone(),
+        flow: flows.iter().next().cloned().unwrap_or_default(),
+        flows: flows.iter().cloned().collect(),
         purpose: purpose.clone(),
         created_by: by.clone(),
         created_at: now,
         active: false,
         inherited,
         checks: checks.clone(),
-        subtype: kind.clone(),
         status: subagent::PENDING.into(),
         config: config.clone(),
         pending: Some(subagent::PendingChange {
             kind: "create".into(),
             purpose: Some(purpose),
             checks: Some(checks),
-            config,
+            config: config.clone(),
             requested_by: by,
             requested_at: now,
         }),
         ..Watcher::default()
     };
     watch::update_watchers(&runtime, |all| {
-        watch::may_start(&book, all, &flow, None)?;
+        watch::may_start(&book, all, &config.targets, None)?;
         all.push(watcher.clone());
         Ok(())
     })?;
     crate::platform::notes::note(
         "FLOW_WATCHER_STARTED",
-        json!({"flow": flow, "watcher": watcher.watcher_id, "by": "person", "checks": watcher.checks, "subtype": kind}),
+        json!({"flow": watcher.flow, "targets": config.targets, "watcher": watcher.watcher_id, "by": "person", "checks": watcher.checks}),
     );
     let response = Response::new(
         "flow.subagent.add",
         Status::Ok,
         format!(
-            "{kind} subagent {} of {flow} waits for approval (Landscape, or 'crane flow subagent approve {}')",
-            watcher.watcher_id, watcher.watcher_id
+            "subagent {} of {} waits for approval (Landscape, or 'crane flow subagent approve {}')",
+            watcher.watcher_id,
+            config.targets.join(", "),
+            watcher.watcher_id
         ),
     )
     .data(json!({"watcher": watcher}));
@@ -1813,11 +1863,8 @@ fn watch_edit(args: &[String]) -> Result<(), String> {
         .as_ref()
         .map_or(current.config.clone(), |pending| pending.config.clone());
     let base = if base.actions.is_empty() {
-        subagent::default_config(
-            subagent::subtype(&current),
-            &current.flow,
-            &subagent::bounds_of(&workspace, &current.flow)?,
-        )
+        let targets = subagent::targets_of(&current);
+        subagent::default_config(&targets, &subagent::bounds_of(&workspace, &targets)?)
     } else {
         base
     };
@@ -1825,9 +1872,21 @@ fn watch_edit(args: &[String]) -> Result<(), String> {
         Some(patch) => subagent::merge(&base, patch)?,
         None => base,
     };
-    let bounds = subagent::bounds_of(&workspace, &current.flow)?;
+    let book = FlowBook::of(&State::load(&workspace)?)?;
+    let bounds = subagent::bounds_of(&workspace, &config.targets)?;
     let next_checks = checks.clone().unwrap_or_else(|| current.checks.clone());
-    subagent::check(subagent::subtype(&current), &config, &next_checks, &bounds)?;
+    subagent::check(&config, &next_checks, &bounds, &book)?;
+    // A change of targets is a travel: the new flows and zones must have a place for it
+    let travel = config.targets != subagent::targets_of(&current);
+    if travel {
+        subagent::has_room(
+            &book,
+            &watch::watchers(&runtime),
+            &config.targets,
+            current.created_by == "agent",
+            Some(&id),
+        )?;
+    }
     // Every address in the configuration must answer before it is kept
     subagent::check_addresses(&config)?;
     let mut edited = None;
@@ -1836,10 +1895,10 @@ fn watch_edit(args: &[String]) -> Result<(), String> {
             .iter_mut()
             .find(|watcher| watcher.watcher_id == id && subagent::holds_place(watcher))
             .ok_or_else(|| format!("{id} is not a pending or active subagent"))?;
-        let kind = watcher
-            .pending
-            .as_ref()
-            .map_or("configure".to_string(), |pending| pending.kind.clone());
+        let kind = watcher.pending.as_ref().map_or(
+            if travel { "travel" } else { "configure" }.to_string(),
+            |pending| pending.kind.clone(),
+        );
         watcher.pending = Some(subagent::PendingChange {
             kind,
             purpose: purpose.clone(),
@@ -1854,15 +1913,83 @@ fn watch_edit(args: &[String]) -> Result<(), String> {
     let watcher = edited.ok_or("the subagent was not changed")?;
     crate::platform::notes::note(
         "FLOW_WATCHER_EDITED",
-        json!({"flow": watcher.flow, "watcher": id, "by": "person", "checks": next_checks}),
+        json!({"flow": watcher.flow, "watcher": id, "by": "person", "checks": next_checks, "targets": config.targets}),
     );
     let response = Response::new(
         "flow.subagent.configure",
         Status::Ok,
-        format!("the new configuration of {id} is within its flow and waits for approval (Landscape, or 'crane flow subagent approve {id}')"),
+        format!("the new configuration of {id} is within its flows and zones and waits for approval (Landscape, or 'crane flow subagent approve {id}')"),
     )
     .data(json!({"watcher": watcher}));
     finish(&args, response, &[])
+}
+
+/** Run 'crane flow subagent travel WATCHER [--to TARGET] [--from TARGET]': a subagent goes to work
+ * on another flow or zone (--to), leaves one (--from), or both at once (it moves). This is a change
+ * of its targets: the places and bounds are checked, and it waits for a person's approval
+ * Input
+    - args: &[String] - arguments
+ * Output
+    - Result<(), String>
+*/
+fn subagent_travel(args: &[String]) -> Result<(), String> {
+    require_human("crane flow subagent travel")?;
+    let parsed = parse(args, &["to", "from"], &[])?;
+    parsed.expect_positional(
+        1,
+        "crane flow subagent travel WATCHER [--to flow:ID|zone:ID] [--from flow:ID|zone:ID]",
+    )?;
+    let id = parsed.positional[0].clone();
+    let to = parsed.value("to").map(|text| subagent::target_of(&text));
+    let from = parsed.value("from").map(|text| subagent::target_of(&text));
+    if to.is_none() && from.is_none() {
+        return Err("say where it goes (--to) or what it leaves (--from)".into());
+    }
+    let workspace = Workspace::locate()?;
+    let runtime = workspace.trust()?.runtime();
+    let current = watch::watchers(&runtime)
+        .into_iter()
+        .find(|watcher| watcher.watcher_id == id && subagent::holds_place(watcher))
+        .ok_or_else(|| format!("{id} is not a pending or active subagent"))?;
+    let mut targets = current.pending.as_ref().map_or_else(
+        || subagent::targets_of(&current),
+        |pending| pending.config.targets.clone(),
+    );
+    if let Some(from) = &from {
+        if !targets.contains(from) {
+            return Err(format!("{id} does not work on {from}"));
+        }
+        targets.retain(|target| target != from);
+    }
+    if let Some(to) = &to {
+        if targets.contains(to) {
+            return Err(format!("{id} already works on {to}"));
+        }
+        targets.push(to.clone());
+    }
+    if targets.is_empty() {
+        return Err(format!(
+            "{id} would work on nothing; stop it instead ('crane flow subagent stop {id}')"
+        ));
+    }
+    // The same path as a configuration: bounds, places, addresses, then approval
+    let mut forwarded = vec![
+        id,
+        "--config".to_string(),
+        json!({"targets": targets}).to_string(),
+    ];
+    // The options every command takes (output format, request id) carry over
+    for key in crate::cli::protocol::COMMON_KEYS {
+        if let Some(value) = parsed.value(key) {
+            forwarded.extend([format!("--{key}"), value]);
+        }
+    }
+    for flag in crate::cli::protocol::COMMON_FLAGS {
+        if parsed.flag(flag) {
+            forwarded.push(format!("--{flag}"));
+        }
+    }
+    watch_edit(&forwarded)
 }
 
 /** Run 'crane flow subagent approve|reject WATCHER': a person decides a pending creation or
@@ -2001,7 +2128,8 @@ fn subagent_prune(args: &[String]) -> Result<(), String> {
     finish(&args, response, &detail)
 }
 
-/** Run 'crane flow subagent catalog': the subtypes, their actions, and the caps
+/** Run 'crane flow subagent catalog': the actions a subagent may be given, the model tags and
+ * ladder, and the caps
  * Input
     - args: &[String] - arguments
  * Output
@@ -2014,8 +2142,7 @@ fn subagent_catalog(args: &[String]) -> Result<(), String> {
         .iter()
         .map(|action| {
             format!(
-                "  {} · {} (ceiling {}{}): {}",
-                action.subtype,
+                "  {} (ceiling {}{}): {}",
                 action.id,
                 action.ceiling.name(),
                 action
@@ -2030,10 +2157,11 @@ fn subagent_catalog(args: &[String]) -> Result<(), String> {
         "flow.subagent.catalog",
         Status::Ok,
         format!(
-            "subtypes {}; at most {} per flow, {} created by an agent",
-            subagent::SUBTYPES.join(", "),
+            "{} actions; any flows and zones, at most {} per flow or zone, {} created by an agent; models start strong and step down after {} quiet days",
+            subagent::ACTIONS.len(),
             subagent::MAX_PER_FLOW,
-            subagent::MAX_AGENT_PER_FLOW
+            subagent::MAX_AGENT_PER_FLOW,
+            ladder::DEFAULT_QUIET_DAYS
         ),
     )
     .data(catalog);
@@ -2135,12 +2263,12 @@ fn implement_command(args: &[String]) -> Result<(), String> {
     require_human("crane flow scenarios implement")?;
     let args = parse(
         args,
-        &["agent", "command", "ids", "base", "timeout"],
+        &["agent", "command", "ids", "base", "timeout", "model"],
         &["no-push", "no-pull-request"],
     )?;
     args.expect_positional(
         1,
-        "crane flow scenarios implement ID [--agent claude|codex|copilot|gemini] [--command LINE] [--ids LIST] [--base BRANCH] [--timeout MINUTES] [--no-push] [--no-pull-request]",
+        "crane flow scenarios implement ID [--agent claude|codex|copilot|gemini] [--model MODEL] [--command LINE] [--ids LIST] [--base BRANCH] [--timeout MINUTES] [--no-push] [--no-pull-request]",
     )?;
     let flow = args.positional[0].clone();
     let (workspace, _, book) = open()?;
@@ -2170,6 +2298,7 @@ fn implement_command(args: &[String]) -> Result<(), String> {
         push,
         pull_request: push && !args.flag("no-pull-request"),
         timeout: std::time::Duration::from_secs(minutes * 60),
+        model: args.value("model"),
     };
     let report = implement::implement(&workspace, &book, &flow, &options, &|step| {
         eprintln!("crane: {step}");
@@ -2389,7 +2518,7 @@ fn models_list(args: &[String]) -> Result<(), String> {
                 "  {} · {} · {}{}",
                 entry.model,
                 entry.provider,
-                entry.tier.name(),
+                entry.tag.map_or("untagged", |tag| tag.name()),
                 if entry.available {
                     ""
                 } else {
@@ -2398,14 +2527,13 @@ fn models_list(args: &[String]) -> Result<(), String> {
             )
         })
         .chain(Priority::ALL.iter().map(|priority| {
-            let (tiers, chosen) = route(&book, *priority, None);
+            let (tags, chosen) = route(&book, *priority, None);
             format!(
                 "  {} → {} ({})",
                 priority.name(),
                 chosen.map_or("no model", |entry| entry.model.as_str()),
-                tiers
-                    .iter()
-                    .map(|tier| tier.name())
+                tags.iter()
+                    .map(|tag| tag.name())
                     .collect::<Vec<_>>()
                     .join(", ")
             )
@@ -2416,38 +2544,44 @@ fn models_list(args: &[String]) -> Result<(), String> {
         Status::Ok,
         format!("{} model(s)", book.models.len()),
     )
-    .data(json!({"models": book.models, "routing": book.routing}));
+    .data(json!({"models": book.models, "routes": book.routes, "tags": Tag::ALL.iter().map(|tag| tag.name()).collect::<Vec<_>>()}));
     finish(&args, response, &detail)
 }
 
-/** Run 'crane flow models add'
+/** Run 'crane flow models add --provider P --model M [--tag strong|frontier|light]': list a
+ * provider model, with at most one tag (none: listed but never chosen by routing or a subagent)
  * Input
     - args: &[String] - options
  * Output
     - Result<(), String>
 */
 fn models_add(args: &[String]) -> Result<(), String> {
-    let args = parse(args, &["provider", "model", "tier"], &[])?;
+    let args = parse(args, &["provider", "model", "tag", "tier"], &[])?;
+    if args.value("tier").is_some() {
+        return Err("models have tags now, not tiers: --tag strong|frontier|light (frontier was strong, balanced is frontier, fast is light)".into());
+    }
     let workspace = Workspace::locate()?;
     let provider = text(&args, "provider", "claude, codex, gemini, copilot, ...")?;
     let model = text(&args, "model", "the model id")?;
-    let tier = Tier::parse(
-        &args
-            .value("tier")
-            .ok_or("--tier is required (frontier, balanced, or fast)")?,
-    )?;
+    let tag = Tag::parse_optional(&args.value("tag").unwrap_or_default())?;
     for value in [&provider, &model] {
         if value.len() > 80 || value.chars().any(|c| c.is_whitespace()) {
             return Err("a provider and a model are one word each".into());
         }
     }
-    let summary = format!("{model} ({provider}) is {} tier", tier.name());
+    let summary = format!(
+        "{model} ({provider}) is {}",
+        tag.map_or("listed without a tag".to_string(), |tag| format!(
+            "tagged {}",
+            tag.name()
+        ))
+    );
     signed(
         &args,
         &workspace,
         "crane flow models add",
         "flow.models.add",
-        json!({"flow": null, "model": model, "tier": tier.name()}),
+        json!({"flow": null, "model": model, "tag": tag.map(Tag::name)}),
         summary,
         |book| {
             book.models
@@ -2455,9 +2589,49 @@ fn models_add(args: &[String]) -> Result<(), String> {
             book.models.push(ModelEntry {
                 provider,
                 model,
-                tier,
+                tag,
+                tier: None,
                 available: true,
             });
+            Ok(())
+        },
+    )
+}
+
+/** Run 'crane flow models tag MODEL strong|frontier|light|none': give a listed model its one tag,
+ * or take it away
+ * Input
+    - args: &[String] - arguments
+ * Output
+    - Result<(), String>
+*/
+fn models_tag(args: &[String]) -> Result<(), String> {
+    let args = parse(args, &[], &[])?;
+    args.expect_positional(2, "crane flow models tag MODEL strong|frontier|light|none")?;
+    let model = args.positional[0].clone();
+    let tag = Tag::parse_optional(&args.positional[1])?;
+    let workspace = Workspace::locate()?;
+    let summary = format!(
+        "{model} is {}",
+        tag.map_or("untagged".to_string(), |tag| format!(
+            "tagged {}",
+            tag.name()
+        ))
+    );
+    signed(
+        &args,
+        &workspace,
+        "crane flow models tag",
+        "flow.models.tag",
+        json!({"flow": null, "model": model, "tag": tag.map(Tag::name)}),
+        summary,
+        |book| {
+            let entry = book
+                .models
+                .iter_mut()
+                .find(|entry| entry.model.eq_ignore_ascii_case(&model))
+                .ok_or_else(|| format!("{model} is not in the list"))?;
+            entry.tag = tag;
             Ok(())
         },
     )
@@ -2555,17 +2729,17 @@ fn route_flow(args: &[String]) -> Result<(), String> {
         .ok_or_else(|| {
             format!("{flow} has no priority; 'crane flow priority {flow} P0|P1|P2|P3'")
         })?;
-    let (tiers, chosen) = route(&book, priority, None);
+    let (tags, chosen) = route(&book, priority, None);
     let response = Response::new(
         "flow.models.route",
         Status::Ok,
-        format!("{flow} is {} → {}", priority.name(), chosen.map_or("no available model of its tiers".to_string(), |entry| format!("{} ({})", entry.model, entry.provider))),
+        format!("{flow} is {} → {}", priority.name(), chosen.map_or("no available model of its tags".to_string(), |entry| format!("{} ({})", entry.model, entry.provider))),
     )
-    .data(json!({"flow": flow, "priority": priority.name(), "tiers": tiers.iter().map(|tier| tier.name()).collect::<Vec<_>>(), "model": chosen}));
+    .data(json!({"flow": flow, "priority": priority.name(), "tags": tags.iter().map(|tag| tag.name()).collect::<Vec<_>>(), "model": chosen}));
     finish(&args, response, &[])
 }
 
-/** Run 'crane flow routing PRIORITY TIERS|default'
+/** Run 'crane flow routing PRIORITY TAGS|default': the tags a priority may use, best first
  * Input
     - args: &[String] - arguments
  * Output
@@ -2573,13 +2747,13 @@ fn route_flow(args: &[String]) -> Result<(), String> {
 */
 fn routing(args: &[String]) -> Result<(), String> {
     let args = parse(args, &[], &[])?;
-    args.expect_positional(2, "crane flow routing P0|P1|P2|P3 TIER[,TIER]|default")?;
+    args.expect_positional(2, "crane flow routing P0|P1|P2|P3 TAG[,TAG]|default")?;
     let priority = Priority::parse(&args.positional[0])?;
-    let tiers = match args.positional[1].as_str() {
+    let tags = match args.positional[1].as_str() {
         "default" => None,
         list => Some(
             list.split(',')
-                .map(Tier::parse)
+                .map(Tag::parse)
                 .collect::<Result<Vec<_>, _>>()?,
         ),
     };
@@ -2587,11 +2761,10 @@ fn routing(args: &[String]) -> Result<(), String> {
     let summary = format!(
         "{} routes to {}",
         priority.name(),
-        tiers
-            .as_ref()
-            .map_or("its default tiers".to_string(), |tiers| tiers
+        tags.as_ref()
+            .map_or("its default tags".to_string(), |tags| tags
                 .iter()
-                .map(|tier| tier.name())
+                .map(|tag| tag.name())
                 .collect::<Vec<_>>()
                 .join(", "))
     );
@@ -2600,15 +2773,15 @@ fn routing(args: &[String]) -> Result<(), String> {
         &workspace,
         "crane flow routing",
         "flow.routing",
-        json!({"flow": null, "priority": priority.name(), "tiers": tiers.as_ref().map(|tiers| tiers.iter().map(|tier| tier.name()).collect::<Vec<_>>())}),
+        json!({"flow": null, "priority": priority.name(), "tags": tags.as_ref().map(|tags| tags.iter().map(|tag| tag.name()).collect::<Vec<_>>())}),
         summary,
         |book| {
-            match tiers {
-                Some(tiers) => {
-                    book.routing.insert(priority, tiers);
+            match tags {
+                Some(tags) => {
+                    book.routes.insert(priority, tags);
                 }
                 None => {
-                    book.routing.remove(&priority);
+                    book.routes.remove(&priority);
                 }
             }
             Ok(())

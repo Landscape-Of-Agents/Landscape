@@ -1,12 +1,12 @@
 // What agents receive about a flow: its knowledge as text (for 'crane-request flow ID' and, in a
 // shorter form, with each tool call that touches the flow), and the one rule the knowledge adds to
-// decisions: a flow whose priority routes to model tiers, with enforce_model on, holds a call from
-// a model outside those tiers for a person. That rule only tightens; everything else here is
+// decisions: a flow whose priority routes to model tags, with enforce_model on, holds a call from
+// a model outside those tags for a person. That rule only tightens; everything else here is
 // guidance and never authorizes anything.
 
 use std::collections::BTreeSet;
 
-use super::model::{route, tier_of, FlowBook, Priority};
+use super::model::{route, tag_of, FlowBook, Priority};
 use crate::governance::zones::Governance;
 
 /** Longest text of one context item shown with a tool call (characters) */
@@ -36,21 +36,21 @@ fn cut(text: &str, limit: usize) -> String {
     - String
 */
 fn routing_line(book: &FlowBook, priority: Priority, model: Option<&str>) -> String {
-    let (tiers, chosen) = route(book, priority, None);
-    let tiers_text = tiers
+    let (tags, chosen) = route(book, priority, None);
+    let tags_text = tags
         .iter()
-        .map(|tier| tier.name())
+        .map(|tag| tag.name())
         .collect::<Vec<_>>()
         .join(", ");
-    let current = model.map(|model| match tier_of(book, model) {
-        Some(tier) if tiers.contains(&tier) => {
-            format!("; {model} is {} tier, allowed", tier.name())
+    let current = model.map(|model| match tag_of(book, model) {
+        Some(tag) if tags.contains(&tag) => {
+            format!("; {model} is tagged {}, allowed", tag.name())
         }
-        Some(tier) => format!("; {model} is {} tier, not one of these", tier.name()),
-        None => format!("; {model} is not in the organization's model list"),
+        Some(tag) => format!("; {model} is tagged {}, not one of these", tag.name()),
+        None => format!("; {model} has no tag in the organization's model list"),
     });
     format!(
-        "Priority {}: model tiers {tiers_text}{}{}",
+        "Priority {}: model tags {tags_text}{}{}",
         priority.name(),
         chosen
             .map(|entry| format!(" (routed to {} by {})", entry.model, entry.provider))
@@ -300,7 +300,7 @@ pub(crate) fn guidance(
 }
 
 /** The flows among touched entities whose model routing a call breaks: enforce_model is on and
- * the agent's model is not in the routed tiers (an unknown model counts as outside)
+ * the agent's model is not of the routed tags (an unknown or untagged model counts as outside)
  * Input
     - book: &FlowBook - flow knowledge
     - flows: &BTreeSet<String> - touched flow ids
@@ -325,17 +325,17 @@ pub(crate) fn model_findings(
         let Some(priority) = knowledge.priority else {
             continue;
         };
-        let (tiers, _) = route(book, priority, None);
-        let tier = model.and_then(|model| tier_of(book, model));
-        if !tier.is_some_and(|tier| tiers.contains(&tier)) {
+        let (tags, _) = route(book, priority, None);
+        let tag = model.and_then(|model| tag_of(book, model));
+        if !tag.is_some_and(|tag| tags.contains(&tag)) {
             reasons.push(format!(
-                "flow {id} is {} and takes models of the {} tier(s); {} — a person must approve this change",
+                "flow {id} is {} and takes models tagged {}; {} — a person must approve this change",
                 priority.name(),
-                tiers.iter().map(|tier| tier.name()).collect::<Vec<_>>().join(", "),
-                match (model, tier) {
+                tags.iter().map(|tag| tag.name()).collect::<Vec<_>>().join(", "),
+                match (model, tag) {
                     (None, _) => "the agent reported no model".to_string(),
-                    (Some(model), None) => format!("{model} is not in the organization's model list"),
-                    (Some(model), Some(tier)) => format!("{model} is {} tier", tier.name()),
+                    (Some(model), None) => format!("{model} has no tag in the organization's model list"),
+                    (Some(model), Some(tag)) => format!("{model} is tagged {}", tag.name()),
                 }
             ));
         }

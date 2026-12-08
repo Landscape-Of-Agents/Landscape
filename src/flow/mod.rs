@@ -9,8 +9,10 @@
 //   store   - signed changes of the knowledge, and approving a draft into governance.yaml
 //   context - what agents receive about a flow, and the model-routing rule (tighten only)
 //   watch   - read-only watchers (monitoring subagents), incidents, and agents' proposals
-//   subagent - the subtypes (Monitor, Incident), actions, configuration, bounds, approval, and
-//             termination of a flow's subagents
+//   subagent - subagents: one catalog of actions (no types), any flows and zones as targets
+//             (travel between them), bounds, places, approval, and leaving removed targets
+//   ladder  - the model a subagent uses: strong first, a tag lighter after quiet days, back to
+//             strong on an incident; handed to the agent that works for it
 //   actions - the subagent actions that call a service (Datadog, Grafana, Google Meet, on-call,
 //             GitHub pull requests and reviews)
 //   scenarios - test scenarios written from a flow's knowledge for a person to review
@@ -23,6 +25,7 @@ pub(crate) mod actions;
 pub(crate) mod agent;
 pub(crate) mod context;
 pub(crate) mod implement;
+pub(crate) mod ladder;
 pub(crate) mod model;
 pub(crate) mod report;
 pub(crate) mod scenarios;

@@ -3198,16 +3198,18 @@ fails the command, so a release step stops.
 - Response [response_status (OK, FAILED)]
 - Other [tests, passed, failed, required (required tests that did not pass)]
 
-#### F39.6 `FLOW_WATCHER_STARTED`, `FLOW_WATCHER_STOPPED`, `FLOW_WATCHER_EDITED`, `FLOW_WATCHERS_EVALUATED`, `FLOW_SUBAGENT_APPROVED`, `FLOW_SUBAGENT_RUN`, `FLOW_SUBAGENT_TERMINATED`
-A subagent of a flow (a Monitor or an Incident subagent; at most 3 per flow, one created by an
+#### F39.6 `FLOW_WATCHER_STARTED`, `FLOW_WATCHER_STOPPED`, `FLOW_WATCHER_EDITED`, `FLOW_WATCHERS_EVALUATED`, `FLOW_SUBAGENT_APPROVED`, `FLOW_SUBAGENT_RUN`, `FLOW_SUBAGENT_TERMINATED`, `FLOW_SUBAGENT_MODEL`
+A subagent (no type; it works on any flows and zones, at most 3 on each and one created by an
 agent) was created by an agent or a person and waits for approval. Or it stopped; a person asked to
-change its purpose, checks, or configuration ('crane flow subagent configure', requested on DataSea
-by a code owner of .crane/flows.json); a person approved or rejected a pending change in Landscape
-(the bounds are checked again); it ran its actions from a manual trigger or an incident; it was
-terminated because its flow or zone was removed; or the subagents ran their checks (trace drift,
-required tests, denials) without a model.
+change its purpose, checks, configuration, or targets ('crane flow subagent configure' or 'travel',
+requested on DataSea by a code owner of .crane/flows.json); a person approved or rejected a pending
+change in Landscape (the bounds, models, and places are checked again); it ran its actions from a
+manual trigger or an incident, handing over its model; it was terminated because every flow and
+zone it worked on was removed; its model moved on its ladder (a tag down after quiet days, back to
+strong after an incident); or the subagents ran their checks (trace drift, required tests,
+denials) without a model.
 - Response [response_status (OK, FIRING)]
-- Other [watcher, by (agent, person), checks, watchers, incidents]
+- Other [watcher, by (agent, person), checks, targets, flows, watchers, incidents, kind (create, configure, travel, rejected), level (strong, frontier, light), model, why]
 
 #### F39.7 `FLOW_INCIDENT_RAISED`
 A watcher's check started firing, or an agent reported an incident. The flow's designated people

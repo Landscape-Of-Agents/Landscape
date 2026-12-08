@@ -1761,6 +1761,29 @@ fn connection_and_trigger_requests_are_checked() {
             .any(|pair| pair[0] == "--beyond" && pair[1] == "zone:ledger"),
         "{args:?}"
     );
+    // A subagent asked for on DataSea has no type (one a request still carries is ignored), and
+    // may work on more flows and zones, each named flow:ID or zone:ID
+    assert!(check(
+        "flow-watch-add",
+        &json!({"flow": "checkout", "purpose": "watch", "targets": ["ledger"]}),
+        "more eyes"
+    )
+    .unwrap_err()
+    .contains("zone:ID or flow:ID"));
+    let (args, _) = command(
+        "flow-watch-add",
+        &json!({"flow": "checkout", "purpose": "watch", "subtype": "monitor", "targets": ["zone:ledger", "flow:search"]}),
+        "more eyes",
+        "@ana on DataSea, brq_3",
+        "f",
+    )
+    .unwrap();
+    assert!(!args.iter().any(|arg| arg == "--type"), "{args:?}");
+    assert!(
+        args.windows(2)
+            .any(|pair| pair[0] == "--targets" && pair[1] == "zone:ledger,flow:search"),
+        "{args:?}"
+    );
 }
 
 /** The codes validation gives a configuration of a kind

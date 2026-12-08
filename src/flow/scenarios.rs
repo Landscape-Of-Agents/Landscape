@@ -88,6 +88,7 @@ pub(crate) struct Expect {
     - expect: Expect - what it expects
     - accepted: bool - a person accepted it
     - reviewed_by: Option<String> - who accepted it
+    - implementation: Option<Implementation> - the test code an agent wrote for it, once written
 */
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -104,6 +105,34 @@ pub(crate) struct Scenario {
     pub(crate) accepted: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) reviewed_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) implementation: Option<Implementation>,
+}
+
+/** The test code written for a scenario (flow/implement.rs)
+ * Fields
+    - agent: String - the agent profile that wrote it (claude, codex, copilot, gemini)
+    - branch: String - the branch it was committed on
+    - commit: String - the commit
+    - files: Vec<String> - the test files the commit adds or changes
+    - pull_request: Option<String> - the pull request's link, once opened
+    - status: String - OPENED or EXISTS (a pull request), PUSHED (no pull request opened), or
+      COMMITTED (not pushed)
+    - by: String - who started it
+    - at: u64 - Unix milliseconds
+*/
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Implementation {
+    pub(crate) agent: String,
+    pub(crate) branch: String,
+    pub(crate) commit: String,
+    pub(crate) files: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pull_request: Option<String>,
+    pub(crate) status: String,
+    pub(crate) by: String,
+    pub(crate) at: u64,
 }
 
 /** The scenarios file of a flow
@@ -607,6 +636,18 @@ pub(crate) fn to_text(flow: &str, scenarios: &[Scenario]) -> String {
         ));
         for assertion in &expect.assertions {
             out.push_str(&format!("   - {assertion}\n"));
+        }
+        if let Some(done) = &scenario.implementation {
+            out.push_str(&format!(
+                "   written: {} on {} ({}){}\n",
+                done.files.join(", "),
+                done.branch,
+                done.status,
+                done.pull_request
+                    .as_deref()
+                    .map(|link| format!(", {link}"))
+                    .unwrap_or_default()
+            ));
         }
         out.push('\n');
     }

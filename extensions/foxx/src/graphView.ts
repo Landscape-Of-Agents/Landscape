@@ -11,8 +11,10 @@
 // Hover a node for what it is and who is working there, click a zone (or double-click a flow) to
 // open its code, filter the kinds from one menu. Clicking a flow opens a drawer under the graph: its
 // test scenarios as a searchable carousel of cards a person edits, accepts (one by one or all at
-// once), saves to .crane/scenarios, or downloads as text; and its subagents, whose pending
-// creations and configurations a person approves or rejects here.
+// once), saves to .crane/scenarios, or downloads as text, and has the accepted ones written as
+// tests by an agent and raised as a pull request (Crane does it: 'crane flow scenarios
+// implement'); and its subagents, whose pending creations and configurations a person approves or
+// rejects here.
 
 import * as vscode from "vscode";
 
@@ -45,6 +47,11 @@ export interface GraphHost {
   scenarios(flow: string, action: "generate" | "show"): Promise<{ scenarios?: unknown[]; error?: string }>;
   /** Save reviewed scenarios to .crane/scenarios/FLOW.json. */
   saveScenarios(flow: string, scenarios: unknown[]): Promise<RunResult>;
+  /** Save the scenarios, then have an agent write the accepted ones as tests on a new branch and
+   * raise the pull request. */
+  implementTests(flow: string, scenarios: unknown[]): Promise<RunResult & { link?: string }>;
+  /** Open a web link (a pull request) in the browser. */
+  openLink(url: string): Promise<void>;
   /** Ask where to save a text file, and write it. */
   saveText(name: string, text: string): Promise<RunResult>;
   /** A flow's subagents (all states) and the subagent catalog. */
@@ -67,6 +74,7 @@ interface GraphMessage {
   decision?: string;
   scenarios?: unknown[];
   positions?: Positions;
+  url?: string;
 }
 
 /** The governance graph panel (one per window). */
@@ -132,6 +140,16 @@ export class FoxxGraph {
       }
       if (message.type === "saveScenarios" && message.flow && Array.isArray(message.scenarios)) {
         post({ type: "result", op: "save", from: message.flow, to: "", result: await this.host.saveScenarios(message.flow, message.scenarios) });
+        return;
+      }
+      if (message.type === "implementTests" && message.flow && Array.isArray(message.scenarios)) {
+        const result = await this.host.implementTests(message.flow, message.scenarios);
+        const tests = await this.host.scenarios(message.flow, "show");
+        post({ type: "implemented", flow: message.flow, result, scenarios: tests.scenarios, error: tests.error });
+        return;
+      }
+      if (message.type === "openLink" && message.url) {
+        await this.host.openLink(message.url);
         return;
       }
       if (message.type === "saveText" && message.name && typeof message.text === "string") {
@@ -310,6 +328,11 @@ svg.dim .edge-g:not(.lit) { opacity: .15; }
 .track { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 2px 12px 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: thin; }
 .tcard { flex: 0 0 min(420px, 86%); scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); overflow-y: auto; }
 .tcard.accepted { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); }
+.tcard.written { border-style: dashed; }
+.tcard fieldset { display: contents; }
+.tcard .done { font-size: 11.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tcard .done a { color: var(--vscode-textLink-foreground); cursor: pointer; }
+.tcard .rule { font-size: 11px; color: var(--muted); font-style: italic; }
 .tcard header { display: flex; align-items: center; gap: 6px; }
 .tcard .ttitle { flex: 1; min-width: 0; font-weight: 600; padding: 3px 6px; border-radius: 5px; border: 1px solid transparent; background: transparent; }
 .tcard .ttitle:hover, .tcard .ttitle:focus { border-color: var(--line); background: var(--vscode-input-background); }
@@ -852,6 +875,7 @@ let testQuery = "";
 let subagents = [];
 let catalog = null;
 let dirty = false;
+let writing = false;
 const TYPES = ["smoke", "mocked", "integration", "performance", "negative", "contract", "regression"];
 function pickFlow(name) {
   if (picked !== name && dirty && !window.confirm("Leave the unsaved test edits of " + picked + "?")) return;
@@ -888,6 +912,11 @@ function shown() {
   const q = testQuery.trim().toLowerCase();
   return tests.filter((item) => !q || [item.type, item.title, item.description, item.request && item.request.url, item.source].join(" ").toLowerCase().includes(q));
 }
+/** The accepted scenarios an agent can write as tests: not written yet, and not an agent action
+ * (Crane's own rules check those). */
+function ready() {
+  return tests.filter((item) => item.accepted && !item.implementation && (item.request || {}).method !== "AGENT_ACTION");
+}
 function drawTests() {
   const list = shown();
   const accepted = tests.filter((item) => item.accepted).length;
@@ -899,7 +928,8 @@ function drawTests() {
     '<span class="grow"></span>' +
     '<button class="btn" id="test-generate" title="Write scenarios from the flow\\'s context, Bricks, and zones (saved edits are kept)">' + (tests.length ? "Generate again" : "Generate tests") + "</button>" +
     '<button class="btn" id="test-accept-all"' + (tests.length && accepted < tests.length ? "" : " disabled") + ">I accept all…</button>" +
-    '<button class="btn primary" id="test-save"' + (tests.length ? "" : " disabled") + ' title="Save to .crane/scenarios/' + esc(picked) + '.json">Save to repository</button>' +
+    '<button class="btn" id="test-save"' + (tests.length && !writing ? "" : " disabled") + ' title="Save to .crane/scenarios/' + esc(picked) + '.json">Save</button>' +
+    '<button class="btn primary" id="test-write"' + (ready().length && !writing ? "" : " disabled") + ' title="An agent writes the accepted tests on a new branch; Crane commits them and opens the pull request">' + (writing ? "Writing tests…" : "Write " + ready().length + " accepted test" + (ready().length === 1 ? "" : "s") + " → PR") + "</button>" +
     '<button class="btn" id="test-download"' + (tests.length ? "" : " disabled") + ">Download .txt</button></div>";
   const cards = list.length ? '<div class="track" id="track">' + list.map(card).join("") + "</div>"
     : '<div class="tempty"><div>' + (tests.length ? "No test matches the search." : "<b>No test scenarios yet</b><br>Generate them from the flow's starting points, context, Bricks, and zones; then review the values, accept them, and save.") + "</div></div>";
@@ -912,7 +942,13 @@ function card(item) {
   const field = (label, key, value, kind, wide) => '<label' + (wide ? ' class="wide"' : "") + ">" + esc(label) +
     (kind === "area" ? '<textarea data-f="' + key + '" rows="2" spellcheck="false">' + esc(value) + "</textarea>" : '<input data-f="' + key + '"' + (kind === "number" ? ' type="number"' : "") + ' value="' + esc(value) + '" spellcheck="false">') + '<span class="why" hidden></span></label>';
   const outcome = '<label>Expect<select data-f="outcome">' + ["success", "blocked", "within"].map((name) => '<option value="' + name + '"' + (expect.outcome === name ? " selected" : "") + ">" + name + "</option>").join("") + "</select></label>";
-  return '<article class="tcard' + (item.accepted ? " accepted" : "") + '" data-id="' + esc(item.id) + '" aria-label="' + esc(item.type + " test " + item.title) + '">' +
+  const done = item.implementation;
+  const state = done ? (done.pull_request ? "in a pull request" : done.status === "PUSHED" ? "pushed, no pull request yet" : "committed, not pushed") : "";
+  const written = done ? '<div class="done"><span class="pill ok">written</span><span>' + esc(state) + " · " + esc(done.branch) + " · " + esc((done.files || []).join(", ")) + "</span>" +
+    (done.pull_request ? '<a data-link="' + esc(done.pull_request) + '">Open the pull request</a>' : "") + "</div>" : "";
+  const rule = request.method === "AGENT_ACTION" ? '<div class="rule">Checked by Crane\\'s own rules (Bricks panel → Test), so no test code is written for it.</div>' : "";
+  return '<article class="tcard' + (item.accepted ? " accepted" : "") + (done ? " written" : "") + '" data-id="' + esc(item.id) + '" aria-label="' + esc(item.type + " test " + item.title) + '">' +
+    written + rule + "<fieldset" + (done ? " disabled" : "") + ">" +
     '<header><select data-f="type" class="ttype ' + esc(item.type) + '" aria-label="Type">' + TYPES.map((name) => '<option value="' + name + '"' + (item.type === name ? " selected" : "") + ">" + name + "</option>").join("") + "</select>" +
     '<input class="ttitle" data-f="title" value="' + esc(item.title) + '" aria-label="Title">' +
     '<label class="accept" title="Accept this test"><input type="checkbox" data-f="accepted"' + (item.accepted ? " checked" : "") + "> Accepted</label></header>" +
@@ -922,6 +958,7 @@ function card(item) {
     field("Mocks (comma separated)", "mocks", (item.mocks || []).join(", "), "text", true) +
     field("HTTP status", "status", expect.status == null ? "" : String(expect.status), "number") + field("Within ms", "latency", expect.latency_ms == null ? "" : String(expect.latency_ms), "number") + "<span></span>" +
     field("Assertions (one per line)", "assertions", (expect.assertions || []).join(NL), "area", true) + "</div>" +
+    "</fieldset>" +
     '<div class="src">from ' + esc(item.source || "a person") + " · " + esc(item.id) + (item.reviewed_by ? " · reviewed by " + esc(item.reviewed_by) : "") + "</div></article>";
 }
 function parseJsonField(text) {
@@ -938,6 +975,19 @@ function wireTests() {
     if (broken) { openModal("Fix the values first", "A JSON field is not valid; it is outlined in red.", null, null); broken.focus(); return; }
     vscode.postMessage({ type: "saveScenarios", flow: picked, scenarios: tests });
   });
+  $("test-write").addEventListener("click", () => {
+    const broken = document.querySelector(".tgrid .bad");
+    if (broken) { openModal("Fix the values first", "A JSON field is not valid; it is outlined in red.", null, null); broken.focus(); return; }
+    const count = ready().length;
+    openModal("Write " + count + " test" + (count === 1 ? "" : "s") + " and open a pull request?",
+      "Landscape saves these scenarios first. Then the agent chosen in the settings (Landscape: Test Agent) writes the accepted ones as tests, in a separate worktree on a new branch, under Crane's hooks. Crane commits them only if nothing but test files changed, pushes the branch, and opens the pull request. Your checkout is not changed. This can take several minutes.",
+      "Write tests", () => {
+        writing = true; drawTests();
+        say("ok", "Writing tests for " + picked + "… follow the steps in the notification.", 6000);
+        vscode.postMessage({ type: "implementTests", flow: picked, scenarios: tests });
+      });
+  });
+  for (const link of document.querySelectorAll("[data-link]")) link.addEventListener("click", () => vscode.postMessage({ type: "openLink", url: link.dataset.link }));
   $("test-download").addEventListener("click", () => vscode.postMessage({ type: "saveText", name: picked + "-tests.txt", text: asText() }));
   const track = $("track");
   /** Scroll the test cards one card left or right. */
@@ -976,6 +1026,9 @@ function wireTests() {
         const accepted = tests.filter((test) => test.accepted).length;
         if (note) note.textContent = accepted + " of " + tests.length + " accepted · unsaved";
         $("test-accept-all").disabled = accepted === tests.length;
+        const write = $("test-write"), count = ready().length;
+        write.disabled = !count || writing;
+        if (!writing) write.textContent = "Write " + count + " accepted test" + (count === 1 ? "" : "s") + " → PR";
       };
       control.addEventListener(control.tagName === "SELECT" || control.type === "checkbox" ? "change" : "input", update);
     }
@@ -994,6 +1047,7 @@ function asText() {
     if ((item.mocks || []).length) lines.push("   mocks: " + item.mocks.join(", "));
     lines.push("   expect: " + (expect.outcome || "success") + (expect.status ? ", HTTP " + expect.status : "") + (expect.latency_ms ? ", within " + expect.latency_ms + " ms" : ""));
     for (const assertion of expect.assertions || []) lines.push("   - " + assertion);
+    if (item.implementation) lines.push("   written: " + (item.implementation.files || []).join(", ") + " on " + item.implementation.branch + (item.implementation.pull_request ? ", " + item.implementation.pull_request : ""));
     lines.push("");
   });
   return lines.join(NL);
@@ -1060,6 +1114,17 @@ window.addEventListener("message", (event) => {
     if (message.error) say("bad", message.error, 9000);
     else { tests = message.scenarios || []; dirty = true; say("ok", tests.length + " scenario(s) written from the flow's knowledge. Review and accept them, then save.", 5000); }
     drawDrawer();
+    return;
+  }
+  if (message.type === "implemented") {
+    writing = false;
+    const result = message.result;
+    if (message.flow === picked) {
+      if (message.scenarios) { tests = message.scenarios; dirty = false; }
+      drawDrawer();
+    }
+    if (result.ok) say("ok", result.message, 12000);
+    else openModal("The tests were not written", "", null, null, result.message + (result.hint ? NL + result.hint : ""));
     return;
   }
   if (message.type === "decided" && message.flow === picked) {

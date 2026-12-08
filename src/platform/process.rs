@@ -56,13 +56,40 @@ pub(crate) fn hidden(command: &mut Command) -> &mut Command {
     - Error if the command cannot be started
 */
 pub(crate) fn run(command: &mut Command, timeout: Duration) -> Result<Output, String> {
+    run_with_input(command, None, timeout)
+}
+
+/** Run a command like run, writing the given bytes to its standard input first (then closing it),
+ * on a helper thread so a child that does not read cannot block
+ * Input
+    - command: &mut Command - configured command
+    - input: Option<Vec<u8>> - standard input (none: stdin is null)
+    - timeout: Duration - time limit
+ * Output
+    - Result<Output, String>
+    - Error if the command cannot be started
+*/
+pub(crate) fn run_with_input(
+    command: &mut Command,
+    input: Option<Vec<u8>>,
+    timeout: Duration,
+) -> Result<Output, String> {
     let started = Instant::now();
     let mut child = hidden(command)
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("could not start {:?}: {error}", command.get_program()))?;
+    if let (Some(bytes), Some(mut stdin)) = (input, child.stdin.take()) {
+        thread::spawn(move || {
+            let _ = std::io::Write::write_all(&mut stdin, &bytes);
+        });
+    }
     let mut stdout = child.stdout.take();
     let mut stderr = child.stderr.take();
     let out = thread::spawn(move || {

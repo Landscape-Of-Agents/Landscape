@@ -485,7 +485,14 @@ fn accepted_scenarios_are_written_as_tests_on_a_branch() {
     fixture.write(".crane/governance.yaml", "version: 1\nzones:\n  - id: payments\n    description: Payment logic\n    selectors:\n      paths: [\"app/**\"]\n");
     fixture.commit("payment code");
     fixture.ok(&["governance", "sign"]);
-    fixture.ok(&["flow", "trace", "--from", "app/pay.py:submit", "--flow", "checkout"]);
+    fixture.ok(&[
+        "flow",
+        "trace",
+        "--from",
+        "app/pay.py:submit",
+        "--flow",
+        "checkout",
+    ]);
     fixture.ok(&["flow", "approve", "checkout", "--reason", "reviewed"]);
 
     // Accept the smoke test and save; Crane state not yet committed stops the run
@@ -498,11 +505,25 @@ fn accepted_scenarios_are_written_as_tests_on_a_branch() {
     drafts[smoke]["accepted"] = json!(true);
     let id = drafts[smoke]["id"].as_str().unwrap().to_string();
     fixture.write("reviewed.json", &json!({"scenarios": drafts}).to_string());
-    let reviewed = fixture.work.join("reviewed.json").to_string_lossy().to_string();
+    let reviewed = fixture
+        .work
+        .join("reviewed.json")
+        .to_string_lossy()
+        .to_string();
     fixture.ok(&["flow", "scenarios", "save", "checkout", "--file", &reviewed]);
     std::fs::remove_file(fixture.work.join("reviewed.json")).unwrap();
-    let agent = writes("tests/test_checkout_smoke.py", &format!("# crane-scenario: {id}"));
-    let run = ["flow", "scenarios", "implement", "checkout", "--command", agent.as_str()];
+    let agent = writes(
+        "tests/test_checkout_smoke.py",
+        &format!("# crane-scenario: {id}"),
+    );
+    let run = [
+        "flow",
+        "scenarios",
+        "implement",
+        "checkout",
+        "--command",
+        agent.as_str(),
+    ];
     let (code, _, said) = in_temp(&fixture, &run);
     assert_ne!(code, Some(0), "{said}");
     assert!(said.contains("commit the Crane changes first"), "{said}");
@@ -519,7 +540,11 @@ fn accepted_scenarios_are_written_as_tests_on_a_branch() {
     let (code, done, said) = in_temp(&fixture, &run);
     assert_eq!(code, Some(0), "{said}");
     let data = &done["data"];
-    assert_eq!(data["files"], json!(["tests/test_checkout_smoke.py"]), "{done}");
+    assert_eq!(
+        data["files"],
+        json!(["tests/test_checkout_smoke.py"]),
+        "{done}"
+    );
     assert_eq!(data["written"], json!([id]), "{done}");
     assert_eq!(data["status"], "PUSHED", "{done}");
     assert!(data["pull_request"].is_null(), "{done}");
@@ -527,25 +552,44 @@ fn accepted_scenarios_are_written_as_tests_on_a_branch() {
     assert!(branch.starts_with("crane/tests/checkout-"), "{branch}");
     let remote = common::git(&fixture.remote, &["ls-tree", "-r", "--name-only", &branch]);
     assert!(remote.contains("tests/test_checkout_smoke.py"), "{remote}");
-    assert!(remote.contains(".crane/scenarios/checkout.json"), "{remote}");
+    assert!(
+        remote.contains(".crane/scenarios/checkout.json"),
+        "{remote}"
+    );
     // The person's checkout is untouched, except the scenarios file that records the run
     assert!(!fixture.work.join("tests/test_checkout_smoke.py").exists());
-    assert_eq!(common::git(&fixture.work, &["branch", "--show-current"]), "main");
-    let saved: Value = serde_json::from_str(&fixture.read(".crane/scenarios/checkout.json")).unwrap();
+    assert_eq!(
+        common::git(&fixture.work, &["branch", "--show-current"]),
+        "main"
+    );
+    let saved: Value =
+        serde_json::from_str(&fixture.read(".crane/scenarios/checkout.json")).unwrap();
     let recorded = saved["scenarios"]
         .as_array()
         .unwrap()
         .iter()
         .find(|scenario| scenario["id"] == id.as_str())
         .unwrap();
-    assert_eq!(recorded["implementation"]["branch"], branch.as_str(), "{saved}");
+    assert_eq!(
+        recorded["implementation"]["branch"],
+        branch.as_str(),
+        "{saved}"
+    );
     assert_eq!(recorded["implementation"]["status"], "PUSHED");
-    assert_eq!(common::git(&fixture.work, &["worktree", "list"]).lines().count(), 1);
+    assert_eq!(
+        common::git(&fixture.work, &["worktree", "list"])
+            .lines()
+            .count(),
+        1
+    );
 
     // Written once: the same scenario is not written again
     let (code, _, said) = in_temp(&fixture, &run);
     assert_ne!(code, Some(0), "{said}");
-    assert!(said.contains("no accepted scenario that is not written yet"), "{said}");
+    assert!(
+        said.contains("no accepted scenario that is not written yet"),
+        "{said}"
+    );
 
     // An agent that changes source code gets nothing committed; the worktree is kept to look at
     let mut drafts = saved["scenarios"].as_array().unwrap().clone();
@@ -560,7 +604,14 @@ fn accepted_scenarios_are_written_as_tests_on_a_branch() {
     let greedy = writes("app/pay.py", "x = 1");
     let (code, _, said) = in_temp(
         &fixture,
-        &["flow", "scenarios", "implement", "checkout", "--command", &greedy],
+        &[
+            "flow",
+            "scenarios",
+            "implement",
+            "checkout",
+            "--command",
+            &greedy,
+        ],
     );
     assert_ne!(code, Some(0), "{said}");
     assert!(said.contains("app/pay.py is not a test file"), "{said}");

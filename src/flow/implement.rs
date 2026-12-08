@@ -180,7 +180,14 @@ pub(crate) fn is_test_path(path: &str) -> bool {
         return false;
     }
     const NEVER: &[&str] = &[
-        ".crane", ".git", ".claude", ".codex", ".gemini", ".github", ".vscode", "node_modules",
+        ".crane",
+        ".git",
+        ".claude",
+        ".codex",
+        ".gemini",
+        ".github",
+        ".vscode",
+        "node_modules",
     ];
     if folders.first().is_some_and(|first| NEVER.contains(first)) {
         return false;
@@ -387,7 +394,10 @@ End with a short summary: for each scenario id, the file and test name you wrote
 */
 pub(crate) fn command_line(agent: &str, command: Option<&str>) -> Result<String, String> {
     if !AGENTS.contains(&agent) {
-        return Err(format!("unknown agent '{agent}'; use {}", AGENTS.join(", ")));
+        return Err(format!(
+            "unknown agent '{agent}'; use {}",
+            AGENTS.join(", ")
+        ));
     }
     if let Some(line) = command.map(str::trim).filter(|line| !line.is_empty()) {
         return Ok(line.to_string());
@@ -579,12 +589,16 @@ pub(crate) fn implement(
     let current = git::branch(root);
     let base = options.base.clone().unwrap_or_else(|| current.clone());
     if base == "DETACHED" {
-        return Err("HEAD is not on a branch; check out the branch the tests are for, or pass --base".into());
+        return Err(
+            "HEAD is not on a branch; check out the branch the tests are for, or pass --base"
+                .into(),
+        );
     }
     if options.push {
         let remote = format!("origin/{base}");
-        git::git_in(root, &["rev-parse", "--verify", "--quiet", &remote])
-            .map_err(|_| format!("{remote} is not known here; push {base} first, or pass --base"))?;
+        git::git_in(root, &["rev-parse", "--verify", "--quiet", &remote]).map_err(|_| {
+            format!("{remote} is not known here; push {base} first, or pass --base")
+        })?;
         git::git_in(root, &["merge-base", "--is-ancestor", "HEAD", &remote]).map_err(|_| {
             format!("HEAD has commits that {remote} does not; push them first, so the pull request holds only the tests")
         })?;
@@ -603,7 +617,10 @@ pub(crate) fn implement(
     std::fs::create_dir_all(path.parent().unwrap_or(&path)).map_err(crate::platform::io_error)?;
     progress(&format!("Making branch {branch} in a separate worktree"));
     let path_text = path.to_string_lossy().into_owned();
-    git::git_in(root, &["worktree", "add", "-q", "-b", &branch, &path_text, "HEAD"])?;
+    git::git_in(
+        root,
+        &["worktree", "add", "-q", "-b", &branch, &path_text, "HEAD"],
+    )?;
     let mut worktree = Worktree {
         root: root.clone(),
         path: path.clone(),
@@ -764,7 +781,9 @@ pub(crate) fn implement(
     if options.push {
         progress(&format!("Pushing {branch}"));
         match git::git_in(&path, &["push", "-q", "-u", "origin", &branch]) {
-            Err(error) => detail = format!("the push failed: {error}; {branch} is committed locally"),
+            Err(error) => {
+                detail = format!("the push failed: {error}; {branch} is committed locally")
+            }
             Ok(_) => {
                 status_now = "PUSHED".into();
                 detail = format!("pushed {branch}; open the pull request into {base}");
@@ -782,7 +801,10 @@ pub(crate) fn implement(
                         workspace,
                         &branch,
                         &base,
-                        &format!("test({flow}): tests for {} accepted scenario(s)", titles.len()),
+                        &format!(
+                            "test({flow}): tests for {} accepted scenario(s)",
+                            titles.len()
+                        ),
                         &body,
                     );
                     detail = opened.detail;
@@ -790,7 +812,8 @@ pub(crate) fn implement(
                         status_now = opened.result.into();
                         link = opened.link;
                     } else {
-                        detail = format!("pushed {branch}, but no pull request was opened: {detail}");
+                        detail =
+                            format!("pushed {branch}, but no pull request was opened: {detail}");
                     }
                 }
             }
@@ -919,10 +942,14 @@ mod tests {
     #[test]
     fn only_test_changes_pass() {
         let before = parse_status(b"?? .claude/settings.json\0");
-        let good = parse_status(b"?? .claude/settings.json\0?? tests/test_a.py\0 M tests/conftest.py\0");
+        let good =
+            parse_status(b"?? .claude/settings.json\0?? tests/test_a.py\0 M tests/conftest.py\0");
         assert_eq!(
             check_changes(&before, &good),
-            Ok(vec!["tests/conftest.py".to_string(), "tests/test_a.py".to_string()])
+            Ok(vec![
+                "tests/conftest.py".to_string(),
+                "tests/test_a.py".to_string()
+            ])
         );
         let bad = parse_status(b"?? tests/test_a.py\0 M app/pay.py\0 D tests/old_test.py\0");
         let refused = check_changes(&before, &bad).unwrap_err();
@@ -948,16 +975,30 @@ mod tests {
             written,
         ];
         let (chosen, skipped) = choose(&all, &[]);
-        assert_eq!(chosen.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["sc_a"]);
+        assert_eq!(
+            chosen.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            ["sc_a"]
+        );
         assert_eq!(skipped.len(), 1, "{skipped:?}");
         assert_eq!(skipped[0].id, "sc_c");
 
-        let asked = ["sc_b".to_string(), "sc_done".to_string(), "sc_x".to_string()];
+        let asked = [
+            "sc_b".to_string(),
+            "sc_done".to_string(),
+            "sc_x".to_string(),
+        ];
         let (chosen, skipped) = choose(&all, &asked);
         assert!(chosen.is_empty());
         assert_eq!(
-            skipped.iter().map(|s| s.reason.as_str()).collect::<Vec<_>>(),
-            ["not accepted yet", "already written", "no saved scenario has this id"]
+            skipped
+                .iter()
+                .map(|s| s.reason.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "not accepted yet",
+                "already written",
+                "no saved scenario has this id"
+            ]
         );
     }
 
@@ -969,10 +1010,17 @@ mod tests {
     */
     #[test]
     fn agents_have_command_lines() {
-        assert!(command_line("claude", None).unwrap().starts_with("claude -p"));
-        assert!(command_line("codex", None).unwrap().starts_with("codex exec"));
+        assert!(command_line("claude", None)
+            .unwrap()
+            .starts_with("claude -p"));
+        assert!(command_line("codex", None)
+            .unwrap()
+            .starts_with("codex exec"));
         assert!(command_line("gemini", None).is_err());
-        assert_eq!(command_line("gemini", Some(" my-agent ")).unwrap(), "my-agent");
+        assert_eq!(
+            command_line("gemini", Some(" my-agent ")).unwrap(),
+            "my-agent"
+        );
         assert!(command_line("other", Some("x")).is_err());
     }
 }

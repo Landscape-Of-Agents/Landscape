@@ -1,6 +1,8 @@
 // Child processes with a time limit, so a hung network tool or test command cannot hang Crane.
 
+use std::fs;
 use std::io::Read;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -59,15 +61,80 @@ pub(crate) fn run(command: &mut Command, timeout: Duration) -> Result<Output, St
     run_with_input(command, None, timeout)
 }
 
-/** Run a command like run, writing the given bytes to its standard input first (then closing it),
- * on a helper thread so a child that does not read cannot block
+/** A file holding a child's standard input, readable only by this user, removed when dropped.
+ * A file rather than a pipe: a child that exits without reading its input (an agent that fails
+ * early, a one-line command) can never break a pipe Crane is writing to, which on Unix raises
+ * SIGPIPE, and Crane keeps the default SIGPIPE action (main.rs), so that ended Crane without a
+ * word (CI found it)
+ * Fields
+    - path: PathBuf - the file
+*/
+struct InputFile {
+    path: PathBuf,
+}
+
+impl InputFile {
+    /** Write bytes to a new private file in the temporary folder
+     * Input
+        - bytes: &[u8] - the input
+     * Output
+        - Result<InputFile, String>
+    */
+    fn write(bytes: &[u8]) -> Result<Self, String> {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_nanos())
+            .unwrap_or_default();
+        let path = std::env::temp_dir().join(format!("crane-input-{}-{nanos}", std::process::id()));
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let failed =
+            |error: std::io::Error| format!("could not write the input of a command: {error}");
+        let mut file = options.open(&path).map_err(failed)?;
+        let input = Self { path };
+        std::io::Write::write_all(&mut file, bytes).map_err(failed)?;
+        Ok(input)
+    }
+
+    /** Open the file for the child to read
+     * Input
+        - None (uses self)
+     * Output
+        - Result<Stdio, String>
+    */
+    fn stdin(&self) -> Result<Stdio, String> {
+        fs::File::open(&self.path)
+            .map(Stdio::from)
+            .map_err(|error| format!("could not read the input of a command: {error}"))
+    }
+}
+
+impl Drop for InputFile {
+    /** Remove the file once the child is done with it
+     * Input
+        - None (uses self)
+     * Output
+        - None
+    */
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/** Run a command like run, with the given bytes as its standard input (from a private temporary
+ * file, see InputFile)
  * Input
     - command: &mut Command - configured command
     - input: Option<Vec<u8>> - standard input (none: stdin is null)
     - timeout: Duration - time limit
  * Output
     - Result<Output, String>
-    - Error if the command cannot be started
+    - Error if the input cannot be written or the command cannot be started
 */
 pub(crate) fn run_with_input(
     command: &mut Command,
@@ -75,21 +142,18 @@ pub(crate) fn run_with_input(
     timeout: Duration,
 ) -> Result<Output, String> {
     let started = Instant::now();
+    // Kept until the child has finished, then removed
+    let input = input.map(|bytes| InputFile::write(&bytes)).transpose()?;
+    let stdin = match &input {
+        Some(file) => file.stdin()?,
+        None => Stdio::null(),
+    };
     let mut child = hidden(command)
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
+        .stdin(stdin)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("could not start {:?}: {error}", command.get_program()))?;
-    if let (Some(bytes), Some(mut stdin)) = (input, child.stdin.take()) {
-        thread::spawn(move || {
-            let _ = std::io::Write::write_all(&mut stdin, &bytes);
-        });
-    }
     let mut stdout = child.stdout.take();
     let mut stderr = child.stderr.take();
     let out = thread::spawn(move || {
@@ -121,6 +185,8 @@ pub(crate) fn run_with_input(
     };
     let stdout = String::from_utf8_lossy(&out.join().unwrap_or_default()).into_owned();
     let stderr = String::from_utf8_lossy(&err.join().unwrap_or_default()).into_owned();
+    // The child is done with its input
+    drop(input);
     Ok(Output {
         success: status.is_some_and(|status| status.success()),
         code: status.and_then(|status| status.code()),
@@ -146,5 +212,104 @@ pub(crate) fn shell(line: &str) -> Command {
         let mut command = Command::new("sh");
         command.args(["-c", line]);
         command
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /** The two tests count this process's input files, so they take turns */
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /** The input files of this process still in the temporary folder
+     * Input
+        - None
+     * Output
+        - usize
+    */
+    fn leftover_inputs() -> usize {
+        let prefix = format!("crane-input-{}-", std::process::id());
+        fs::read_dir(std::env::temp_dir())
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .filter(|entry| entry.file_name().to_string_lossy().starts_with(&prefix))
+                    .count()
+            })
+            .unwrap_or_default()
+    }
+
+    /** Check that a child reads the input it is given
+     * Input
+        - None
+     * Output
+        - None (panics on failure)
+    */
+    #[test]
+    fn a_child_reads_its_input() {
+        let _turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut command = if cfg!(windows) {
+            shell("more")
+        } else {
+            shell("cat")
+        };
+        let ran = run_with_input(
+            &mut command,
+            Some(
+                b"alpha
+beta
+"
+                .to_vec(),
+            ),
+            Duration::from_secs(30),
+        )
+        .unwrap();
+        assert!(ran.success, "{ran:?}");
+        assert!(
+            ran.stdout.contains("alpha") && ran.stdout.contains("beta"),
+            "{ran:?}"
+        );
+        assert_eq!(leftover_inputs(), 0, "the input file is removed");
+    }
+
+    /** Check that a child that exits without reading a large input leaves Crane running (on Unix
+     * with the default SIGPIPE action, as Crane's main sets it: a pipe broken by the child used to
+     * end Crane without a word) and leaves no input file behind
+     * Input
+        - None
+     * Output
+        - None (panics on failure, or the test process ends)
+    */
+    #[test]
+    fn a_child_that_does_not_read_its_input_is_harmless() {
+        let _turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        #[cfg(unix)]
+        extern "C" {
+            /** Set the action of a signal (POSIX) */
+            fn signal(signal: i32, handler: usize) -> usize;
+        }
+        // SAFETY: SIGPIPE (13) is set to its default action (0) as main.rs does, and back to
+        // ignored (1, the test runner's own setting) at the end; both are valid handler values
+        #[cfg(unix)]
+        unsafe {
+            signal(13, 0);
+        }
+        let input = vec![b'x'; 8 * 1024 * 1024];
+        for _ in 0..5 {
+            let mut command = if cfg!(windows) {
+                shell("exit 0")
+            } else {
+                shell("true")
+            };
+            let ran =
+                run_with_input(&mut command, Some(input.clone()), Duration::from_secs(30)).unwrap();
+            assert!(ran.success, "{ran:?}");
+        }
+        #[cfg(unix)]
+        unsafe {
+            signal(13, 1);
+        }
+        assert_eq!(leftover_inputs(), 0, "the input files are removed");
     }
 }

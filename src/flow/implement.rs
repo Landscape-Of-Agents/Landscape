@@ -513,6 +513,37 @@ fn status(path: &Path) -> Result<BTreeSet<Change>, String> {
     .map(|bytes| parse_status(&bytes))
 }
 
+/** A branch name for a run that no branch has yet: crane/tests/FLOW-SECONDS, then -2, -3, ... when
+ * a run in the same second (or a kept run's branch) already has it
+ * Input
+    - root: &Path - the repository
+    - flow: &str - flow
+    - stamp: u64 - Unix seconds
+ * Output
+    - String
+*/
+fn free_branch(root: &Path, flow: &str, stamp: u64) -> String {
+    let taken = |name: &str| {
+        git::git_in(
+            root,
+            &[
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                &format!("refs/heads/{name}"),
+            ],
+        )
+        .is_ok()
+    };
+    let mut branch = format!("crane/tests/{flow}-{stamp}");
+    let mut attempt = 1;
+    while taken(&branch) {
+        attempt += 1;
+        branch = format!("crane/tests/{flow}-{stamp}-{attempt}");
+    }
+    branch
+}
+
 /** Write a flow's accepted scenarios as test code with an agent, commit them on a new branch, and
  * raise the pull request
  * Input
@@ -606,11 +637,12 @@ pub(crate) fn implement(
 
     // A worktree outside the repository: the person's checkout is never touched, and Crane in it
     // never mistakes the checkout above for its root
-    let stamp = crate::platform::now_unix();
-    let branch = format!("crane/tests/{flow}-{stamp}");
-    let path = std::env::temp_dir()
-        .join("crane-tests")
-        .join(format!("{}-{flow}-{stamp}", &workspace.repository_id[..8]));
+    let branch = free_branch(root, flow, crate::platform::now_unix());
+    let path = std::env::temp_dir().join("crane-tests").join(format!(
+        "{}-{}",
+        &workspace.repository_id[..8],
+        branch.trim_start_matches("crane/tests/")
+    ));
     if git::canonical_lenient(&path).starts_with(git::canonical_lenient(root)) {
         return Err("the temporary folder is inside the repository; set TMPDIR (or TEMP) to a folder outside it".into());
     }
@@ -1000,6 +1032,38 @@ mod tests {
                 "no saved scenario has this id"
             ]
         );
+    }
+
+    /** Check that a run never reuses a branch: a run in the same second as another (or after a
+     * kept run) gets the next free name (CI found two runs in one second colliding)
+     * Input
+        - None
+     * Output
+        - None (panics on failure)
+    */
+    #[test]
+    fn branch_names_are_never_reused() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let git = |args: &[&str]| git::git_in(root, args).unwrap();
+        git(&["init", "-q", "-b", "main"]);
+        git(&[
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "start",
+        ]);
+        assert_eq!(free_branch(root, "checkout", 5), "crane/tests/checkout-5");
+        git(&["branch", "crane/tests/checkout-5"]);
+        assert_eq!(free_branch(root, "checkout", 5), "crane/tests/checkout-5-2");
+        git(&["branch", "crane/tests/checkout-5-2"]);
+        assert_eq!(free_branch(root, "checkout", 5), "crane/tests/checkout-5-3");
+        assert_eq!(free_branch(root, "checkout", 6), "crane/tests/checkout-6");
     }
 
     /** Check the agents' command lines

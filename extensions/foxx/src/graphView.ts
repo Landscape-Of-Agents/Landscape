@@ -3,7 +3,8 @@
 // remembered per workspace), and linked by dragging from one zone's connector onto another: the
 // link becomes a flow's next stage in .crane/governance.yaml, signed by Crane. A zone or flow can
 // be removed from its × handle after a confirmation that the removal is permanent (a flow's zones
-// stay as zones; the subagents acting on it are terminated), and the flow picked on the canvas from
+// stay as zones; the subagents working on it leave it, and end when nothing is left), and the flow
+// picked on the canvas from
 // the toolbar too. A preserve or target selection is removed the same way: its markers, policy line,
 // and signed record go, and only a person can, because Crane refuses the command inside an agent
 // session. Every link is checked here first (no self links, no cycles, a flow stays one ordered
@@ -13,8 +14,12 @@
 // test scenarios as a searchable carousel of cards a person edits, accepts (one by one or all at
 // once), saves to .crane/scenarios, or downloads as text, and has the accepted ones written as
 // tests by an agent and raised as a pull request (Crane does it: 'crane flow scenarios
-// implement'); and its subagents, whose pending creations and configurations a person approves or
-// rejects here.
+// implement'); and its subagents. A subagent has no type: it works on any flows and zones (shown as
+// chips; adding or removing one asks for it to travel), and its model moves on a ladder (strong
+// first, a tag lighter after quiet days, back to strong on an incident). The tab lists the
+// organization's models, each with at most one tag (strong, frontier, light), and lets a person
+// change a tag, add or remove a model, and narrow, pin, or pace the models of each subagent. Every
+// subagent change waits for a person's approval here.
 
 import * as vscode from "vscode";
 
@@ -39,7 +44,7 @@ export interface GraphHost {
   link(from: string, to: string): Promise<RunResult>;
   /** Remove the link between two consecutive zones of a flow. */
   unlink(from: string, to: string): Promise<RunResult>;
-  /** Remove a zone, a flow (its zones stay; the subagents acting on it are terminated), or a selection. */
+  /** Remove a zone, a flow (its zones stay; the subagents working on it leave it), or a selection. */
   remove(kind: "zone" | "flow" | "selection", id: string, reason?: string): Promise<RunResult>;
   /** Run a command of the extension (fix Crane, open output). */
   command(id: string): Promise<void>;
@@ -54,8 +59,14 @@ export interface GraphHost {
   openLink(url: string): Promise<void>;
   /** Ask where to save a text file, and write it. */
   saveText(name: string, text: string): Promise<RunResult>;
-  /** A flow's subagents (all states) and the subagent catalog. */
-  subagents(flow: string): Promise<{ subagents?: unknown[]; catalog?: unknown; error?: string }>;
+  /** The subagents working on a flow (all states), the subagent catalog, and the organization's models. */
+  subagents(flow: string): Promise<{ subagents?: unknown[]; catalog?: unknown; models?: unknown[]; error?: string }>;
+  /** Ask for a subagent's configuration to change (models, pin, quiet days); it waits for approval. */
+  configure(id: string, patch: Record<string, unknown>): Promise<RunResult>;
+  /** Ask for a subagent to work on another flow or zone, or leave one; it waits for approval. */
+  travel(id: string, to?: string, from?: string): Promise<RunResult>;
+  /** Change the organization's models: a model's one tag, whether it is available, add or remove one. */
+  model(action: "tag" | "available" | "add" | "remove", model: string, value?: string, provider?: string): Promise<RunResult>;
   /** Approve or reject a subagent's pending change, or stop it. */
   decide(id: string, decision: "approve" | "reject" | "stop"): Promise<RunResult>;
 }
@@ -75,6 +86,12 @@ interface GraphMessage {
   scenarios?: unknown[];
   positions?: Positions;
   url?: string;
+  change?: string;
+  patch?: Record<string, unknown>;
+  action?: string;
+  model?: string;
+  value?: string;
+  provider?: string;
 }
 
 /** The governance graph panel (one per window). */
@@ -130,7 +147,7 @@ export class FoxxGraph {
       const post = (reply: Record<string, unknown>) => void panel.webview.postMessage(reply);
       if (message.type === "flow" && message.flow) {
         const [tests, agents] = await Promise.all([this.host.scenarios(message.flow, "show"), this.host.subagents(message.flow)]);
-        post({ type: "flowData", flow: message.flow, scenarios: tests.scenarios ?? [], testsError: tests.error, subagents: agents.subagents ?? [], catalog: agents.catalog, agentsError: agents.error });
+        post({ type: "flowData", flow: message.flow, scenarios: tests.scenarios ?? [], testsError: tests.error, subagents: agents.subagents ?? [], catalog: agents.catalog, models: agents.models ?? [], agentsError: agents.error });
         return;
       }
       if (message.type === "generate" && message.flow) {
@@ -159,7 +176,22 @@ export class FoxxGraph {
       if (message.type === "decide" && message.id && message.flow && (message.decision === "approve" || message.decision === "reject" || message.decision === "stop")) {
         const result = await this.host.decide(message.id, message.decision);
         const agents = await this.host.subagents(message.flow);
-        post({ type: "decided", flow: message.flow, id: message.id, decision: message.decision, result, subagents: agents.subagents ?? [], catalog: agents.catalog });
+        post({ type: "decided", flow: message.flow, id: message.id, decision: message.decision, result, subagents: agents.subagents ?? [], catalog: agents.catalog, models: agents.models });
+        return;
+      }
+      // A subagent's travel or configuration (waits for approval), or a change of the organization's models
+      if (message.type === "subagentChange" && message.id && message.flow && (message.change === "travel" || message.change === "configure")) {
+        const result = message.change === "travel"
+          ? await this.host.travel(message.id, message.to, message.from)
+          : await this.host.configure(message.id, message.patch ?? {});
+        const agents = await this.host.subagents(message.flow);
+        post({ type: "decided", flow: message.flow, id: message.id, decision: message.change, result, subagents: agents.subagents ?? [], catalog: agents.catalog, models: agents.models });
+        return;
+      }
+      if (message.type === "model" && message.flow && message.model && (message.action === "tag" || message.action === "available" || message.action === "add" || message.action === "remove")) {
+        const result = await this.host.model(message.action, message.model, message.value, message.provider);
+        const agents = await this.host.subagents(message.flow);
+        post({ type: "decided", flow: message.flow, id: message.model, decision: "model", result, subagents: agents.subagents ?? [], catalog: agents.catalog, models: agents.models });
         return;
       }
       if (message.type === "ready" || message.type === "refresh") {
@@ -363,6 +395,24 @@ svg.dim .edge-g:not(.lit) { opacity: .15; }
 .scard pre { margin: 0; max-height: 140px; overflow: auto; padding: 6px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); font: 11px var(--vscode-editor-font-family, monospace); white-space: pre-wrap; }
 .scard .row, .modal .row { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .scaps { padding: 6px 12px 0; font-size: 12px; color: var(--muted); }
+.mbox { margin: 8px 12px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); font-size: 12px; }
+.mbox summary { cursor: pointer; font-weight: 600; }
+.mbox table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.mbox td { padding: 3px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+.mbox .add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.mbox .add input { width: 130px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 4px 1px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; }
+.chip.flow { border-color: color-mix(in srgb, var(--flow) 60%, var(--line)); }
+.chip.zone { border-color: color-mix(in srgb, var(--zone) 60%, var(--line)); }
+.chip button { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 0 3px; }
+.chip button:disabled { visibility: hidden; }
+.ladder { display: grid; gap: 2px; }
+.ladder .steps { color: var(--muted); font-size: 11px; }
+.mpick { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.mpick label { display: inline-flex; gap: 4px; align-items: center; }
+.scard details summary { cursor: pointer; color: var(--muted); }
+.scard .grid2 { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; margin-top: 4px; }
 .modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .45); }
 .modal .box { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 10px; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--vscode-editorWidget-background, var(--bg)); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
 .modal h2 { margin: 0; font-size: 15px; }
@@ -579,9 +629,9 @@ function openRemoveMenu(node, x, y) {
   const where = node.kind === "zone" ? placeOf(node.name) : null;
   const text = node.kind === "flow"
     ? "Its " + (node.stages || []).length + " zone(s) stay as zones of their own. Bricks and resident agents attached to the flow stop applying, and every subagent of the flow is terminated."
-    : (where && where.flow ? "Flow " + where.flow + " splits at this zone; the zones around it stay, and the subagents of flow " + where.flow + " are terminated. " : "") + "Its own context pack goes with it. Bricks and resident agents attached to the zone stop applying.";
-  menu.innerHTML = '<div class="kind">Remove ' + esc(node.kind) + ' permanently</div><b id="edge-menu-title">' + esc(node.name) + "</b><p>" + esc(text) + " Crane validates and signs the change. Terminated subagents are not restarted, even if the governance change is undone.</p>" +
-    '<label class="confirm"><input type="checkbox" id="node-confirm"> I understand this removal is permanent and stops its subagents.</label>' +
+    : (where && where.flow ? "Flow " + where.flow + " splits at this zone; the zones around it stay. " : "") + "Subagents working on it leave it, and end when they have nothing left to work on. Its own context pack goes with it. Bricks and resident agents attached to the zone stop applying.";
+  menu.innerHTML = '<div class="kind">Remove ' + esc(node.kind) + ' permanently</div><b id="edge-menu-title">' + esc(node.name) + "</b><p>" + esc(text) + " Crane validates and signs the change. Ended subagents are not restarted, even if the governance change is undone.</p>" +
+    '<label class="confirm"><input type="checkbox" id="node-confirm"> I understand this removal is permanent and moves its subagents off it.</label>' +
     '<div class="row"><button class="btn danger" id="node-remove" disabled>' + TRASH + "Remove " + esc(node.kind) + '</button><button class="btn" id="node-cancel">Cancel</button></div>';
   $("node-confirm").addEventListener("change", (event) => { $("node-remove").disabled = !event.target.checked; });
   menu.hidden = false;
@@ -874,13 +924,14 @@ let tests = [];
 let testQuery = "";
 let subagents = [];
 let catalog = null;
+let models = [];
 let dirty = false;
 let writing = false;
 const TYPES = ["smoke", "mocked", "integration", "performance", "negative", "contract", "regression"];
 function pickFlow(name) {
   if (picked !== name && dirty && !window.confirm("Leave the unsaved test edits of " + picked + "?")) return;
   picked = name;
-  tests = []; subagents = []; catalog = null; dirty = false; testQuery = "";
+  tests = []; subagents = []; catalog = null; models = []; dirty = false; testQuery = "";
   $("drawer").hidden = false;
   $("drawer-title").textContent = name;
   $("drawer-body").innerHTML = '<div class="tempty">Loading ' + esc(name) + '…</div>';
@@ -1053,33 +1104,117 @@ function asText() {
   return lines.join(NL);
 }
 // -------- subagents
+// The organization's models (at most one tag each) and the subagents working on the picked flow:
+// what each works on (travel by adding or removing a flow or zone), the model its ladder uses now,
+// and the models it may use. Every subagent change waits for approval; model changes are signed.
+const TAGS = ["strong", "frontier", "light"];
+const day = (ms) => ms ? new Date(ms).toLocaleDateString() : "";
+/** Every flow and zone on the graph, as subagent targets ("flow:ID", "zone:ID"). */
+function targetOptions() {
+  return data ? data.nodes.filter((node) => node.kind === "flow" || node.kind === "zone").map((node) => node.id) : [];
+}
+/** The organization's models: each one's tag, whether it is available, and adding or removing one. */
+function modelsBox() {
+  const rows = models.map((entry) => "<tr><td><b>" + esc(entry.model) + '</b> <span class="muted">' + esc(entry.provider) + "</span></td>" +
+    '<td><select data-model-tag="' + esc(entry.model) + '" aria-label="Tag of ' + esc(entry.model) + '"><option value="none"' + (entry.tag ? "" : " selected") + ">no tag</option>" +
+    TAGS.map((tag) => '<option value="' + tag + '"' + (entry.tag === tag ? " selected" : "") + ">" + tag + "</option>").join("") + "</select></td>" +
+    '<td><label title="Routing and subagents may choose it"><input type="checkbox" data-model-on="' + esc(entry.model) + '"' + (entry.available === false ? "" : " checked") + "> available</label></td>" +
+    '<td><button class="btn small" data-model-remove="' + esc(entry.model) + '" aria-label="Remove ' + esc(entry.model) + '">×</button></td></tr>').join("");
+  return '<details class="mbox"' + (models.length ? "" : " open") + "><summary>Models (" + models.length + ")</summary>" +
+    '<div class="muted">Each model has at most one tag. A subagent starts on a strong model, steps down to frontier and then light after ' + esc(String((catalog && catalog.quiet_days) || 7)) + " quiet days, and goes back to strong on an incident. Changes are signed by Crane.</div>" +
+    (rows ? "<table>" + rows + "</table>" : '<div class="tempty">No model listed yet.</div>') +
+    '<div class="add"><input id="m-provider" placeholder="provider (claude)" aria-label="Provider"><input id="m-model" placeholder="model id" aria-label="Model"><select id="m-tag" aria-label="Tag"><option value="">no tag</option>' + TAGS.map((tag) => '<option value="' + tag + '">' + tag + "</option>").join("") + '</select><button class="btn" id="m-add">Add model</button></div></details>';
+}
+/** What a subagent works on, as chips: × asks it to leave one (not the last), the select asks it to travel to another. */
+function targetChips(agent) {
+  const config = agent.config || {};
+  const targets = config.targets && config.targets.length ? config.targets : ["flow:" + agent.flow];
+  const live = agent.status === "ACTIVE" || agent.status === "PENDING_APPROVAL";
+  const chips = targets.map((target) => '<span class="chip ' + esc(target.split(":")[0]) + '">' + esc(target) +
+    (live ? '<button data-leave="' + esc(target) + '" data-id="' + esc(agent.watcher_id) + '" title="Leave ' + esc(target) + '"' + (targets.length < 2 ? " disabled" : "") + ">×</button>" : "") + "</span>").join("");
+  const others = targetOptions().filter((target) => !targets.includes(target));
+  const add = live && others.length ? '<select data-travel="' + esc(agent.watcher_id) + '" aria-label="Also work on"><option value="">+ flow or zone…</option>' + others.map((target) => '<option value="' + esc(target) + '">' + esc(target) + "</option>").join("") + "</select>" : "";
+  return '<div class="chips"><span class="muted">Works on</span>' + chips + add + "</div>";
+}
+/** The model a subagent uses now, where it stands on its ladder, and its latest steps. */
+function ladderView(agent) {
+  const state = agent.model || {};
+  const config = agent.config || {};
+  const days = config.quiet_days || (catalog && catalog.quiet_days) || 7;
+  const now = state.model ? "<b>" + esc(state.model) + "</b>" + (state.tag ? ' <span class="pill">' + esc(state.tag) + "</span>" : "") : '<span class="muted">' + (state.level ? "no allowed model is tagged and available" : "starts when approved") + "</span>";
+  const where = state.level ? "on " + esc(state.level) + " since " + esc(day(state.since)) + (state.level === "light" ? "" : " · steps down after " + esc(String(days)) + " quiet days") + (config.pinned_model ? " · pinned" : "") : "";
+  const steps = (state.steps || []).slice(-3).reverse().map((step) => esc(day(step.at)) + ": " + esc(step.why) + (step.model ? " → " + esc(step.model) : "")).join("<br>");
+  return '<div class="ladder"><div>Model ' + now + '</div><div class="muted">' + where + "</div>" + (steps ? '<div class="steps">' + steps + "</div>" : "") + "</div>";
+}
+/** The models a subagent may use (none ticked: every tagged one), a pin, and its quiet days. */
+function modelChoice(agent) {
+  const config = agent.config || {};
+  const allowed = (config.models || []).map((model) => model.toLowerCase());
+  const id = esc(agent.watcher_id);
+  const ticks = models.map((entry) => '<label><input type="checkbox" data-allow="' + id + '" value="' + esc(entry.model) + '"' + (allowed.includes(entry.model.toLowerCase()) ? " checked" : "") + (entry.tag ? "" : " disabled") + "> " + esc(entry.model) + (entry.tag ? ' <span class="muted">' + esc(entry.tag) + "</span>" : ' <span class="muted">no tag</span>') + "</label>").join("");
+  const pins = '<select data-pin="' + id + '" aria-label="Pinned model"><option value="">follow the ladder</option>' + models.filter((entry) => entry.tag).map((entry) => '<option value="' + esc(entry.model) + '"' + (config.pinned_model === entry.model ? " selected" : "") + ">" + esc(entry.model) + "</option>").join("") + "</select>";
+  return "<details><summary>Models it may use</summary>" + (models.length ? '<div class="mpick">' + ticks + '</div><div class="muted">None ticked: every tagged, available model.</div>' : '<div class="muted">List a model above first.</div>') +
+    '<div class="grid2"><span>Pin</span>' + pins + '<span>Quiet days</span><input type="number" min="1" max="365" data-quiet="' + id + '" value="' + esc(String(config.quiet_days || "")) + '" placeholder="' + esc(String((catalog && catalog.quiet_days) || 7)) + '"></div>' +
+    '<div class="row"><button class="btn" data-models-save="' + id + '">Ask for this change</button></div></details>';
+}
 function drawSubagents() {
   const body = $("drawer-body");
   const holding = subagents.filter((agent) => agent.status === "PENDING_APPROVAL" || agent.status === "ACTIVE" || (!agent.status && agent.active));
   const byAgent = holding.filter((agent) => agent.created_by === "agent").length;
   const max = catalog ? catalog.max_per_flow : 3, maxAgent = catalog ? catalog.max_agent_per_flow : 1;
-  const caps = '<div class="scaps">' + holding.length + " of " + max + " places taken · " + byAgent + " of " + maxAgent + " created by an agent. Changes made on DataSea or the CLI wait here for your approval; Crane checks them against the flow's bounds again.</div>";
-  if (!subagents.length) { body.innerHTML = caps + '<div class="tempty">No subagents on this flow. Create one with \\'crane flow subagent add ' + esc(picked) + ' --type monitor|incident\\', on DataSea, or let an agent ask for one.</div>'; return; }
-  /** The label of a watcher action, or its id. */
+  const caps = '<div class="scaps">' + holding.length + " of " + max + " places on " + esc(picked) + " taken · " + byAgent + " of " + maxAgent + " created by an agent. A subagent may work on several flows and zones, and takes a place on each. Changes made here, on DataSea, or with the CLI wait for your approval; Crane checks them again.</div>";
+  if (!subagents.length) { body.innerHTML = modelsBox() + caps + '<div class="tempty">No subagent works on this flow. Create one with \\'crane flow subagent add ' + esc(picked) + ' --purpose TEXT\\', move one here from another flow, or let an agent ask for one.</div>'; wireSubagents(body); return; }
+  /** The label of a subagent action, or its id. */
   const label = (id) => { const action = catalog && catalog.actions.find((entry) => entry.id === id); return action ? action.label : id; };
-  body.innerHTML = caps + '<div class="slist">' + subagents.map((agent) => {
+  body.innerHTML = modelsBox() + caps + '<div class="slist">' + subagents.map((agent) => {
     const status = agent.status || (agent.active ? "ACTIVE" : "STOPPED");
     const tone = status === "ACTIVE" ? "ok" : status === "PENDING_APPROVAL" ? "warn" : status === "TERMINATED" ? "bad" : "";
     const config = agent.config || {};
     const pending = agent.pending;
-    return '<article class="scard' + (pending ? " pending" : "") + '"><div class="kind">' + esc((agent.subtype || "monitor") + " subagent · " + (agent.created_by === "agent" ? "created by an agent" : "created by " + agent.created_by)) + "</div>" +
+    const live = status === "ACTIVE" || status === "PENDING_APPROVAL";
+    return '<article class="scard' + (pending ? " pending" : "") + '"><div class="kind">' + esc("subagent · " + (agent.created_by === "agent" ? "created by an agent" : "created by " + agent.created_by)) + "</div>" +
       "<b>" + esc(agent.purpose) + '</b><div class="pills"><span class="pill ' + tone + '">' + esc(status.replace("_", " ").toLowerCase()) + '</span><span class="pill">ceiling ' + esc(config.ceiling || (agent.inherited || {}).ceiling || "—") + "</span>" + (config.branch ? '<span class="pill">branch ' + esc(config.branch) + "</span>" : "") + ((agent.firing || []).map((code) => '<span class="pill bad">' + esc(code) + "</span>").join("")) + "</div>" +
+      targetChips(agent) + ladderView(agent) +
       '<div class="muted">' + esc((config.actions || []).map(label).join(" · ") || "no actions yet") + "</div>" +
+      (live ? modelChoice(agent) : "") +
       (agent.ended ? '<div class="muted">Ended: ' + esc(agent.ended) + "</div>" : "") +
       (pending ? "<div>Waiting for approval: <b>" + esc(pending.kind) + "</b> by " + esc(pending.requested_by) + "</div><pre>" + esc(JSON.stringify(Object.assign({}, pending.purpose ? { purpose: pending.purpose } : {}, pending.checks ? { checks: pending.checks } : {}, { config: pending.config }), null, 2)) + "</pre>" : "") +
       '<div class="row">' + (pending ? '<button class="btn" data-decide="reject" data-id="' + esc(agent.watcher_id) + '">Reject</button><button class="btn primary" data-decide="approve" data-id="' + esc(agent.watcher_id) + '">Approve</button>' : "") +
-      (status === "ACTIVE" || status === "PENDING_APPROVAL" ? '<button class="btn" data-decide="stop" data-id="' + esc(agent.watcher_id) + '">Stop</button>' : "") + "</div></article>";
+      (live ? '<button class="btn" data-decide="stop" data-id="' + esc(agent.watcher_id) + '">Stop</button>' : "") + "</div></article>";
   }).join("") + "</div>";
+  wireSubagents(body);
+}
+/** Wire the Subagents tab: decisions, travel, model choices, and the organization's models. */
+function wireSubagents(body) {
+  /** Disable the tab's controls while a change is on its way, so it is sent once. */
+  const busy = () => { for (const control of body.querySelectorAll("button, select, input")) control.disabled = true; };
+  const change = (id, kind, fields) => { busy(); vscode.postMessage(Object.assign({ type: "subagentChange", flow: picked, id, change: kind }, fields)); };
+  const model = (action, name, value, provider) => { busy(); vscode.postMessage({ type: "model", flow: picked, action, model: name, value, provider }); };
   for (const button of body.querySelectorAll("[data-decide]")) button.addEventListener("click", () => {
     const decision = button.dataset.decide, id = button.dataset.id;
     /** Send the decision on a watcher and disable the buttons so it is sent once. */
-    const send = () => { for (const other of body.querySelectorAll("[data-decide]")) other.disabled = true; vscode.postMessage({ type: "decide", flow: picked, id, decision }); };
-    if (decision === "stop") openModal("Stop " + id + "?", "It stops acting on " + picked + " and gives its place back. Stopping cannot be undone; create a new one later if needed.", "Stop it", send); else send();
+    const send = () => { busy(); vscode.postMessage({ type: "decide", flow: picked, id, decision }); };
+    if (decision === "stop") openModal("Stop " + id + "?", "It stops working on every flow and zone and gives its places back. Stopping cannot be undone; create a new one later if needed.", "Stop it", send); else send();
+  });
+  for (const button of body.querySelectorAll("[data-leave]")) button.addEventListener("click", () => openModal("Leave " + button.dataset.leave + "?", button.dataset.id + " stops working on " + button.dataset.leave + " once you approve the change; it keeps its other flows and zones.", "Ask for it", () => change(button.dataset.id, "travel", { from: button.dataset.leave })));
+  for (const select of body.querySelectorAll("[data-travel]")) select.addEventListener("change", () => { if (select.value) change(select.dataset.travel, "travel", { to: select.value }); });
+  for (const button of body.querySelectorAll("[data-models-save]")) button.addEventListener("click", () => {
+    const id = button.dataset.modelsSave;
+    const allowed = [...body.querySelectorAll('[data-allow="' + id + '"]')].filter((box) => box.checked).map((box) => box.value);
+    const pin = body.querySelector('[data-pin="' + id + '"]').value;
+    const days = body.querySelector('[data-quiet="' + id + '"]').value;
+    if (pin && allowed.length && !allowed.includes(pin)) { openModal("Pin one of its models", "The pinned model must be one of the models it may use.", null, null); return; }
+    if (days && !(Number(days) >= 1 && Number(days) <= 365)) { openModal("Quiet days", "Give 1 to 365 days, or leave it empty for the default.", null, null); return; }
+    change(id, "configure", { patch: { models: allowed.length ? allowed : null, pinned_model: pin || null, quiet_days: days ? Number(days) : null } });
+  });
+  for (const select of body.querySelectorAll("[data-model-tag]")) select.addEventListener("change", () => model("tag", select.dataset.modelTag, select.value));
+  for (const box of body.querySelectorAll("[data-model-on]")) box.addEventListener("change", () => model("available", box.dataset.modelOn, box.checked ? "on" : "off"));
+  for (const button of body.querySelectorAll("[data-model-remove]")) button.addEventListener("click", () => openModal("Remove " + button.dataset.modelRemove + "?", "Routing and subagents stop choosing it; a subagent that uses it moves to another model of its tag on the next sync.", "Remove it", () => model("remove", button.dataset.modelRemove)));
+  const add = body.querySelector("#m-add");
+  if (add) add.addEventListener("click", () => {
+    const provider = body.querySelector("#m-provider").value.trim(), name = body.querySelector("#m-model").value.trim();
+    if (!provider || !name || /\s/.test(provider + name)) { openModal("Add a model", "Give the provider and the model id, one word each.", null, null); return; }
+    model("add", name, body.querySelector("#m-tag").value, provider);
   });
 }
 // -------- the modal
@@ -1104,7 +1239,7 @@ canvas.addEventListener("dblclick", (event) => { const node = nodeOf(event.targe
 window.addEventListener("message", (event) => {
   const message = event.data;
   if (message.type === "flowData" && message.flow === picked) {
-    tests = message.scenarios || []; subagents = message.subagents || []; catalog = message.catalog || null;
+    tests = message.scenarios || []; subagents = message.subagents || []; catalog = message.catalog || null; models = message.models || [];
     if (message.testsError) say("bad", message.testsError, 8000);
     if (message.agentsError) say("bad", message.agentsError, 8000);
     drawDrawer();
@@ -1128,10 +1263,12 @@ window.addEventListener("message", (event) => {
     return;
   }
   if (message.type === "decided" && message.flow === picked) {
-    subagents = message.subagents || subagents; catalog = message.catalog || catalog;
+    subagents = message.subagents || subagents; catalog = message.catalog || catalog; models = message.models || models;
     const result = message.result;
+    const titles = { approve: "The subagent was not approved", travel: "It cannot travel there", configure: "The change was not asked for", model: "The models did not change" };
+    const why = { approve: "A subagent always stays within its flows and zones. To give it more, first raise their ceilings in .crane/governance.yaml (or make room on a full flow or zone), then configure the subagent again.", travel: "Each flow and zone has at most 3 subagents, and a subagent's ceiling stays within all of its targets.", model: "Model changes are signed, so they need this machine's admin key." };
     if (result.ok) say("ok", result.message, 5000);
-    else openModal(message.decision === "approve" ? "The subagent was not approved" : "That did not work", message.decision === "approve" ? "A subagent always stays within its flow. To give it more, first raise the flow's ceiling (or add the zone to the flow) in .crane/governance.yaml, then configure the subagent again." : "", null, null, result.message + (result.hint ? NL + result.hint : ""));
+    else openModal(titles[message.decision] || "That did not work", why[message.decision] || "", null, null, result.message + (result.hint ? NL + result.hint : ""));
     drawDrawer();
     return;
   }

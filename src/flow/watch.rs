@@ -1,14 +1,16 @@
 // Watchers, incidents, and proposals: the parts of a flow that agents may start by themselves.
 //
-// A watcher is a monitoring subagent of one flow. An agent starts it through its hooks
-// (flow/agent.rs), or a person with 'crane flow watch add'. It takes on its parent's properties:
-// the parent session, provider, and model; the flow as its only target; and the Bricks, autonomy
-// ceiling, and criticality of that flow, as they stand. It is read-only by construction: Crane runs
-// its checks (no model is called, nothing is written but its own results), and they read only the
-// flow. The checks: the flow's call graph drifted from the approved trace, a required test is
-// failing or missing, and denials in the flow. When a check starts firing, Crane raises an
-// incident: it notifies the flow's designated people through the integrations (Slack, the Jira
-// issue that names them) and leaves a notice the parent session receives with its next tool call.
+// A watcher is a subagent (flow/subagent.rs). It works on any flows and zones of the repository (its
+// targets), and may travel to others with a person's approval. An agent starts one on a flow
+// through its hooks (flow/agent.rs), or a person with 'crane flow subagent add'. It takes on its
+// parent's properties: the parent session, provider, and model; and the Bricks, autonomy ceiling,
+// and criticality of its targets, as they stand. Its checks are read-only by construction: Crane
+// runs them (no model is called, nothing is written but its own results) on every flow its targets
+// cover (a zone target covers the flows that run through the zone). The checks: a flow's call graph
+// drifted from the approved trace, a required test is failing or missing, and denials in the flow.
+// When a check starts firing, Crane raises an incident on that flow: it notifies the flow's
+// designated people through the integrations (Slack, the Jira issue that names them) and leaves a
+// notice the parent session receives with its next tool call.
 // How many watchers agents start is capped by the signed limits (flow/model.rs); only a person
 // changes them.
 //
@@ -62,15 +64,16 @@ pub(crate) struct Parent {
     pub(crate) model: Option<String>,
 }
 
-/** What a watcher takes on from its parent and its flow, at the time it started
+/** What a watcher takes on from its parent and its targets, at the time it started
  * Fields
-    - targets: Vec<String> - the only target ("flow:ID")
-    - bricks: Vec<String> - Bricks attached to the flow ("brick:ID@N")
-    - ceiling: String - the flow's autonomy ceiling
-    - criticality: String - the flow's criticality
-    - priority: Option<String> - the flow's priority
+    - targets: Vec<String> - the flows and zones it started on ("flow:ID", "zone:ID")
+    - bricks: Vec<String> - Bricks attached to any of them ("brick:ID@N")
+    - ceiling: String - the lowest autonomy ceiling among them
+    - criticality: String - the criticality of its home flow (or first zone)
+    - priority: Option<String> - its home flow's priority
     - mode: String - always read_only
-    - stages: Vec<String> - the flow's zones when it started (removing one terminates it)
+    - stages: Vec<String> - the flow's zones, for a watcher written before targets (no longer
+      written: a removed zone now only leaves its targets)
 */
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Inherited {
@@ -88,7 +91,8 @@ pub(crate) struct Inherited {
 /** A watcher
  * Fields
     - watcher_id: String - identifier ("wat_…")
-    - flow: String - the flow it watches
+    - flow: String - its home flow: the first flow its targets cover (the one it was made on when
+      it has only zone targets that no flow runs through)
     - purpose: String - why it was started
     - parent: Parent - the session that started it (empty for a person)
     - created_by: String - "agent" or the person's name
@@ -99,9 +103,11 @@ pub(crate) struct Inherited {
     - checks: Vec<String> - the checks it runs
     - firing: Vec<String> - checks firing now
     - last_run: u64 - Unix milliseconds of its last run (0: never)
-    - subtype: String - monitor or incident (flow/subagent.rs; empty: a monitor written before)
+    - flows: Vec<String> - every flow its targets cover now (kept by flow/ladder.rs refresh_all)
+    - model: ModelState - its model ladder (flow/ladder.rs)
     - status: String - PENDING_APPROVAL, ACTIVE, STOPPED, or TERMINATED (empty: from active)
-    - config: SubagentConfig - actions, context, parameters, integrations, branch, ceiling, targets
+    - config: SubagentConfig - actions, context, parameters, integrations, branch, ceiling,
+      targets (flows and zones), and models
     - pending: Option<PendingChange> - a creation or configuration waiting for a person
     - approved_by: Option<String> - who approved its configuration
     - runs: Vec<Run> - its latest action runs (manual triggers and incidents)
@@ -127,7 +133,9 @@ pub(crate) struct Watcher {
     #[serde(default)]
     pub(crate) last_run: u64,
     #[serde(default)]
-    pub(crate) subtype: String,
+    pub(crate) flows: Vec<String>,
+    #[serde(default, skip_serializing_if = "super::ladder::ModelState::is_empty")]
+    pub(crate) model: super::ladder::ModelState,
     #[serde(default)]
     pub(crate) status: String,
     #[serde(default)]
@@ -233,10 +241,15 @@ pub(crate) fn new_id(prefix: &str) -> Result<String, String> {
     - Vec<Watcher> (empty when there is none or the file does not read)
 */
 pub(crate) fn watchers(runtime: &Path) -> Vec<Watcher> {
-    fs::read_to_string(folder(runtime).join("watchers.json"))
+    let mut all: Vec<Watcher> = fs::read_to_string(folder(runtime).join("watchers.json"))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // Subagents written before targets and types went away read as their new form
+    for watcher in &mut all {
+        super::subagent::upgrade(watcher);
+    }
+    all
 }
 
 /** Save every watcher of this machine
@@ -272,11 +285,12 @@ pub(crate) fn update_watchers<T>(
     Ok(value)
 }
 
-/** Check that one more watcher may start: the session's and the flow's limits
+/** Check that one more watcher may start: the session's limit, and the places of each flow and
+ * zone it would work on
  * Input
     - book: &FlowBook - flow knowledge (the signed limits)
     - existing: &[Watcher] - watchers of this machine
-    - flow: &str - flow
+    - targets: &[String] - what it would work on ("flow:ID", "zone:ID")
     - session: Option<&str> - the starting agent session (None for a person, who is not counted
       against the session limit)
  * Output
@@ -285,11 +299,11 @@ pub(crate) fn update_watchers<T>(
 pub(crate) fn may_start(
     book: &FlowBook,
     existing: &[Watcher],
-    flow: &str,
+    targets: &[String],
     session: Option<&str>,
 ) -> Result<(), String> {
-    // A flow holds at most 3 subagents, pending or active, and one created by an agent
-    super::subagent::has_room(book, existing, flow, session.is_some())?;
+    // Each flow and zone holds at most 3 subagents, pending or active, and one created by an agent
+    super::subagent::has_room(book, existing, targets, session.is_some(), None)?;
     if let Some(session) = session {
         let started = existing
             .iter()
@@ -306,28 +320,25 @@ pub(crate) fn may_start(
     Ok(())
 }
 
-/** What a watcher of a flow takes on: the flow as its only target, the Bricks attached to it, its
- * ceiling, criticality, and priority
+/** What a watcher takes on from its targets: the targets themselves, the Bricks attached to any of
+ * them, the lowest autonomy ceiling among them, and the criticality and priority of its home flow
+ * (or of its first zone)
  * Input
     - workspace: &Workspace - repository
     - book: &FlowBook - flow knowledge
-    - flow: &str - flow
+    - targets: &[String] - "flow:ID" and "zone:ID"
  * Output
     - Result<Inherited, String>
-    - Error when the flow is not in .crane/governance.yaml
+    - Error when a target is not in .crane/governance.yaml
 */
 pub(crate) fn inherit(
     workspace: &Workspace,
     book: &FlowBook,
-    flow: &str,
+    targets: &[String],
 ) -> Result<Inherited, String> {
     let governance = crate::governance::zones::load(workspace)?;
-    let declared = governance
-        .flows
-        .iter()
-        .find(|candidate| candidate.id == flow)
-        .ok_or_else(|| format!("{flow} is not a flow of .crane/governance.yaml"))?;
-    let target = format!("flow:{flow}");
+    let bounds = super::subagent::bounds_in(&governance, targets)?;
+    let wanted = targets.iter().cloned().collect::<BTreeSet<_>>();
     let bricks = crate::governance::state::State::load(workspace)
         .ok()
         .and_then(|state| crate::brick::store::BrickStore::of(&state).ok())
@@ -335,30 +346,50 @@ pub(crate) fn inherit(
             store
                 .attachments
                 .iter()
-                .filter(|attachment| attachment.target.key() == target)
+                .filter(|attachment| wanted.contains(&attachment.target.key()))
                 .map(|attachment| attachment.subject.text())
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
+    let home = super::subagent::covered_flows(targets, &governance)
+        .into_iter()
+        .next();
+    let criticality = home
+        .as_ref()
+        .and_then(|flow| {
+            governance
+                .flows
+                .iter()
+                .find(|candidate| candidate.id == *flow)
+        })
+        .map(|flow| flow.criticality)
+        .or_else(|| {
+            targets
+                .iter()
+                .filter_map(|target| target.strip_prefix("zone:"))
+                .find_map(|zone| {
+                    governance
+                        .zones
+                        .iter()
+                        .find(|candidate| candidate.id == zone)
+                })
+                .map(|zone| zone.criticality)
+        });
     Ok(Inherited {
-        targets: vec![target],
+        targets: targets.to_vec(),
         bricks,
-        ceiling: declared.autonomy_ceiling.name().to_string(),
-        criticality: serde_json::to_value(declared.criticality)
-            .ok()
+        ceiling: bounds.ceiling.name().to_string(),
+        criticality: criticality
+            .and_then(|criticality| serde_json::to_value(criticality).ok())
             .and_then(|value| value.as_str().map(str::to_string))
             .unwrap_or_default(),
-        priority: book
-            .flows
-            .get(flow)
+        priority: home
+            .as_ref()
+            .and_then(|flow| book.flows.get(flow))
             .and_then(|knowledge| knowledge.priority)
             .map(|priority| priority.name().to_string()),
         mode: "read_only".into(),
-        stages: declared
-            .stages
-            .iter()
-            .map(|stage| stage.id.clone())
-            .collect(),
+        stages: Vec::new(),
     })
 }
 
@@ -701,37 +732,52 @@ pub(crate) fn run(
     if !snapshot.iter().any(|watcher| watcher.active) {
         return Ok(Vec::new());
     }
-    // The checks read the repository (slow); they run outside the lock
+    // The flows each watcher covers: its flow targets, and the flows through its zone targets
+    let governance = crate::governance::zones::load(workspace)?;
+    let covers = |watcher: &Watcher| {
+        super::subagent::covered_flows(&super::subagent::targets_of(watcher), &governance)
+    };
+    // The checks read the repository (slow); they run outside the lock, once per flow
     let mut index = None;
     let mut by_flow: BTreeMap<String, Vec<Finding>> = BTreeMap::new();
     for watcher in snapshot.iter().filter(|watcher| watcher.active) {
-        if !by_flow.contains_key(&watcher.flow) {
-            let findings = check_flow(workspace, runtime, book, &watcher.flow, &mut index, now);
-            by_flow.insert(watcher.flow.clone(), findings);
+        for flow in covers(watcher) {
+            if let std::collections::btree_map::Entry::Vacant(slot) = by_flow.entry(flow) {
+                let findings = check_flow(workspace, runtime, book, slot.key(), &mut index, now);
+                slot.insert(findings);
+            }
         }
     }
-    // Under the lock: the watchers as they are now (an agent may have started or stopped one)
+    // Under the lock: the watchers as they are now (an agent may have started or stopped one). A
+    // watcher of one flow lists its firing checks by code; one of several flows as CODE@FLOW
     let (raising, active) = update_watchers(runtime, |all| {
         let mut raising = Vec::new();
         for watcher in all.iter_mut().filter(|watcher| watcher.active) {
-            let Some(findings) = by_flow.get(&watcher.flow) else {
-                continue;
-            };
-            let firing = findings
-                .iter()
-                .filter(|finding| {
+            let flows = covers(watcher);
+            let single = flows.len() == 1;
+            let before = watcher.firing.iter().cloned().collect::<BTreeSet<_>>();
+            let mut firing = Vec::new();
+            for flow in &flows {
+                let Some(findings) = by_flow.get(flow) else {
+                    continue;
+                };
+                for finding in findings.iter().filter(|finding| {
                     watcher
                         .checks
                         .contains(&check_of(&finding.code).to_string())
-                })
-                .collect::<Vec<_>>();
-            let before = watcher.firing.iter().cloned().collect::<BTreeSet<_>>();
-            for finding in &firing {
-                if !before.contains(&finding.code) {
-                    raising.push((watcher.clone(), (*finding).clone()));
+                }) {
+                    let key = if single {
+                        finding.code.clone()
+                    } else {
+                        format!("{}@{flow}", finding.code)
+                    };
+                    if !before.contains(&key) {
+                        raising.push((watcher.clone(), flow.clone(), finding.clone()));
+                    }
+                    firing.push(key);
                 }
             }
-            watcher.firing = firing.iter().map(|finding| finding.code.clone()).collect();
+            watcher.firing = firing;
             watcher.last_run = now;
         }
         Ok((raising, all.iter().filter(|watcher| watcher.active).count()))
@@ -740,16 +786,16 @@ pub(crate) fn run(
     // and every parent session of those watchers gets the notice
     let mut grouped: BTreeMap<(String, String), (Watcher, Finding, BTreeSet<String>)> =
         BTreeMap::new();
-    for (watcher, finding) in raising {
+    for (watcher, flow, finding) in raising {
         let entry = grouped
-            .entry((watcher.flow.clone(), finding.code.clone()))
+            .entry((flow, finding.code.clone()))
             .or_insert_with(|| (watcher.clone(), finding.clone(), BTreeSet::new()));
         if !watcher.parent.session.is_empty() {
             entry.2.insert(watcher.parent.session.clone());
         }
     }
     let mut raised = Vec::new();
-    for (_, (watcher, finding, sessions)) in grouped {
+    for ((flow, _), (watcher, finding, sessions)) in grouped {
         let parents = sessions.into_iter().collect::<Vec<_>>();
         raised.push(raise(
             workspace,
@@ -757,7 +803,7 @@ pub(crate) fn run(
             book,
             Incident {
                 incident_id: new_id("inc")?,
-                flow: watcher.flow.clone(),
+                flow,
                 watcher_id: Some(watcher.watcher_id.clone()),
                 code: finding.code,
                 summary: finding.summary,
@@ -773,7 +819,11 @@ pub(crate) fn run(
         "FLOW_WATCHERS_EVALUATED",
         json!({"watchers": active, "incidents": raised.len(), "result": if raised.is_empty() { "OK" } else { "FIRING" }}),
     );
-    // Monitors with actions act on the incident, and may activate the Incident subagents
+    // The subagents of the incident's flow with actions act on it, and every ladder on that flow
+    // goes back to strong before they do, so they hand over the strongest model
+    if !raised.is_empty() {
+        let _ = super::ladder::refresh_all(workspace, runtime, book, now);
+    }
     for incident in &raised {
         super::subagent::on_incident(workspace, runtime, book, incident);
     }
@@ -814,12 +864,14 @@ pub(crate) fn sync(workspace: &Workspace, runtime: &Path) {
     let Ok(book) = FlowBook::of(&state) else {
         return;
     };
-    // A subagent whose flow or zone was removed ends with it
+    // A subagent leaves the flows and zones that were removed, and ends when none is left
     let _ = super::subagent::terminate_orphans(workspace, runtime);
+    let now = crate::platform::now_millis();
+    // The ladders move with time (quiet days) as well as with incidents
+    let _ = super::ladder::refresh_all(workspace, runtime, &book, now);
     if !watchers(runtime).iter().any(|watcher| watcher.active) {
         return;
     }
-    let now = crate::platform::now_millis();
     let outcome = run(workspace, runtime, &book, now);
     // The event the watchers' notes ride on (F39), as the Brick monitors record theirs
     let mut event = crate::telemetry::events::Event::new(

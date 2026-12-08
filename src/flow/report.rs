@@ -3,9 +3,9 @@
 // attached, files covered), each flow's knowledge (priority and routed model, people, context,
 // tests with their last results, approved trace and its kept call graph), the trace drafts under review with the current
 // revision's functions and calls and its difference from the revision before, the proposals agents
-// made, subagents (watchers) with their subtype, configuration, pending change and runs, the
-// subagent catalog, which integrations this machine has connected, incidents, the organization's
-// models, routing, and limits. Context and test text
+// made, subagents (watchers) with their targets (any flows and zones), the flows they cover, their
+// model ladder, configuration, pending change and runs, the subagent catalog, which integrations
+// this machine has connected, incidents, the organization's tagged models, routing, and limits. Context and test text
 // that looks like it holds a secret is withheld, and long texts are cut.
 
 use std::collections::BTreeMap;
@@ -144,8 +144,8 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
             let key = format!("flow:{}", flow.id);
             let knowledge = book.flows.get(&flow.id).cloned().unwrap_or_default();
             let routed = knowledge.priority.map(|priority| {
-                let (tiers, chosen) = route(&book, priority, None);
-                json!({"tiers": tiers.iter().map(|tier| tier.name()).collect::<Vec<_>>(), "model": chosen.map(|entry| &entry.model), "provider": chosen.map(|entry| &entry.provider)})
+                let (tags, chosen) = route(&book, priority, None);
+                json!({"tags": tags.iter().map(|tag| tag.name()).collect::<Vec<_>>(), "model": chosen.map(|entry| &entry.model), "provider": chosen.map(|entry| &entry.provider)})
             });
             let tests = knowledge
                 .tests
@@ -180,7 +180,8 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
                 // The approved trace's functions and calls (kept since graphs are kept at approval)
                 "graph": knowledge.trace.as_ref().and_then(|approved| trace::load_approved(workspace, &flow.id, &approved.digest)).map(|graph| graph_view(&graph)),
                 "watchers": {
-                    "active": watchers.iter().filter(|watcher| watcher.active && watcher.flow == flow.id).count(),
+                    // A subagent counts on every flow it covers (through a flow or a zone target)
+                    "active": watchers.iter().filter(|watcher| watcher.active && (watcher.flows.contains(&flow.id) || watcher.flow == flow.id)).count(),
                     "limit": book.watcher_limit(&flow.id),
                 },
                 "incidents": incidents.iter().filter(|incident| incident.flow == flow.id).count(),
@@ -246,8 +247,8 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
         "incidents": incidents.iter().take(100).collect::<Vec<_>>(),
         "models": book.models,
         "routing": Priority::ALL.iter().map(|priority| {
-            let (tiers, chosen) = route(&book, *priority, None);
-            json!({"priority": priority.name(), "tiers": tiers.iter().map(|tier| tier.name()).collect::<Vec<_>>(), "model": chosen.map(|entry| &entry.model)})
+            let (tags, chosen) = route(&book, *priority, None);
+            json!({"priority": priority.name(), "tags": tags.iter().map(|tag| tag.name()).collect::<Vec<_>>(), "model": chosen.map(|entry| &entry.model)})
         }).collect::<Vec<_>>(),
         "limits": book.limits,
         // The subtypes and actions subagents may have, and which integrations this machine has

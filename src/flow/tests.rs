@@ -1,6 +1,7 @@
 // Tests of the flow knowledge base: deterministic tracing and its drafts, appending a flow to
-// governance.yaml without touching the rest, model routing and its rule, the agent channel's
-// parsing, and the watcher limits.
+// governance.yaml without touching the rest, model tags and routing and its rule (stores written
+// with tiers read as tags), the agent channel's parsing, and subagents: places on every flow and
+// zone they work on, bounds across several targets, and configurations with models.
 
 use std::collections::BTreeSet;
 
@@ -8,13 +9,13 @@ use serde_json::json;
 
 use super::agent::{slug, words};
 use super::context::{guidance, model_findings};
-use super::model::{route, tier_of, FlowBook, FlowKnowledge, ModelEntry, Priority, Tier};
+use super::model::{route, tag_of, FlowBook, FlowKnowledge, ModelEntry, Priority, Tag};
 use super::store::{append_flow, NewFlow, NewPack};
 use super::trace::{add_revision, check_starts, diff, rewind, trace_index};
 use super::watch::{may_start, Parent, Watcher};
 use super::{scenarios, subagent};
 use crate::governance::flows::Index;
-use crate::governance::zones::Ceiling;
+use crate::governance::zones::{Ceiling, Governance};
 
 /** A small repository: submit calls charge and audit; charge calls send
  * Input
@@ -212,8 +213,8 @@ fn approved_flows_are_appended_without_touching_the_rest() {
     .is_err());
 }
 
-/** A priority routes to the first available model of its tiers (the asking provider's first), the
- * routing rule holds changes from models outside those tiers only when the flow enforces it, and
+/** A priority routes to the first available model of its tags (the asking provider's first), the
+ * routing rule holds changes from models outside those tags only when the flow enforces it, and
  * the guidance an agent receives names the routing and the required tests
  * Input
     - None
@@ -223,16 +224,17 @@ fn approved_flows_are_appended_without_touching_the_rest() {
 #[test]
 fn priorities_route_models_and_the_rule_only_tightens() {
     let mut book = FlowBook::default();
-    for (provider, model, tier, available) in [
-        ("claude", "claude-opus-5-5", Tier::Frontier, true),
-        ("codex", "gpt-frontier", Tier::Frontier, true),
-        ("claude", "claude-sonnet-5-5", Tier::Balanced, true),
-        ("claude", "claude-haiku-5-5", Tier::Fast, false),
+    for (provider, model, tag, available) in [
+        ("claude", "claude-opus-5-5", Tag::Strong, true),
+        ("codex", "gpt-frontier", Tag::Strong, true),
+        ("claude", "claude-sonnet-5-5", Tag::Frontier, true),
+        ("claude", "claude-haiku-5-5", Tag::Light, false),
     ] {
         book.models.push(ModelEntry {
             provider: provider.into(),
             model: model.into(),
-            tier,
+            tag: Some(tag),
+            tier: None,
             available,
         });
     }
@@ -244,17 +246,17 @@ fn priorities_route_models_and_the_rule_only_tightens() {
         route(&book, Priority::P0, Some("codex")).1.unwrap().model,
         "gpt-frontier"
     );
-    // The fast model is unavailable, so P3 falls back to balanced
+    // The light model is unavailable, so P3 falls back to frontier
     assert_eq!(
         route(&book, Priority::P3, None).1.unwrap().model,
         "claude-sonnet-5-5"
     );
-    book.routing.insert(Priority::P2, vec![Tier::Fast]);
+    book.routes.insert(Priority::P2, vec![Tag::Light]);
     assert!(
         route(&book, Priority::P2, None).1.is_none(),
         "an override is followed exactly"
     );
-    assert_eq!(tier_of(&book, "CLAUDE-SONNET-5-5"), Some(Tier::Balanced));
+    assert_eq!(tag_of(&book, "CLAUDE-SONNET-5-5"), Some(Tag::Frontier));
 
     let flows = BTreeSet::from(["checkout".to_string()]);
     book.flows.insert(
@@ -289,6 +291,60 @@ fn priorities_route_models_and_the_rule_only_tightens() {
         "{text}"
     );
     assert!(guidance(&book, &BTreeSet::from(["other".to_string()]), None).is_none());
+}
+
+/** A store written with tiers reads as tags (frontier is strong, balanced is frontier, fast is
+ * light), its routing too, a model may have no tag, and a store written with tags keeps them
+ * Input
+    - None
+ * Output
+    - None (panics on failure)
+*/
+#[test]
+fn tiers_written_before_tags_read_as_tags() {
+    let mut book: FlowBook = serde_json::from_value(json!({
+        "version": 1,
+        "models": [
+            {"provider": "claude", "model": "opus", "tier": "frontier"},
+            {"provider": "claude", "model": "sonnet", "tier": "balanced"},
+            {"provider": "claude", "model": "haiku", "tier": "fast", "available": false},
+            {"provider": "codex", "model": "plain"}
+        ],
+        "routing": {"P2": ["fast", "balanced"]}
+    }))
+    .unwrap();
+    book.upgrade_tiers();
+    let tags = book
+        .models
+        .iter()
+        .map(|entry| entry.tag)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        tags,
+        [
+            Some(Tag::Strong),
+            Some(Tag::Frontier),
+            Some(Tag::Light),
+            None
+        ]
+    );
+    assert_eq!(book.routes[&Priority::P2], [Tag::Light, Tag::Frontier]);
+    // Written again, it holds tags and routes only
+    let written = book.value();
+    assert_eq!(written["models"][0]["tag"], "strong");
+    assert!(written["models"][0].get("tier").is_none(), "{written}");
+    assert!(written.get("routing").is_none(), "{written}");
+    assert!(
+        written["models"][3].get("tag").is_none(),
+        "an untagged model stays untagged"
+    );
+    let again: FlowBook = serde_json::from_value(written).unwrap();
+    assert_eq!(again.models[1].tag, Some(Tag::Frontier));
+    assert_eq!(Tag::parse_optional("none").unwrap(), None);
+    assert!(
+        Tag::parse("balanced").is_err(),
+        "the old names are not tags"
+    );
 }
 
 /** The agent channel is one command: quoted text stays whole, shell operators make it malformed,
@@ -333,7 +389,7 @@ fn requests_are_one_command() {
     assert_eq!(slug("9lives"), "flow-9lives");
 }
 
-/** A subagent for the limit tests
+/** A subagent for the limit tests, working on one flow (more targets are set by the tests)
  * Input
     - id: &str - id
     - flow: &str - flow
@@ -359,10 +415,23 @@ fn subagent_of(id: &str, flow: &str, session: &str, status: &str) -> Watcher {
         created_at: 1,
         active: status == subagent::ACTIVE,
         checks: vec!["denials".into()],
-        subtype: "monitor".into(),
         status: status.into(),
+        config: subagent::SubagentConfig {
+            targets: vec![format!("flow:{flow}")],
+            ..subagent::SubagentConfig::default()
+        },
         ..Watcher::default()
     }
+}
+
+/** One target, as the limit tests give it
+ * Input
+    - target: &str - "flow:ID" or "zone:ID"
+ * Output
+    - Vec<String>
+*/
+fn on(target: &str) -> Vec<String> {
+    vec![target.to_string()]
 }
 
 /** A flow holds at most 3 subagents, pending or active, at most one created by an agent; agent
@@ -378,28 +447,28 @@ fn watchers_are_capped_by_signed_limits() {
     book.limits.max_watchers_per_session = 1;
     book.limits.max_watchers_per_flow = 9;
     let mut existing = Vec::new();
-    assert!(may_start(&book, &existing, "checkout", Some("s1")).is_ok());
+    assert!(may_start(&book, &existing, &on("flow:checkout"), Some("s1")).is_ok());
     existing.push(subagent_of("w1", "checkout", "s1", subagent::PENDING));
     assert!(
-        may_start(&book, &existing, "checkout", Some("s2"))
+        may_start(&book, &existing, &on("flow:checkout"), Some("s2"))
             .unwrap_err()
             .contains("created by an agent"),
         "one agent-created subagent per flow, pending ones included"
     );
-    assert!(may_start(&book, &existing, "search", Some("s1"))
+    assert!(may_start(&book, &existing, &on("flow:search"), Some("s1"))
         .unwrap_err()
         .contains("this session"));
     existing.push(subagent_of("w2", "checkout", "", subagent::ACTIVE));
     existing.push(subagent_of("w3", "checkout", "", subagent::ACTIVE));
     assert!(
-        may_start(&book, &existing, "checkout", None)
+        may_start(&book, &existing, &on("flow:checkout"), None)
             .unwrap_err()
             .contains("at most 3"),
         "a flow holds at most 3 subagents, whatever the repository's limit"
     );
     existing[0].status = subagent::STOPPED.into();
     assert!(
-        may_start(&book, &existing, "checkout", Some("s1")).is_ok(),
+        may_start(&book, &existing, &on("flow:checkout"), Some("s1")).is_ok(),
         "stopped subagents do not count"
     );
     existing[1].status = subagent::TERMINATED.into();
@@ -417,78 +486,195 @@ fn watchers_are_capped_by_signed_limits() {
         "a flow cannot raise the repository's limit"
     );
     book.flows.get_mut("checkout").unwrap().max_watchers = Some(0);
-    assert!(may_start(&book, &[], "checkout", None).is_err());
+    assert!(may_start(&book, &[], &on("flow:checkout"), None).is_err());
     assert_eq!(json!(book.limits)["max_watchers_per_session"], 1);
 }
 
-/** The bounds of a flow with an assisted ceiling through zones web and payments
- * Input
-    - None
- * Output
-    - FlowBounds
-*/
-fn assisted_bounds() -> subagent::FlowBounds {
-    subagent::FlowBounds {
-        ceiling: Ceiling::Assisted,
-        targets: BTreeSet::from([
-            "flow:checkout".to_string(),
-            "zone:web".to_string(),
-            "zone:payments".to_string(),
-        ]),
-    }
-}
-
-/** A subagent's default configuration stays within its flow, and asking for more fails with every
- * problem and how to resolve it (raise the flow first)
+/** A subagent takes a place on every flow and zone it works on: one that spans two flows counts on
+ * both, a zone has its own 3 places, a pending travel holds its new place, and a subagent that
+ * changes its own targets is not counted against itself
  * Input
     - None
  * Output
     - None (panics on failure)
 */
 #[test]
-fn subagent_configurations_stay_within_their_flow() {
-    let bounds = assisted_bounds();
-    let incident = subagent::default_config("incident", "checkout", &bounds);
-    assert!(subagent::check("incident", &incident, &[], &bounds).is_ok());
+fn subagents_take_a_place_on_every_target() {
+    let book = FlowBook::default();
+    let mut wide = subagent_of("w1", "checkout", "", subagent::ACTIVE);
+    wide.config.targets = vec![
+        "flow:checkout".into(),
+        "flow:search".into(),
+        "zone:web".into(),
+    ];
+    let mut others = vec![
+        wide,
+        subagent_of("w2", "search", "", subagent::ACTIVE),
+        subagent_of("w3", "search", "", subagent::ACTIVE),
+    ];
+    let error = subagent::has_room(&book, &others, &on("flow:search"), false, None).unwrap_err();
+    assert!(error.contains("flow:search already has 3"), "{error}");
+    assert!(subagent::has_room(&book, &others, &on("flow:checkout"), false, None).is_ok());
+    // Moving w1 off search to billing: it is not counted against itself
+    assert!(subagent::has_room(&book, &others, &on("flow:search"), false, Some("w1")).is_ok());
+    // A zone counts on its own; a pending travel holds the new place
+    others[1].pending = Some(subagent::PendingChange {
+        kind: "travel".into(),
+        purpose: None,
+        checks: None,
+        config: subagent::SubagentConfig {
+            targets: vec!["flow:search".into(), "zone:web".into()],
+            ..subagent::SubagentConfig::default()
+        },
+        requested_by: "ana".into(),
+        requested_at: 1,
+    });
+    others[2].config.targets.push("zone:web".into());
     assert!(
-        !incident
-            .actions
-            .iter()
-            .any(|action| action == "open_pull_request"),
-        "actions that need more than the flow's ceiling are left out"
+        subagent::has_room(&book, &others, &on("zone:web"), false, None)
+            .unwrap_err()
+            .contains("zone:web")
     );
-    assert_eq!(incident.ceiling, "assisted");
-    let mut greedy = incident.clone();
+    assert!(subagent::has_room(&book, &others, &on("zone:payments"), true, None).is_ok());
+}
+
+/** A subagent written before targets and types reads as working on its flow, without the removed
+ * actions, and a zone target covers the flows that run through the zone
+ * Input
+    - None
+ * Output
+    - None (panics on failure)
+*/
+#[test]
+fn old_subagents_read_as_targets_and_zones_cover_flows() {
+    let mut old: Watcher = serde_json::from_value(json!({
+        "watcher_id": "w1", "flow": "checkout", "purpose": "watch", "parent": {"session": "", "agent": "", "agent_id": ""},
+        "created_by": "ana", "created_at": 1, "active": true, "inherited": {"targets": ["flow:checkout"], "bricks": [], "ceiling": "assisted", "criticality": "high", "mode": "read_only"},
+        "checks": ["denials"], "subtype": "monitor", "status": "ACTIVE",
+        "config": {"actions": ["watch_checks", "activate_incident"], "ceiling": "assisted", "targets": []}
+    }))
+    .unwrap();
+    subagent::upgrade(&mut old);
+    assert_eq!(old.config.targets, ["flow:checkout"]);
+    assert_eq!(old.config.actions, ["watch_checks"]);
+    assert_eq!(old.flows, ["checkout"]);
+
+    let governance: Governance = serde_yaml::from_str(
+        "version: 1\nzones:\n  - id: web\n    autonomy_ceiling: delegated\n    selectors: {paths: [\"web/**\"]}\n  - id: payments\n    autonomy_ceiling: assisted\n    selectors: {paths: [\"pay/**\"]}\nflows:\n  - id: checkout\n    autonomy_ceiling: delegated\n    stages:\n      - id: web\n        selectors: {paths: [\"web/**\"]}\n      - id: payments\n        selectors: {paths: [\"pay/**\"]}\n  - id: search\n    autonomy_ceiling: autonomous\n    stages:\n      - id: web\n        selectors: {paths: [\"web/**\"]}\n",
+    )
+    .unwrap();
+    let covered = subagent::covered_flows(&on("zone:web"), &governance);
+    assert_eq!(
+        covered.into_iter().collect::<Vec<_>>(),
+        ["checkout", "search"]
+    );
+    let bounds =
+        subagent::bounds_in(&governance, &["flow:search".into(), "zone:payments".into()]).unwrap();
+    assert_eq!(
+        bounds.ceiling,
+        Ceiling::Assisted,
+        "the lowest ceiling of its targets"
+    );
+    assert!(subagent::bounds_in(&governance, &on("flow:gone"))
+        .unwrap_err()
+        .contains("flow:gone"));
+    assert!(subagent::bounds_in(&governance, &[]).is_err());
+}
+
+/** The bounds of targets with an assisted ceiling: checkout through zones web and payments, and
+ * search
+ * Input
+    - None
+ * Output
+    - Bounds
+*/
+fn assisted_bounds() -> subagent::Bounds {
+    subagent::Bounds {
+        ceiling: Ceiling::Assisted,
+        declared: BTreeSet::from([
+            "flow:checkout".to_string(),
+            "flow:search".to_string(),
+            "zone:web".to_string(),
+            "zone:payments".to_string(),
+        ]),
+    }
+}
+
+/** A book with a strong model and an untagged one
+ * Input
+    - None
+ * Output
+    - FlowBook
+*/
+fn models_book() -> FlowBook {
+    let mut book = FlowBook::default();
+    for (model, tag) in [("opus", Some(Tag::Strong)), ("plain", None)] {
+        book.models.push(ModelEntry {
+            provider: "claude".into(),
+            model: model.into(),
+            tag,
+            tier: None,
+            available: true,
+        });
+    }
+    book
+}
+
+/** A subagent's default configuration stays within its targets, and asking for more fails with
+ * every problem and how to resolve it (raise the ceilings or list the model first)
+ * Input
+    - None
+ * Output
+    - None (panics on failure)
+*/
+#[test]
+fn subagent_configurations_stay_within_their_targets() {
+    let bounds = assisted_bounds();
+    let book = models_book();
+    let targets = vec!["flow:checkout".to_string(), "zone:web".to_string()];
+    let config = subagent::default_config(&targets, &bounds);
+    assert!(subagent::check(&config, &["denials".into()], &bounds, &book).is_ok());
+    assert_eq!(config.targets, targets);
+    assert!(
+        config.actions.iter().all(|action| subagent::ACTIONS
+            .iter()
+            .any(|spec| spec.id == action && spec.ceiling == Ceiling::Observe)),
+        "a new subagent starts with the read-only actions: {:?}",
+        config.actions
+    );
+    assert_eq!(config.ceiling, "assisted");
+    let mut greedy = config.clone();
     greedy.ceiling = "delegated".into();
     greedy.actions.push("open_pull_request".into());
+    greedy.actions.push("activate_incident".into());
     greedy.targets.push("zone:billing".into());
-    let error = subagent::check("incident", &greedy, &[], &bounds).unwrap_err();
-    assert!(
-        error.contains("above the flow's ceiling assisted"),
-        "{error}"
-    );
-    assert!(error.contains("open_pull_request"), "{error}");
-    assert!(
-        error.contains("zone:billing' is outside the flow"),
-        "{error}"
-    );
-    assert!(
-        error.contains("raise the flow's autonomy ceiling"),
-        "{error}"
-    );
-    let mut wrong = subagent::default_config("monitor", "checkout", &bounds);
-    wrong.actions.push("write_rca".into());
-    wrong.branch = Some("hotfix".into());
-    let error = subagent::check("monitor", &wrong, &["denials".into()], &bounds).unwrap_err();
-    assert!(error.contains("not an action of a monitor"), "{error}");
-    assert!(
-        error.contains("only an Incident subagent has a designated branch"),
-        "{error}"
-    );
-    assert!(subagent::parse_subtype("")
-        .unwrap_err()
-        .contains("required"));
-    assert_eq!(subagent::parse_subtype("Incident").unwrap(), "incident");
+    greedy.models = vec!["opus".into(), "ghost".into()];
+    greedy.pinned_model = Some("plain".into());
+    greedy.quiet_days = Some(0);
+    let error = subagent::check(&greedy, &["denials".into()], &bounds, &book).unwrap_err();
+    for expected in [
+        "above assisted, the lowest ceiling",
+        "open_pull_request",
+        "'activate_incident' is not a subagent action",
+        "zone:billing' is not a flow or zone",
+        "model 'ghost' is not in the organization's list",
+        "pinned model 'plain' has no tag",
+        "quiet_days is from 1",
+        "raise their autonomy ceilings",
+    ] {
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
+    // Any subagent may have a branch, as long as it is a branch name; checks are needed to run them
+    let mut branch = config.clone();
+    branch.branch = Some("bad branch".into());
+    let error = subagent::check(&branch, &[], &bounds, &book).unwrap_err();
+    assert!(error.contains("not a valid branch name"), "{error}");
+    assert!(error.contains("needs at least one check"), "{error}");
+    branch.branch = Some("incident/pay".into());
+    branch.pinned_model = Some("opus".into());
+    branch.models = vec!["opus".into()];
+    branch.quiet_days = Some(3);
+    assert!(subagent::check(&branch, &["denials".into()], &bounds, &book).is_ok());
 }
 
 /** A JSON configuration merges into the current one: given fields replace, null resets,
@@ -501,7 +687,7 @@ fn subagent_configurations_stay_within_their_flow() {
 #[test]
 fn subagent_configurations_merge() {
     let bounds = assisted_bounds();
-    let mut base = subagent::default_config("incident", "checkout", &bounds);
+    let mut base = subagent::default_config(&["flow:checkout".to_string()], &bounds);
     base.parameters.insert("jira_issue".into(), json!("PAY-1"));
     base.parameters.insert("keep".into(), json!(true));
     let merged = subagent::merge(&base, &json!({"branch": "incident/pay", "parameters": {"jira_issue": "PAY-2", "keep": null}, "context": ["refunds go through the ledger"]})).unwrap();
@@ -512,6 +698,15 @@ fn subagent_configurations_merge() {
     assert!(subagent::merge(&base, &json!({"model": "x"}))
         .unwrap_err()
         .contains("unknown configuration field"));
+    // The model settings merge like the rest, and null resets them
+    let models = subagent::merge(
+        &base,
+        &json!({"models": ["opus"], "pinned_model": "opus", "quiet_days": 3}),
+    )
+    .unwrap();
+    assert_eq!((models.models.len(), models.quiet_days), (1, Some(3)));
+    let reset = subagent::merge(&models, &json!({"models": null, "pinned_model": null})).unwrap();
+    assert!(reset.models.is_empty() && reset.pinned_model.is_none());
     assert!(subagent::merge(&base, &json!([1])).is_err());
     let reset = subagent::merge(&merged, &json!({"branch": null})).unwrap();
     assert!(reset.branch.is_none());

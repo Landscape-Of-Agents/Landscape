@@ -194,8 +194,8 @@ a secret into a command line; Git runs without a shell; every child process has 
 | **Trace** | Deterministic call graph from an entry symbol; drafts have revisions |
 | **Approve** | Writes the flow and a generated context pack into `governance.yaml` and signs |
 | **Flow knowledge** | Signed `.crane/flows.json`: context items, priority, people, tests |
-| **Priority** | P0–P3; routes changes to model tiers (frontier, balanced, fast) |
-| **`enforce_model`** | Changes from models outside the routed tiers are held for a person |
+| **Priority** | P0–P3; routes changes to model tags (strong, frontier, light; at most one per model) |
+| **`enforce_model`** | Changes from models outside the routed tags are held for a person |
 | **Subagent (watcher)** | A Crane-run, model-free monitor or incident worker bound to one flow |
 | **Scenario** | A rule-generated test scenario saved in `.crane/scenarios/` |
 | **Proposal** | Something an agent suggested via `crane-request`, waiting for a person |
@@ -479,7 +479,7 @@ first decisive check wins, and later checks can only tighten:
 | 6 | Edit simulation | DENY `PRESERVED_SELECTION`, `MARKER_CHANGED`, `MARKER_FORGED`, `UNREGISTERED_MARKER`, `SELECTION_FILE_DELETE`, `EDIT_NOT_SIMULATABLE`, `WRITE_NAMES_NO_FILE` | The selection, its context, the policy |
 | 7 | Zone and flow limits (strictest wins) | DENY `ZONE_OBSERVE`; ASK `ZONE_ASSISTED`, `ZONE_RESTRICTED` | The zone/flow, its guidance and context pack |
 | 8 | Brick rules per call | DENY or ASK: `BRICK_IDENTITY`, `BRICK_ACCESS_MODE`, `BRICK_DENY_READ`, `BRICK_APPROVAL`, `BRICK_LIMIT`, `BRICK_ENV_MISSING`, `BRICK_HIDDEN_ENV`, `BRICK_NETWORK`, `BRICK_PRECONDITION`, `BRICK_ACTION_DIRECT`, `BRICK_PROVENANCE`, `BRICK_RECOVERY_PAUSE`, `BRICK_WATCH_PAUSE` | The Brick whose rule fired (`brick:ID@N`) |
-| 9 | Flow model routing | ASK `FLOW_MODEL_ROUTING` (P-priority flow with `enforce_model`, model outside routed tiers) | Which tiers are allowed |
+| 9 | Flow model routing | ASK `FLOW_MODEL_ROUTING` (P-priority flow with `enforce_model`, model outside routed tags) | Which tags are allowed |
 | 10 | Autonomy mode | ASK `MODE_ASSISTED`; DENY `MODE_OBSERVE` | — |
 | 11 | Credits | Allowed but balance short: ASK `CREDITS_SHORT` / `CREDITS_EXHAUSTED`; otherwise reserve the cost | Remaining balance |
 | — | Anything throws | DENY `HOOK_ERROR` | — |
@@ -633,7 +633,8 @@ Per-kind behavior is in [features/bricks.md](features/bricks.md#settings-and-wha
 | Person | System |
 |---|---|
 | `crane flow context add ID --kind query\|metric\|latency\|file\|note\|link --title T [--value V] [--unit U] [--threshold N] [--file P --lines A-B]` | Signed context item (secret-looking text withheld) |
-| `crane flow priority ID P0..P3 [--enforce-model on]` | Routes changes to model tiers; with enforce, other models are held |
+| `crane flow priority ID P0..P3 [--enforce-model on]` | Routes changes to model tags; with enforce, other models are held |
+| `crane flow models add --provider P --model M [--tag strong\|frontier\|light]`, `models tag M TAG\|none` | A model has at most one tag; stores written with tiers read as tags (frontier→strong, balanced→frontier, fast→light) |
 | `crane flow models add\|remove\|available …`, `crane flow routing P TIERS` | The organization's model list and routing |
 | `crane flow person add ID --name N --role author\|owner\|reviewer\|oncall [--github L] [--jira K] [--slack U]`, `people suggest ID` | People; suggestions from Git authors |
 | `crane flow test add ID --file F --name N --description D [--command C] [--required]`, `test require`, `tests run [ID] [--required]` | Tests with assumptions and mocks; `--required` run fails while a required test fails (use in CI) |
@@ -644,13 +645,14 @@ Per-kind behavior is in [features/bricks.md](features/bricks.md#settings-and-wha
 
 | Step | Person | System | Answer | If it fails |
 |---|---|---|---|---|
-| 1 | `crane flow subagent catalog` | Actions, ceilings, integrations | List | — |
-| 2 | `crane flow subagent add ID --type monitor\|incident --purpose P [--checks …] [--config JSON]` | Created PENDING_APPROVAL | Id | More than 3 per flow (or 2nd by an agent) → refused |
-| 3 | `crane flow subagent approve\|reject W` (or Landscape) | Re-checks bounds: targets = flow + its zones; ceiling ≤ flow's; each action ≤ that | Active | Too wide → refused, every problem listed, "raise the flow ceiling first" |
-| 4 | — (every sync) | Monitor checks: `trace_drift`, `required_tests`, `denials` (≥5 in an hour) | Incident raised once; Slack/people notified once | — |
-| 5 | `crane flow subagent trigger W --reason R [--beyond TARGETS]` | Runs now; `--beyond` is the only way past the flow, recorded | Run result | — |
-| 6 | `crane flow subagent configure W --config JSON` | Merged config; waits for approval again | — | — |
-| 7 | `crane flow subagent stop W`, `prune` | Ends it; orphans terminated on every sync | — | — |
+| 1 | `crane flow subagent catalog` | One catalog of actions (no types), ceilings, integrations, tags, quiet days | List | — |
+| 2 | `crane flow subagent add ID\|flow:ID\|zone:ID --purpose P [--targets LIST] [--checks …] [--config JSON]` | Created PENDING_APPROVAL with the read-only actions; any flows and zones | Id | More than 3 on a flow or zone (or 2nd by an agent) → refused; `--type` → "no type any more" |
+| 3 | `crane flow subagent approve\|reject W` (or Landscape) | Re-checks bounds (ceiling ≤ the lowest of its targets; each action ≤ that), models, and places; starts the model ladder on strong | Active | Too wide → refused, every problem listed, "raise their ceilings first" |
+| 4 | — (every sync) | Checks `trace_drift`, `required_tests`, `denials` (≥5 in an hour) on every flow it covers (zone targets cover the flows through them); ladders move: a tag down after `quiet_days` (7) quiet, back to strong on an incident | Incident raised once per flow; every subagent on that flow runs | — |
+| 5 | `crane flow subagent trigger W --reason R [--beyond TARGETS]` | Runs now; `--beyond` is the only way past its targets, recorded; the model is handed to the parent session | Run result | — |
+| 6 | `crane flow subagent configure W --config JSON` (`models`, `pinned_model`, `quiet_days`, …) | Merged config; waits for approval again | — | — |
+| 7 | `crane flow subagent travel W [--to T] [--from T]` | A change of targets: places and bounds checked, waits for approval | — | Full flow or zone → refused |
+| 8 | `crane flow subagent stop W`, `prune` | Ends it; a removed flow or zone is left, and a subagent with nothing left is terminated | — | — |
 | Actions | — | Real calls: Slack, Jira read, Datadog monitors, Grafana alerts, Google Meet, PagerDuty/Opsgenie/webhook paging, GitHub PR open/review (needs `pull_requests`), RCA/context proposals | — | Not yet run against real accounts |
 
 ### W27. Test scenarios

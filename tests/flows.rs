@@ -170,8 +170,8 @@ fn flows_are_traced_approved_and_shared_with_agents() {
             "claude",
             "--model",
             "claude-opus-5-5",
-            "--tier",
-            "frontier",
+            "--tag",
+            "strong",
         ],
         vec!["flow", "priority", "checkout", "P0"],
         vec![
@@ -261,17 +261,12 @@ fn flows_are_traced_approved_and_shared_with_agents() {
     assert_eq!(tests[0]["required"], true, "{knowledge}");
     assert_eq!(tests[0]["assumptions"].as_array().unwrap().len(), 2);
 
-    // Subagents: a subtype is required; an agent creates one per flow, and it waits for a person
-    let (_, untyped) = ask(
-        &fixture,
-        "c4b",
-        "crane-request watch --flow checkout --purpose 'watch the charge path'",
-    );
-    assert!(untyped.contains("required"), "{untyped}");
+    // Subagents have no type; an agent creates one per flow (a --type it still passes is ignored),
+    // and it waits for a person
     let (_, first) = ask(
         &fixture,
         "c5",
-        "crane-request watch --flow checkout --type monitor --purpose 'watch the charge path'",
+        "crane-request watch --flow checkout --purpose 'watch the charge path'",
     );
     assert!(first.contains("waits for a person's approval"), "{first}");
     let (_, second) = ask(
@@ -284,12 +279,27 @@ fn flows_are_traced_approved_and_shared_with_agents() {
     let monitor = listed["data"]["watchers"][0].clone();
     assert_eq!(monitor["status"], "PENDING_APPROVAL", "{listed}");
     assert_eq!(monitor["inherited"]["mode"], "read_only");
+    assert_eq!(
+        monitor["config"]["targets"],
+        json!(["flow:checkout"]),
+        "{listed}"
+    );
+    assert!(monitor.get("subtype").is_none(), "{listed}");
     let monitor_id = monitor["watcher_id"].as_str().unwrap().to_string();
     let (code, approved) = envelope(&fixture, &["flow", "subagent", "approve", &monitor_id]);
     assert_eq!(code, Some(0), "{approved}");
     assert_eq!(approved["data"]["watcher"]["status"], "ACTIVE");
-    // A person's subagent may not ask for more than its flow allows
-    let greedy = fixture.run(&[
+    // Approved, it starts its model ladder on the strongest tagged model
+    assert_eq!(
+        approved["data"]["watcher"]["model"]["level"], "strong",
+        "{approved}"
+    );
+    assert_eq!(
+        approved["data"]["watcher"]["model"]["model"], "claude-opus-5-5",
+        "{approved}"
+    );
+    // Subagents have no type any more; a person's may not ask for more than its targets allow
+    let typed = fixture.run(&[
         "flow",
         "subagent",
         "add",
@@ -298,20 +308,35 @@ fn flows_are_traced_approved_and_shared_with_agents() {
         "incident",
         "--purpose",
         "rca",
+    ]);
+    assert!(
+        text(&typed).contains("no type any more"),
+        "{}",
+        text(&typed)
+    );
+    let greedy = fixture.run(&[
+        "flow",
+        "subagent",
+        "add",
+        "checkout",
+        "--purpose",
+        "rca",
         "--config",
-        "{\"ceiling\":\"autonomous\",\"targets\":[\"flow:checkout\",\"zone:elsewhere\"]}",
+        "{\"ceiling\":\"autonomous\",\"targets\":[\"flow:checkout\",\"zone:elsewhere\"],\"models\":[\"ghost\"]}",
     ]);
     assert!(!greedy.status.success());
-    assert!(
-        text(&greedy).contains("above the flow's ceiling"),
-        "{}",
-        text(&greedy)
-    );
-    assert!(
-        text(&greedy).contains("raise the flow's autonomy ceiling"),
-        "{}",
-        text(&greedy)
-    );
+    for expected in [
+        "the lowest ceiling of its flows and zones",
+        "zone:elsewhere' is not a flow or zone",
+        "model 'ghost' is not in the organization's list",
+        "raise their autonomy ceilings",
+    ] {
+        assert!(
+            text(&greedy).contains(expected),
+            "{expected}: {}",
+            text(&greedy)
+        );
+    }
     let (code, responder) = envelope(
         &fixture,
         &[
@@ -319,12 +344,10 @@ fn flows_are_traced_approved_and_shared_with_agents() {
             "subagent",
             "add",
             "checkout",
-            "--type",
-            "incident",
             "--purpose",
             "rca",
             "--config",
-            "{\"branch\":\"incident/checkout\",\"parameters\":{\"jira_issue\":\"PAY-1\"}}",
+            "{\"branch\":\"incident/checkout\",\"parameters\":{\"jira_issue\":\"PAY-1\"},\"quiet_days\":3}",
         ],
     );
     assert_eq!(code, Some(0), "{responder}");
@@ -339,6 +362,98 @@ fn flows_are_traced_approved_and_shared_with_agents() {
         watchers["data"]["watchers"].as_array().unwrap().len(),
         2,
         "{watchers}"
+    );
+    // It travels: it also works on the payments zone (after approval), then leaves the flow
+    let (code, travel) = envelope(
+        &fixture,
+        &[
+            "flow",
+            "subagent",
+            "travel",
+            &responder_id,
+            "--to",
+            "zone:payments",
+        ],
+    );
+    assert_eq!(code, Some(0), "{travel}");
+    assert_eq!(
+        travel["data"]["watcher"]["pending"]["kind"], "travel",
+        "{travel}"
+    );
+    assert_eq!(
+        travel["data"]["watcher"]["config"]["targets"],
+        json!(["flow:checkout"]),
+        "nothing changes before approval"
+    );
+    envelope(&fixture, &["flow", "subagent", "approve", &responder_id]);
+    let (_, moved) = envelope(
+        &fixture,
+        &[
+            "flow",
+            "subagent",
+            "travel",
+            &responder_id,
+            "--from",
+            "flow:checkout",
+        ],
+    );
+    assert_eq!(
+        moved["data"]["watcher"]["pending"]["config"]["targets"],
+        json!(["zone:payments"]),
+        "{moved}"
+    );
+    let (_, rejected) = envelope(&fixture, &["flow", "subagent", "reject", &responder_id]);
+    assert_eq!(
+        rejected["data"]["watcher"]["config"]["targets"],
+        json!(["flow:checkout", "zone:payments"]),
+        "a rejected travel keeps where it was: {rejected}"
+    );
+    let unknown = fixture.run(&[
+        "flow",
+        "subagent",
+        "travel",
+        &responder_id,
+        "--to",
+        "zone:nowhere",
+    ]);
+    assert!(
+        text(&unknown).contains("zone:nowhere"),
+        "{}",
+        text(&unknown)
+    );
+    let (_, on_checkout) = envelope(
+        &fixture,
+        &["flow", "subagent", "list", "--flow", "checkout"],
+    );
+    assert_eq!(
+        on_checkout["data"]["watchers"].as_array().unwrap().len(),
+        2,
+        "{on_checkout}"
+    );
+    // A model's one tag changes; untagged, it is no longer chosen
+    let (code, tagged) = envelope(
+        &fixture,
+        &["flow", "models", "tag", "claude-opus-5-5", "light"],
+    );
+    assert_eq!(code, Some(0), "{tagged}");
+    let (_, models) = envelope(&fixture, &["flow", "models"]);
+    assert_eq!(models["data"]["models"][0]["tag"], "light", "{models}");
+    assert!(
+        fixture
+            .run(&[
+                "flow",
+                "models",
+                "add",
+                "--provider",
+                "x",
+                "--model",
+                "y",
+                "--tier",
+                "fast"
+            ])
+            .status
+            .code()
+            != Some(0)
     );
     // A person triggers one by hand, reaching beyond the flow for that run only
     let (code, ran) = envelope(

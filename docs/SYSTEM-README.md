@@ -660,6 +660,7 @@ Per-kind behavior is in [features/bricks.md](features/bricks.md#settings-and-wha
 | `crane flow scenarios generate ID` | Fixed-rule scenarios (no model) from the trace, tests, context; keeps saved edits |
 | `crane flow scenarios show ID [--text]` | JSON or text |
 | `crane flow scenarios save ID --file P\|-` | Saves edited scenarios to `.crane/scenarios/ID.json` |
+| `crane flow scenarios implement ID [--agent A] [--command LINE] [--ids L] [--base B]` | An agent (Claude Code, Codex, or a given command) writes the accepted scenarios as tests in a worktree outside the repository, on `crane/tests/ID-…`, under its hooks; only test files may change (else nothing is committed and the worktree is kept); Crane commits, pushes, opens the PR through the GitHub integration, and records branch, files, and PR on each scenario. Agent-action scenarios are left out |
 
 ---
 

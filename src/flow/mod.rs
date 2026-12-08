@@ -14,12 +14,15 @@
 //   actions - the subagent actions that call a service (Datadog, Grafana, Google Meet, on-call,
 //             GitHub pull requests and reviews)
 //   scenarios - test scenarios written from a flow's knowledge for a person to review
+//   implement - the accepted scenarios written as test code by an agent, on a branch, as a
+//             pull request
 //   agent   - the agent channel: 'crane-request …', answered by the hook, never executed
 //   report  - the flow part of the status a machine reports to the dashboard
 
 pub(crate) mod actions;
 pub(crate) mod agent;
 pub(crate) mod context;
+pub(crate) mod implement;
 pub(crate) mod model;
 pub(crate) mod report;
 pub(crate) mod scenarios;

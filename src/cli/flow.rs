@@ -19,7 +19,7 @@ use crate::flow::model::{
     MAX_CONTEXT, MAX_PEOPLE, MAX_TESTS, MAX_TEXT,
 };
 use crate::flow::watch::{self, Proposal, Watcher};
-use crate::flow::{scenarios, store, subagent, trace};
+use crate::flow::{implement, scenarios, store, subagent, trace};
 use crate::governance::state::State;
 use crate::governance::workspace::Workspace;
 use crate::trust::require_human;
@@ -50,6 +50,10 @@ pub(crate) const USAGE: &str = "usage:
         (at most 3 per flow, one created by an agent; creating or configuring waits for approval)
   crane flow watch list | watch add | watch edit | watch stop | watch run   (the same subagents)
   crane flow scenarios generate|show ID [--text] | scenarios save ID --file PATH|-
+  crane flow scenarios implement ID [--agent claude|codex|copilot|gemini] [--command LINE]
+        [--ids sc_A,sc_B] [--base BRANCH] [--timeout MINUTES] [--no-push] [--no-pull-request]
+        (an agent writes the accepted scenarios as tests on a new branch; Crane checks only test
+        files changed, commits, pushes, and opens the pull request)
   crane flow incidents
   crane flow limit ID --watchers N | limit --session N
   crane flow models [list] | models add --provider P --model M --tier frontier|balanced|fast
@@ -2045,6 +2049,9 @@ fn subagent_catalog(args: &[String]) -> Result<(), String> {
 */
 fn scenarios_command(args: &[String]) -> Result<(), String> {
     let action = args.first().map(String::as_str).unwrap_or("generate");
+    if action == "implement" {
+        return implement_command(args.get(1..).unwrap_or_default());
+    }
     let args = parse(args.get(1..).unwrap_or_default(), &["file"], &["text"])?;
     args.expect_positional(
         1,
@@ -2081,7 +2088,7 @@ fn scenarios_command(args: &[String]) -> Result<(), String> {
         }
         other => {
             return Err(format!(
-                "unknown 'crane flow scenarios {other}'; use generate, show, or save"
+                "unknown 'crane flow scenarios {other}'; use generate, show, save, or implement"
             ))
         }
     };
@@ -2113,6 +2120,83 @@ fn scenarios_command(args: &[String]) -> Result<(), String> {
         },
     )
     .data(json!({"flow": flow, "scenarios": scenarios, "types": scenarios::TYPES}));
+    finish(&args, response, &detail)
+}
+
+/** Run 'crane flow scenarios implement ID': an agent writes the flow's accepted scenarios as test
+ * code on a new branch in a separate worktree; Crane checks that only test files changed, commits,
+ * pushes, and opens the pull request. Each step is told on standard error as it starts
+ * Input
+    - args: &[String] - arguments after "implement"
+ * Output
+    - Result<(), String>
+*/
+fn implement_command(args: &[String]) -> Result<(), String> {
+    require_human("crane flow scenarios implement")?;
+    let args = parse(
+        args,
+        &["agent", "command", "ids", "base", "timeout"],
+        &["no-push", "no-pull-request"],
+    )?;
+    args.expect_positional(
+        1,
+        "crane flow scenarios implement ID [--agent claude|codex|copilot|gemini] [--command LINE] [--ids LIST] [--base BRANCH] [--timeout MINUTES] [--no-push] [--no-pull-request]",
+    )?;
+    let flow = args.positional[0].clone();
+    let (workspace, _, book) = open()?;
+    declared(&workspace, &flow)?;
+    let minutes = match args.value("timeout") {
+        Some(text) => text
+            .parse::<u64>()
+            .ok()
+            .filter(|minutes| (1..=240).contains(minutes))
+            .ok_or("--timeout is a number of minutes from 1 to 240")?,
+        None => implement::DEFAULT_TIMEOUT_MINUTES,
+    };
+    let push = !args.flag("no-push");
+    let options = implement::Options {
+        agent: args.value("agent").unwrap_or_else(|| "claude".into()),
+        command: args.value("command"),
+        base: args.value("base"),
+        ids: args
+            .value("ids")
+            .map(|list| {
+                list.split(',')
+                    .map(|id| id.trim().to_string())
+                    .filter(|id| !id.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default(),
+        push,
+        pull_request: push && !args.flag("no-pull-request"),
+        timeout: std::time::Duration::from_secs(minutes * 60),
+    };
+    let report = implement::implement(&workspace, &book, &flow, &options, &|step| {
+        eprintln!("crane: {step}");
+    })?;
+    let mut detail = report
+        .files
+        .iter()
+        .map(|file| format!("  wrote {file}"))
+        .collect::<Vec<_>>();
+    detail.extend(
+        report
+            .skipped
+            .iter()
+            .map(|skip| format!("  left out {} ({})", skip.id, skip.reason)),
+    );
+    if let Some(link) = &report.pull_request {
+        detail.push(format!("  pull request: {link}"));
+    }
+    let summary = format!(
+        "{} test file(s) for {} scenario(s) of {flow} on {}: {}",
+        report.files.len(),
+        report.written.len(),
+        report.branch,
+        report.detail
+    );
+    let response = Response::new("flow.scenarios.implement", Status::Ok, summary)
+        .data(serde_json::to_value(&report).map_err(crate::platform::io_error)?);
     finish(&args, response, &detail)
 }
 

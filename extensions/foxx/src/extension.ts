@@ -11,7 +11,7 @@ import * as os from "os";
 import * as path from "path";
 import * as vscode from "vscode";
 
-import { CommandResult, CraneStatus, craneStatus, Finding, parseJson, RELEASES_URL, runCrane, selectionArgs, selectionIdFrom, Span, TestReport, ValidateReport } from "./core/crane";
+import { CommandResult, CraneStatus, craneStatus, Finding, parseJson, RELEASES_URL, runCrane, selectionArgs, streamCrane, selectionIdFrom, Span, TestReport, ValidateReport } from "./core/crane";
 import { activate as activateEntity, addContext, addFlow, addZone, attachToZone, entities, linkZones, removeFlow, removeZone, sourcePaths, unlinkZones, ZoneInput } from "./core/governance";
 import { busiest, GraphData } from "./core/graph";
 import { parsePolicies, Policy } from "./core/policies";
@@ -377,6 +377,10 @@ const graphHost: GraphHost = {
     record("FOXX_ACTION_RUN", { status: answer.error ? "FAILED" : "OK", failure_state: answer.error ? failureOf(answer.error) : "NA", statement: answer.error ? "Test scenarios refused." : "Test scenarios saved.", panel_action: "SAVE_SCENARIOS" });
     return answer.error ? { ok: false, message: answer.error } : { ok: true, message: answer.message ?? `Saved the scenarios of ${flow} to .crane/scenarios/${flow}.json; commit it with .crane.` };
   },
+  implementTests: (flow, scenarios) => implementTests(flow, scenarios),
+  openLink: async (url) => {
+    if (/^https:\/\//.test(url)) await vscode.env.openExternal(vscode.Uri.parse(url));
+  },
   saveText: async (name, text) => {
     const directory = root();
     const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(directory ?? os.homedir(), name)), filters: { Text: ["txt"] }, saveLabel: "Download" });
@@ -394,6 +398,66 @@ const graphHost: GraphHost = {
     return answer.error ? { ok: false, message: answer.error } : { ok: true, message: answer.message ?? `${id}: ${decision} done.` };
   },
 };
+
+/** What 'crane flow scenarios implement' reports (flow/implement.rs). */
+interface ImplementReport {
+  branch: string;
+  base: string;
+  commit: string;
+  files: string[];
+  written: string[];
+  skipped: { id: string; title: string; reason: string }[];
+  status: "OPENED" | "EXISTS" | "PUSHED" | "COMMITTED";
+  pull_request?: string | null;
+  detail: string;
+}
+
+/**
+ * Save a flow's reviewed scenarios, then have the agent chosen in the settings write the accepted
+ * ones as tests ('crane flow scenarios implement'): Crane runs it in a separate worktree on a new
+ * branch, checks that only test files changed, commits, pushes, and opens the pull request. Each
+ * step shows in a notification while it runs (the agent can take minutes).
+ * @param flow flow
+ * @param scenarios the reviewed scenarios, as the Tests tab holds them
+ * @returns whether tests were written, what to tell the person, and the link of the pull request
+ */
+async function implementTests(flow: string, scenarios: unknown[]): Promise<RunResult & { link?: string }> {
+  const saved = await graphHost.saveScenarios(flow, scenarios);
+  if (!saved.ok) return saved;
+  const checked = await checkCrane();
+  if (checked.state !== "ok") return { ok: false, message: checked.message ?? "Crane cannot be used.", actions: CRANE_FIXES };
+  const directory = root();
+  if (!directory) return { ok: false, message: "Open a repository folder first." };
+  const settings = vscode.workspace.getConfiguration("foxx");
+  const agent = settings.get<string>("testAgent", "claude");
+  const command = settings.get<string>("testAgentCommand", "").trim();
+  const args = ["flow", "scenarios", "implement", flow, "--agent", agent, ...(command ? ["--command", command] : []), "--json"];
+  output.appendLine(`$ crane ${args.join(" ")}`);
+  const result = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: `Landscape: tests for ${flow}`, cancellable: false },
+    (progress) => streamCrane(executable(), directory, args, (line) => {
+      output.appendLine(line);
+      progress.report({ message: line });
+    }),
+  );
+  const envelope = parseJson<{ data?: ImplementReport; summary?: string }>(result);
+  const report = result.code === 0 ? envelope?.data : undefined;
+  if (!report) {
+    const message = (result.stderr.split(/\r?\n/).filter((line) => line.trim()).pop() ?? result.stdout).replace(/^crane: /, "").trim();
+    record("FOXX_ACTION_RUN", { status: "FAILED", failure_state: failureOf(message), statement: "Tests were not written.", panel_action: "IMPLEMENT_SCENARIOS" });
+    return { ok: false, message: message || "crane flow scenarios implement failed; see the Landscape output.", actions: [{ id: "open:output", label: "Show Crane output", kind: "command" }] };
+  }
+  record("FOXX_ACTION_RUN", { status: "OK", failure_state: "NA", statement: `Tests written: ${report.status}.`, panel_action: "IMPLEMENT_SCENARIOS" });
+  const link = report.pull_request ?? undefined;
+  const left = report.skipped.length ? ` Left out: ${report.skipped.map((skip) => `${skip.title || skip.id} (${skip.reason})`).join("; ")}.` : "";
+  const message = `${report.files.length} test file(s) for ${report.written.length} scenario(s) on ${report.branch}. ${link ? `Pull request: ${link}` : report.detail}.${left}`;
+  if (link) {
+    void vscode.window.showInformationMessage(`Landscape: the tests for ${flow} are in a pull request.`, "Open pull request").then((choice) => {
+      if (choice) void vscode.env.openExternal(vscode.Uri.parse(link));
+    });
+  }
+  return { ok: true, message, link };
+}
 
 /**
  * Run a Crane command with JSON output in the repository and read its envelope.

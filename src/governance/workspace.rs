@@ -46,7 +46,7 @@ struct CachedIdentity {
     email: Option<String>,
 }
 
-/** Find the cache entry of the repository containing the current directory: the nearest ancestor with a .git directory, unless Git is redirected by GIT_DIR or GIT_WORK_TREE (then no cache)
+/** Find the cache entry of the repository containing the current directory: the nearest ancestor with a .git directory, unless Git is redirected by GIT_DIR or GIT_WORK_TREE or the nearest .git is a file (a linked worktree) (then no cache)
  * Input
     - None
  * Output
@@ -57,9 +57,12 @@ fn identity_cache() -> Option<(PathBuf, String)> {
         return None;
     }
     let current = std::env::current_dir().ok()?;
+    // The nearest .git decides: a file there is a linked worktree, whose identity is computed
+    // fresh, so it never reuses the cached root of the checkout above it
     let repository = current
         .ancestors()
-        .find(|directory| directory.join(".git").is_dir())?;
+        .find(|directory| directory.join(".git").exists())
+        .filter(|directory| directory.join(".git").is_dir())?;
     let config = std::fs::read(repository.join(".git").join("config")).ok()?;
     let key = digest(
         "repository/identity-cache/v1",

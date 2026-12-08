@@ -1,7 +1,7 @@
 // The stable local interface to Crane: the extension runs the Crane CLI without a shell and reads
 // its JSON output. It never reads Crane's trust directory, keys, or secrets.
 
-import { execFile } from "child_process";
+import { execFile, spawn } from "child_process";
 
 /** The result of a Crane invocation. */
 export interface CraneResult {
@@ -72,6 +72,37 @@ export function runCrane(cranePath: string, cwd: string, args: string[], input =
     });
     child.stdin?.on("error", () => undefined);
     child.stdin?.end(input);
+  });
+}
+
+/**
+ * Run Crane like runCrane, telling each line it writes to standard error as it comes, for a
+ * command that takes minutes and reports its steps there ('crane flow scenarios implement').
+ * Standard input is closed at once.
+ * @param cranePath executable
+ * @param cwd working directory (the repository)
+ * @param args arguments
+ * @param onLine told each line of standard error, without the "crane: " prefix
+ * @returns exit code and output; a missing executable is reported as code 127
+ */
+export function streamCrane(cranePath: string, cwd: string, args: string[], onLine: (line: string) => void): Promise<CraneResult> {
+  return new Promise((resolve) => {
+    const child = spawn(cranePath, args, { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "", stderr = "", pending = "";
+    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString("utf8")));
+    child.stderr.on("data", (chunk: Buffer) => {
+      const text = chunk.toString("utf8");
+      stderr += text;
+      pending += text;
+      const lines = pending.split(/\r?\n/);
+      pending = lines.pop() ?? "";
+      for (const line of lines) if (line.trim()) onLine(line.replace(/^crane: /, ""));
+    });
+    child.on("error", (error) => resolve({ code: 127, stdout, stderr: `could not run ${cranePath}: ${error.message}` }));
+    child.on("close", (code) => {
+      if (pending.trim()) onLine(pending.replace(/^crane: /, ""));
+      resolve({ code: code ?? 1, stdout, stderr });
+    });
   });
 }
 

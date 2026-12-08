@@ -224,7 +224,45 @@ A person reviews them, edits URLs, parameters, JSON bodies, and expectations, ac
 all of them), and saves them to `.crane/scenarios/ID.json` (`crane flow scenarios save ID --file
 PATH`). Generating again keeps the saved edits. `crane flow scenarios show ID --text` prints them as
 text. In Landscape, click a flow on the graph: the drawer under it shows the scenarios as a
-searchable carousel with Save to repository and Download .txt.
+searchable carousel with Save, Download .txt, and **Write accepted tests → PR**.
+
+### From accepted scenarios to a pull request
+
+`crane flow scenarios implement ID` (Landscape's **Write accepted tests → PR**) has an agent write
+the accepted scenarios as tests. Crane still calls no model: it runs the person's coding agent
+without a window, and only a person can start it.
+
+1. It takes the accepted scenarios not written yet (`--ids` picks some). Agent-action scenarios
+   (the Brick and ceiling negatives) are left out, because Crane's own rules check them
+   (`crane brick test --call`), not code.
+2. It refuses when `.crane` has uncommitted changes besides `scenarios/` (the agent must work under
+   the same signed state), or when HEAD has commits the base branch on `origin` lacks (the pull
+   request would carry them).
+3. It makes a linked worktree **outside** the repository, on a new branch `crane/tests/ID-<time>`
+   from HEAD. The person's checkout is never touched. The agent's hooks are checked there and
+   installed when missing, so Crane governs each edit as in any session.
+4. The agent gets its task on standard input: the flow, its context and existing tests, the
+   scenarios, and the rules: follow the repository's test framework, mark each test with
+   `crane-scenario: <id>`, change only test files, use placeholders rather than invented values or
+   secrets, run the tests, and don't commit. Built-in commands: `claude -p --permission-mode
+   acceptEdits --allowedTools Read,Edit,Write,Glob,Grep,Bash` and `codex exec --full-auto -`.
+   For Copilot, Gemini, or anything else, give `--command LINE` (Landscape: the *Test Agent
+   Command* setting). The default time limit is 30 minutes (`--timeout`).
+5. What changed is checked: only test files may be added or changed. That means files in test
+   folders, or files named as tests (`test_*.py`, `*_test.go`, `*.test.ts`, `*Test.java`, …). It
+   never includes `.crane`, agent settings, or `.github`, and nothing may be deleted. Anything
+   else stops the run with nothing committed, and the worktree is kept for the person to inspect.
+6. Crane commits the test files with the updated scenarios file, pushes the branch, and opens the
+   pull request into the base (`--base`, default the current branch) through the GitHub
+   integration (`pull_requests` feature). Without one it reports the branch as pushed and claims no
+   pull request. `--no-push` and `--no-pull-request` stop earlier.
+7. Each written scenario records `implementation` (agent, branch, commit, files, pull request,
+   status) in the person's `.crane/scenarios/ID.json`. Landscape shows such cards as written, with
+   a link to the pull request, and doesn't write them again.
+
+Tests are tied to scenarios by the marker. When the agent marks none, every scenario of the run is
+recorded with all files. Crane checks *where* the agent wrote, not *what* the tests assert: the
+pull request is for a person to review.
 
 ## How agents ask: `crane-request`
 

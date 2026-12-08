@@ -36,6 +36,11 @@ Install: search for **Landscape** in the Extensions view, or
   Flow, for 30 to 90 days per period, renewable.
 - **Governance graph:** drag a zone onto another to link them into a flow. Hover a zone or flow
   and press **×** (or Delete) to remove it; a removed flow keeps its zones.
+- **A flow's tests:** click a flow on the graph, then open **Tests**. Generate the test scenarios,
+  fix their values, and accept them. **Write accepted tests → PR** has your coding agent (setting
+  *Landscape: Test Agent*: Claude Code by default) write them on a new branch, in a separate
+  worktree and under Crane's hooks. Crane commits them only if nothing but test files changed,
+  pushes the branch, and opens the pull request. Written cards show the link.
 - **Status bar:** the **Landscape** item (bottom left) shows the repository's state.
 - **Command palette (Ctrl+Shift+P):** type "Landscape".
 

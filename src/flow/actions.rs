@@ -517,11 +517,55 @@ pub(crate) fn open_pull_request(job: &Job) -> Outcome {
             "set the subagent's designated branch (configuration 'branch')",
         );
     };
-    let (api, repository, auth, _) = match github(job.workspace, true) {
+    let base = job
+        .parameter("base_branch")
+        .unwrap_or_else(|| "main".into());
+    let title = format!(
+        "[{}] {}",
+        job.flow,
+        job.headline.chars().take(200).collect::<String>()
+    );
+    let body = format!(
+        "Opened by Crane subagent {} of flow {}.
+
+{}",
+        job.watcher,
+        job.flow,
+        job.incident
+            .map(|incident| format!(
+                "Incident {} ({}): {}
+
+{}",
+                incident.incident_id, incident.code, incident.summary, incident.detail
+            ))
+            .unwrap_or_default()
+    );
+    create_pull_request(job.workspace, &branch, &base, &title, &body)
+}
+
+/** Open a pull request from a pushed branch into a base through this machine's GitHub
+ * integration; an open one of the branch is reported instead of a second
+ * Input
+    - workspace: &Workspace - repository
+    - branch: &str - the pushed branch
+    - base: &str - the branch it merges into
+    - title: &str - title
+    - body: &str - description
+ * Output
+    - Outcome - OPENED or EXISTS with the link, else NOT_CONNECTED, NOT_ALLOWED, or FAILED
+*/
+pub(crate) fn create_pull_request(
+    workspace: &Workspace,
+    branch: &str,
+    base: &str,
+    title: &str,
+    body: &str,
+) -> Outcome {
+    let (api, repository, auth, _) = match github(workspace, true) {
         Ok(found) => found,
         Err(not) => return not,
     };
-    match open_pull(&api, &repository, &auth, &branch) {
+    match open_pull(&api, &repository, &auth, branch) {
         Ok(Some(pull)) => {
             let link = pull["html_url"].as_str().map(str::to_string);
             return Outcome {
@@ -533,14 +577,7 @@ pub(crate) fn open_pull_request(job: &Job) -> Outcome {
         Ok(None) => {}
         Err(not) => return not,
     }
-    let base = job
-        .parameter("base_branch")
-        .unwrap_or_else(|| "main".into());
-    let body = json!({
-        "title": format!("[{}] {}", job.flow, job.headline.chars().take(200).collect::<String>()),
-        "head": branch, "base": base,
-        "body": format!("Opened by Crane subagent {} of flow {}.\n\n{}", job.watcher, job.flow, job.incident.map(|incident| format!("Incident {} ({}): {}\n\n{}", incident.incident_id, incident.code, incident.summary, incident.detail)).unwrap_or_default()),
-    });
+    let body = json!({"title": title, "head": branch, "base": base, "body": body});
     match request(
         "POST",
         &format!("{api}/repos/{repository}/pulls"),

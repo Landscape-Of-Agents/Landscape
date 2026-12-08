@@ -1,32 +1,36 @@
-// Subagents of a flow: the typed, configured form of a watcher (flow/watch.rs).
+// Subagents: the configured form of a watcher (flow/watch.rs). A subagent has no type: what it does
+// is the list of actions a person gives it, from one catalog.
 //
-// A subagent is created by a person or by an agent, and is of one subtype:
-// - Monitor: holds the monitoring of the flow. Crane runs its checks (trace drift, required tests,
-//   denials) without a model; its actions read observability metrics (Datadog, Grafana), open a
-//   meeting (Google Meet), page on-call, activate the flow's Incident subagents, and tell the parent
-//   session and the flow's people.
-// - Incident: works an incident of the flow. Its actions read the Jira ticket, write RCA notes and
-//   flow context (as proposals a person approves), prepare pull requests, code changes, and reviews
-//   on the designated branch, and tell the flow's people.
+// A subagent works on any flows and zones of the repository (its targets): one flow, several
+// flows, a zone shared by flows, or a mix. A flow may have several subagents, and a subagent may
+// travel from one flow to another ('crane flow subagent travel', or a configuration that changes
+// its targets). Each flow and each zone holds at most 3 subagents (pending or active), and at most
+// one of them created by an agent; a subagent takes a place on every target it has. A zone target
+// covers the flows that run through the zone: their checks, incidents, and context are its own.
 //
-// A flow holds at most 3 subagents (pending or active), and at most one of them created by an
-// agent. A subagent is constrained to its flow: its targets are the flow and the zones it runs
-// through, its autonomy ceiling is at most the flow's, and every action it may take needs no more
-// than that ceiling. A configuration that asks for more fails with an error that says what to raise
-// first (the flow's ceiling, in .crane/governance.yaml). Only a person's manual trigger reaches
-// beyond the flow, for that one run, and it is recorded.
+// A subagent is constrained by all its targets: its autonomy ceiling is at most the lowest
+// ceiling among them, and every action it may take needs no more than that. A configuration that
+// asks for more fails with an error that says what to raise first (the ceilings in
+// .crane/governance.yaml). Only a person's manual trigger reaches beyond its targets, for that
+// one run, and it is recorded.
 //
-// Creating a subagent or changing its configuration waits for a person's approval (in Landscape, or
-// 'crane flow subagent approve'), which checks the bounds again. A subagent has standing context and
-// actions of its own but no volatile context: when it runs, the flow's common context is its
-// volatile context. When its flow or one of its zones is removed, the subagent is terminated.
+// Creating a subagent, changing its configuration, and travelling wait for a person's approval
+// (in Landscape, or 'crane flow subagent approve'), which checks the bounds and the places again.
+// A subagent has standing context and actions of its own but no volatile context: when it runs,
+// the common context of the flows it covers is its volatile context. When a flow or zone it works
+// on is removed, it leaves that target; with no target left, it is terminated.
+//
+// Its model comes from the organization's tagged models and moves on a ladder: strong first, one
+// tag lighter after quiet days without an incident, back to strong on an incident (flow/ladder.rs).
+// A person narrows the models it may use, pins one, or sets the quiet days in its configuration.
+// Crane still calls no model: the model is handed to the agent that works for the subagent.
 //
 // Actions call the services this machine has connected (flow/actions.rs): Slack messages, the Jira
 // ticket, Datadog monitors and Grafana alerts, a Google Meet, an on-call page (PagerDuty, Opsgenie,
 // or a webhook), and the pull request of the designated branch on GitHub (opened, then reviewed
-// against the flow's traced files). RCA notes and flow context are proposals a person approves; a
-// code change is asked of the parent agent session (a subagent has no model to write code). Each
-// action reports exactly what the service answered, or that it is not connected.
+// against the traced files of its flows). RCA notes and flow context are proposals a person
+// approves; a code change is asked of the parent agent session (a subagent has no model to write
+// code). Each action reports exactly what the service answered, or that it is not connected.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -37,16 +41,20 @@ use serde_json::{json, Map, Value};
 use super::model::FlowBook;
 use super::watch::{self, Incident, Proposal, Watcher};
 use crate::governance::workspace::Workspace;
-use crate::governance::zones::Ceiling;
+use crate::governance::zones::{Ceiling, Governance};
 
-/** The subtypes a subagent is one of */
-pub(crate) const SUBTYPES: &[&str] = &["monitor", "incident"];
-
-/** Most subagents a flow holds, pending or active */
+/** Most subagents one flow or one zone holds, pending or active */
 pub(crate) const MAX_PER_FLOW: u32 = 3;
 
-/** Most subagents of one flow an agent may have created, pending or active */
+/** Most subagents of one flow or zone an agent may have created, pending or active */
 pub(crate) const MAX_AGENT_PER_FLOW: u32 = 1;
+
+/** Most targets one subagent has */
+pub(crate) const MAX_TARGETS: usize = 16;
+
+/** Actions of the subtypes that were removed; a configuration written with them reads without them
+ * (an incident now runs every subagent of its flow, so nothing activates the others) */
+const LEGACY_ACTIONS: &[&str] = &["activate_incident"];
 
 /** Most manual runs kept per subagent */
 const MAX_RUNS: usize = 20;
@@ -63,7 +71,6 @@ pub(crate) const TERMINATED: &str = "TERMINATED";
 /** An action a subagent may take
  * Fields
     - id: &'static str - name used in configurations
-    - subtype: &'static str - the subtype it belongs to
     - label: &'static str - what it does
     - integration: Option<&'static str> - the integration it needs
     - ceiling: Ceiling - the least autonomy it needs
@@ -72,34 +79,51 @@ pub(crate) const TERMINATED: &str = "TERMINATED";
 */
 pub(crate) struct ActionSpec {
     pub(crate) id: &'static str,
-    pub(crate) subtype: &'static str,
     pub(crate) label: &'static str,
     pub(crate) integration: Option<&'static str>,
     pub(crate) ceiling: Ceiling,
     pub(crate) runs: &'static str,
 }
 
-/** Every action, by subtype */
+/** Every action a subagent may be given (one catalog: subagents have no type) */
 pub(crate) static ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         id: "watch_checks",
-        subtype: "monitor",
-        label: "Run the flow's checks (trace drift, required tests, denials) without a model",
+        label: "Run the checks of its flows (trace drift, required tests, denials) without a model",
         integration: None,
         ceiling: Ceiling::Observe,
         runs: "crane",
     },
     ActionSpec {
         id: "check_metrics",
-        subtype: "monitor",
         label: "Read observability metrics and monitors (Datadog, Grafana)",
         integration: Some("datadog|grafana"),
         ceiling: Ceiling::Observe,
         runs: "integration",
     },
     ActionSpec {
+        id: "read_jira_ticket",
+        label: "Read the Jira ticket of the task",
+        integration: Some("jira"),
+        ceiling: Ceiling::Observe,
+        runs: "integration",
+    },
+    ActionSpec {
+        id: "notify_parent",
+        label: "Tell the parent agent session (with its next tool call), with the model to use",
+        integration: None,
+        ceiling: Ceiling::Observe,
+        runs: "crane",
+    },
+    ActionSpec {
+        id: "notify_people",
+        label: "Message the people of its flows on Slack",
+        integration: Some("slack"),
+        ceiling: Ceiling::Observe,
+        runs: "integration",
+    },
+    ActionSpec {
         id: "create_meeting",
-        subtype: "monitor",
         label: "Open a Google Meet for the incident",
         integration: Some("google_meet"),
         ceiling: Ceiling::Assisted,
@@ -107,47 +131,13 @@ pub(crate) static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         id: "page_oncall",
-        subtype: "monitor",
         label: "Trigger the on-call status (page the rotation)",
         integration: Some("oncall"),
         ceiling: Ceiling::Assisted,
         runs: "integration",
     },
     ActionSpec {
-        id: "activate_incident",
-        subtype: "monitor",
-        label: "Activate the flow's Incident subagents",
-        integration: None,
-        ceiling: Ceiling::Observe,
-        runs: "crane",
-    },
-    ActionSpec {
-        id: "notify_parent",
-        subtype: "monitor",
-        label: "Tell the parent agent session (with its next tool call)",
-        integration: None,
-        ceiling: Ceiling::Observe,
-        runs: "crane",
-    },
-    ActionSpec {
-        id: "notify_people",
-        subtype: "monitor",
-        label: "Message the flow's people on Slack",
-        integration: Some("slack"),
-        ceiling: Ceiling::Observe,
-        runs: "integration",
-    },
-    ActionSpec {
-        id: "read_jira_ticket",
-        subtype: "incident",
-        label: "Read the Jira ticket of the task",
-        integration: Some("jira"),
-        ceiling: Ceiling::Observe,
-        runs: "integration",
-    },
-    ActionSpec {
         id: "write_rca",
-        subtype: "incident",
         label: "Write RCA notes as flow context (a proposal a person approves)",
         integration: None,
         ceiling: Ceiling::Assisted,
@@ -155,15 +145,20 @@ pub(crate) static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         id: "update_flow_context",
-        subtype: "incident",
-        label: "Update the flow's context (a proposal a person approves)",
+        label: "Update a flow's context (a proposal a person approves)",
         integration: None,
         ceiling: Ceiling::Assisted,
         runs: "crane",
     },
     ActionSpec {
+        id: "review_edits",
+        label: "Review edits made during the incident",
+        integration: Some("github"),
+        ceiling: Ceiling::Assisted,
+        runs: "integration",
+    },
+    ActionSpec {
         id: "open_pull_request",
-        subtype: "incident",
         label: "Open a pull request on the designated branch",
         integration: Some("github"),
         ceiling: Ceiling::Delegated,
@@ -171,40 +166,26 @@ pub(crate) static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         id: "propose_code_change",
-        subtype: "incident",
-        label: "Ask the parent agent session for a code change on the designated branch",
+        label: "Ask the parent agent session for a code change on the designated branch, with the model to use",
         integration: None,
         ceiling: Ceiling::Delegated,
         runs: "crane",
-    },
-    ActionSpec {
-        id: "review_edits",
-        subtype: "incident",
-        label: "Review edits made during the incident",
-        integration: Some("github"),
-        ceiling: Ceiling::Assisted,
-        runs: "integration",
-    },
-    ActionSpec {
-        id: "notify_people",
-        subtype: "incident",
-        label: "Message the flow's people on Slack",
-        integration: Some("slack"),
-        ceiling: Ceiling::Observe,
-        runs: "integration",
     },
 ];
 
 /** What a subagent is set up to do
  * Fields
-    - actions: Vec<String> - actions it may take (ACTIONS of its subtype)
-    - context: Vec<String> - standing context of its own (not volatile; the flow's common context
-      is its volatile context)
+    - actions: Vec<String> - actions it may take (from ACTIONS)
+    - context: Vec<String> - standing context of its own (not volatile; the common context of the
+      flows it covers is its volatile context)
     - parameters: Map<String, Value> - values its actions use (jira_issue, metrics, branch base, ...)
     - integrations: Vec<String> - the integrations it uses
-    - branch: Option<String> - the designated branch (Incident)
-    - ceiling: String - its autonomy ceiling (at most the flow's)
-    - targets: Vec<String> - what it acts on (the flow and its zones only)
+    - branch: Option<String> - the designated branch (pull requests and code changes)
+    - ceiling: String - its autonomy ceiling (at most the lowest of its targets)
+    - targets: Vec<String> - the flows and zones it works on ("flow:ID", "zone:ID")
+    - models: Vec<String> - the models it may use (empty: every available tagged model)
+    - pinned_model: Option<String> - a model a person pinned (the ladder still moves)
+    - quiet_days: Option<u32> - days without an incident before it steps down one tag (default 7)
 */
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -217,11 +198,17 @@ pub(crate) struct SubagentConfig {
     pub(crate) branch: Option<String>,
     pub(crate) ceiling: String,
     pub(crate) targets: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) models: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pinned_model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) quiet_days: Option<u32>,
 }
 
 /** A change waiting for a person's approval
  * Fields
-    - kind: String - create or configure
+    - kind: String - create, configure, or travel
     - purpose: Option<String> - the new purpose
     - checks: Option<Vec<String>> - the new checks
     - config: SubagentConfig - the configuration it would have
@@ -241,14 +228,15 @@ pub(crate) struct PendingChange {
 }
 
 /** One run of a subagent's actions: triggered by a person (a manual trigger, which may reach beyond
- * the flow for this run), or by an incident
+ * its targets for this run), or by an incident on one of its flows
  * Fields
     - run_id: String - identifier ("run_…")
     - by: String - the person, or incident:ID
     - at: u64 - Unix milliseconds
     - reason: String - why
-    - beyond: Vec<String> - targets outside the flow reached in this run only
+    - beyond: Vec<String> - targets outside its own reached in this run only
     - outcomes: Vec<Value> - one {action, result, detail} per action
+    - model: Option<String> - the model it handed over in this run
 */
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Run {
@@ -259,6 +247,8 @@ pub(crate) struct Run {
     #[serde(default)]
     pub(crate) beyond: Vec<String>,
     pub(crate) outcomes: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) model: Option<String>,
 }
 
 /** A subagent's state: PENDING_APPROVAL, ACTIVE, STOPPED, or TERMINATED (a watcher written before
@@ -276,7 +266,7 @@ pub(crate) fn status(watcher: &Watcher) -> &str {
     }
 }
 
-/** Report whether a subagent takes one of its flow's places (pending or active)
+/** Report whether a subagent takes places on its targets (pending or active)
  * Input
     - watcher: &Watcher - subagent
  * Output
@@ -286,36 +276,92 @@ pub(crate) fn holds_place(watcher: &Watcher) -> bool {
     matches!(status(watcher), PENDING | ACTIVE)
 }
 
-/** The subtype of a subagent ("monitor" for a watcher written before subtypes)
+/** The targets a subagent works on now: its configuration's, or its flow for one written before
+ * targets
  * Input
     - watcher: &Watcher - subagent
  * Output
-    - &str
+    - Vec<String>
 */
-pub(crate) fn subtype(watcher: &Watcher) -> &str {
-    if watcher.subtype.is_empty() {
-        "monitor"
+pub(crate) fn targets_of(watcher: &Watcher) -> Vec<String> {
+    if watcher.config.targets.is_empty() && !watcher.flow.is_empty() {
+        vec![format!("flow:{}", watcher.flow)]
     } else {
-        &watcher.subtype
+        watcher.config.targets.clone()
     }
 }
 
-/** Check a subtype name
+/** Every target a subagent takes a place on: its targets now, and those of a pending change
  * Input
-    - text: &str - candidate
+    - watcher: &Watcher - subagent
  * Output
-    - Result<String, String>
+    - BTreeSet<String>
 */
-pub(crate) fn parse_subtype(text: &str) -> Result<String, String> {
-    let name = text.trim().to_ascii_lowercase();
-    if SUBTYPES.contains(&name.as_str()) {
-        Ok(name)
-    } else {
-        Err(format!(
-            "choose the subagent's subtype: --type {} (it is required)",
-            SUBTYPES.join("|")
-        ))
+fn places_of(watcher: &Watcher) -> BTreeSet<String> {
+    let mut places = targets_of(watcher).into_iter().collect::<BTreeSet<_>>();
+    if let Some(pending) = &watcher.pending {
+        places.extend(pending.config.targets.iter().cloned());
     }
+    places
+}
+
+/** Read a subagent written before targets and types went away as its new form: its flow becomes
+ * its target, and actions of the removed types are dropped (nothing else changes)
+ * Input
+    - watcher: &mut Watcher - subagent as read
+ * Output
+    - None
+*/
+pub(crate) fn upgrade(watcher: &mut Watcher) {
+    let legacy = |config: &mut SubagentConfig| {
+        config
+            .actions
+            .retain(|action| !LEGACY_ACTIONS.contains(&action.as_str()));
+    };
+    if watcher.config.targets.is_empty()
+        && !watcher.flow.is_empty()
+        && !watcher.config.actions.is_empty()
+    {
+        watcher.config.targets = vec![format!("flow:{}", watcher.flow)];
+    }
+    legacy(&mut watcher.config);
+    if let Some(pending) = watcher.pending.as_mut() {
+        if pending.config.targets.is_empty() && !watcher.flow.is_empty() {
+            pending.config.targets = vec![format!("flow:{}", watcher.flow)];
+        }
+        legacy(&mut pending.config);
+    }
+    if watcher.flows.is_empty() && !watcher.flow.is_empty() {
+        watcher.flows = vec![watcher.flow.clone()];
+    }
+}
+
+/** The flows a list of targets covers: each flow target, and every flow that runs through a zone
+ * target (targets no longer declared cover nothing)
+ * Input
+    - targets: &[String] - "flow:ID", "zone:ID"
+    - governance: &Governance - .crane/governance.yaml
+ * Output
+    - BTreeSet<String> - flow ids
+*/
+pub(crate) fn covered_flows(targets: &[String], governance: &Governance) -> BTreeSet<String> {
+    let mut flows = BTreeSet::new();
+    for target in targets {
+        if let Some(flow) = target.strip_prefix("flow:") {
+            if governance.flows.iter().any(|declared| declared.id == flow) {
+                flows.insert(flow.to_string());
+            }
+        } else if let Some(zone) = target.strip_prefix("zone:") {
+            flows.extend(
+                governance
+                    .flows
+                    .iter()
+                    .filter(|declared| declared.stages.iter().any(|stage| stage.id == zone))
+                    .map(|declared| declared.id.clone()),
+            );
+        }
+    }
+    flows
 }
 
 /** Read a ceiling name
@@ -329,72 +375,129 @@ fn ceiling_of(text: &str) -> Result<Ceiling, String> {
         .map_err(|_| format!("ceiling '{text}' is one of observe, assisted, delegated, autonomous"))
 }
 
-/** The actions of a subtype
- * Input
-    - subtype: &str - monitor or incident
- * Output
-    - impl Iterator<Item = &'static ActionSpec>
-*/
-fn actions_of(subtype: &str) -> impl Iterator<Item = &'static ActionSpec> + '_ {
-    ACTIONS
-        .iter()
-        .filter(move |action| action.subtype == subtype)
-}
-
-/** Where a flow stands: its ceiling and the targets a subagent of it may have
+/** Where a set of targets stands: the lowest ceiling among them, and every target declared now
  * Fields
-    - ceiling: Ceiling - the flow's autonomy ceiling
-    - targets: BTreeSet<String> - "flow:ID" and "zone:STAGE" for each of its stages
+    - ceiling: Ceiling - the lowest autonomy ceiling of the targets
+    - declared: BTreeSet<String> - every "flow:ID" and "zone:ID" of .crane/governance.yaml
 */
-pub(crate) struct FlowBounds {
+#[derive(Debug, Clone)]
+pub(crate) struct Bounds {
     pub(crate) ceiling: Ceiling,
-    pub(crate) targets: BTreeSet<String>,
+    pub(crate) declared: BTreeSet<String>,
 }
 
-/** Read a flow's bounds from .crane/governance.yaml
+/** Every target a subagent may have: each declared flow and zone
+ * Input
+    - governance: &Governance - .crane/governance.yaml
+ * Output
+    - BTreeSet<String> - "flow:ID" and "zone:ID"
+*/
+pub(crate) fn declared_targets(governance: &Governance) -> BTreeSet<String> {
+    let mut declared = BTreeSet::new();
+    declared.extend(
+        governance
+            .flows
+            .iter()
+            .map(|flow| format!("flow:{}", flow.id)),
+    );
+    declared.extend(
+        governance
+            .zones
+            .iter()
+            .map(|zone| format!("zone:{}", zone.id)),
+    );
+    declared
+}
+
+/** The bounds of a set of targets in a governance file
+ * Input
+    - governance: &Governance - .crane/governance.yaml
+    - targets: &[String] - "flow:ID", "zone:ID"
+ * Output
+    - Result<Bounds, String>
+    - Error naming each target that is not declared, or when there is none
+*/
+pub(crate) fn bounds_in(governance: &Governance, targets: &[String]) -> Result<Bounds, String> {
+    let declared = declared_targets(governance);
+    let unknown = targets
+        .iter()
+        .filter(|target| !declared.contains(*target))
+        .cloned()
+        .collect::<Vec<_>>();
+    if !unknown.is_empty() {
+        return Err(format!(
+            "{} {} not a flow or zone of .crane/governance.yaml (give flow:ID or zone:ID)",
+            unknown.join(", "),
+            if unknown.len() == 1 { "is" } else { "are" }
+        ));
+    }
+    if targets.is_empty() {
+        return Err("give it at least one flow or zone to work on".into());
+    }
+    let ceiling = targets
+        .iter()
+        .filter_map(|target| {
+            if let Some(flow) = target.strip_prefix("flow:") {
+                governance
+                    .flows
+                    .iter()
+                    .find(|declared| declared.id == flow)
+                    .map(|declared| declared.autonomy_ceiling)
+            } else {
+                let zone = target.strip_prefix("zone:")?;
+                governance
+                    .zones
+                    .iter()
+                    .find(|declared| declared.id == zone)
+                    .map(|declared| declared.autonomy_ceiling)
+            }
+        })
+        .min()
+        .unwrap_or(Ceiling::Observe);
+    Ok(Bounds { ceiling, declared })
+}
+
+/** The bounds of a set of targets, from .crane/governance.yaml
  * Input
     - workspace: &Workspace - repository
-    - flow: &str - flow
+    - targets: &[String] - "flow:ID", "zone:ID"
  * Output
-    - Result<FlowBounds, String>
-    - Error when the flow is not declared
+    - Result<Bounds, String>
 */
-pub(crate) fn bounds_of(workspace: &Workspace, flow: &str) -> Result<FlowBounds, String> {
-    let governance = crate::governance::zones::load(workspace)?;
-    let declared = governance
-        .flows
-        .iter()
-        .find(|candidate| candidate.id == flow)
-        .ok_or_else(|| format!("{flow} is not a flow of .crane/governance.yaml"))?;
-    let mut targets = BTreeSet::from([format!("flow:{flow}")]);
-    targets.extend(
-        declared
-            .stages
-            .iter()
-            .map(|stage| format!("zone:{}", stage.id)),
-    );
-    Ok(FlowBounds {
-        ceiling: declared.autonomy_ceiling,
-        targets,
-    })
+pub(crate) fn bounds_of(workspace: &Workspace, targets: &[String]) -> Result<Bounds, String> {
+    bounds_in(&crate::governance::zones::load(workspace)?, targets)
 }
 
-/** The configuration a new subagent of a subtype starts with: every action of the subtype its flow
- * allows, the flow as its only target, and the flow's ceiling
+/** Read a target as given by a person or an agent: flow:ID or zone:ID, or a bare id that is a flow
  * Input
-    - subtype: &str - monitor or incident
-    - flow: &str - flow
-    - bounds: &FlowBounds - the flow's bounds
+    - text: &str - the target
+ * Output
+    - String
+*/
+pub(crate) fn target_of(text: &str) -> String {
+    let text = text.trim();
+    if text.starts_with("flow:") || text.starts_with("zone:") {
+        text.to_string()
+    } else {
+        format!("flow:{text}")
+    }
+}
+
+/** The configuration a new subagent starts with: every read-only (Observe) action, its targets, and
+ * the lowest ceiling among them. A person gives it more with --config
+ * Input
+    - targets: &[String] - its flows and zones
+    - bounds: &Bounds - their bounds
  * Output
     - SubagentConfig
 */
-pub(crate) fn default_config(subtype: &str, flow: &str, bounds: &FlowBounds) -> SubagentConfig {
-    let actions = actions_of(subtype)
-        .filter(|action| action.ceiling <= bounds.ceiling)
-        .map(|action| action.id.to_string())
+pub(crate) fn default_config(targets: &[String], bounds: &Bounds) -> SubagentConfig {
+    let chosen = ACTIONS
+        .iter()
+        .filter(|action| action.ceiling == Ceiling::Observe && action.ceiling <= bounds.ceiling)
         .collect::<Vec<_>>();
-    let mut integrations = actions_of(subtype)
-        .filter(|action| actions.iter().any(|id| id == action.id))
+    let mut integrations = chosen
+        .iter()
         .filter_map(|action| action.integration)
         .flat_map(|names| names.split('|'))
         .map(str::to_string)
@@ -402,32 +505,32 @@ pub(crate) fn default_config(subtype: &str, flow: &str, bounds: &FlowBounds) -> 
     integrations.sort();
     integrations.dedup();
     SubagentConfig {
-        actions,
+        actions: chosen.iter().map(|action| action.id.to_string()).collect(),
         integrations,
         ceiling: bounds.ceiling.name().to_string(),
-        targets: vec![format!("flow:{flow}")],
+        targets: targets.to_vec(),
         ..SubagentConfig::default()
     }
 }
 
-/** Check a configuration against its subtype and its flow: every way it asks for more than the
- * flow allows, so a person sees all of them at once
+/** Check a configuration against the bounds of its targets and the organization's models: every
+ * way it asks for more than they allow, so a person sees all of them at once
  * Input
-    - subtype: &str - monitor or incident
     - config: &SubagentConfig - configuration
     - checks: &[String] - the Crane-run checks it has
-    - bounds: &FlowBounds - the flow's bounds
+    - bounds: &Bounds - the bounds of its targets
+    - book: &FlowBook - the organization's models
  * Output
     - Result<(), String> - the problems, one per line, ending with how to resolve them
 */
 pub(crate) fn check(
-    subtype: &str,
     config: &SubagentConfig,
     checks: &[String],
-    bounds: &FlowBounds,
+    bounds: &Bounds,
+    book: &FlowBook,
 ) -> Result<(), String> {
     // Collect every problem so the person can fix them together; a configuration may only narrow
-    // what the Flow's bounds allow
+    // what the bounds of its targets allow
     let mut problems = Vec::new();
     let ceiling = match ceiling_of(&config.ceiling) {
         Ok(ceiling) => Some(ceiling),
@@ -436,25 +539,26 @@ pub(crate) fn check(
             None
         }
     };
-    // The subagent's ceiling may not exceed the Flow's
+    // Its ceiling may not exceed the lowest ceiling of its targets
     if let Some(ceiling) = ceiling {
         if ceiling > bounds.ceiling {
             problems.push(format!(
-                "its ceiling {} is above the flow's ceiling {}",
+                "its ceiling {} is above {}, the lowest ceiling of its flows and zones",
                 ceiling.name(),
                 bounds.ceiling.name()
             ));
         }
     }
-    // Each action must belong to the subtype and fit under the allowed ceiling; the integrations an
+    // Each action must be in the catalog and fit under the allowed ceiling; the integrations an
     // action names are the only ones that may be configured
     let allowed = ceiling.unwrap_or(bounds.ceiling).min(bounds.ceiling);
     let mut wanted = BTreeSet::new();
     for id in &config.actions {
-        match actions_of(subtype).find(|action| action.id == id) {
+        match ACTIONS.iter().find(|action| action.id == id) {
             None => problems.push(format!(
-                "action '{id}' is not an action of a {subtype} subagent ({})",
-                actions_of(subtype)
+                "action '{id}' is not a subagent action ({})",
+                ACTIONS
+                    .iter()
                     .map(|action| action.id)
                     .collect::<Vec<_>>()
                     .join(", ")
@@ -481,45 +585,82 @@ pub(crate) fn check(
             ));
         }
     }
-    // Targets must be within the Flow's bounds
+    // Targets: declared flows or zones, at least one, at most MAX_TARGETS, each once
     for target in &config.targets {
-        if !bounds.targets.contains(target) {
+        if !bounds.declared.contains(target) {
             problems.push(format!(
-                "target '{target}' is outside the flow (it may act on {})",
-                bounds
-                    .targets
-                    .iter()
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                "target '{target}' is not a flow or zone of .crane/governance.yaml"
             ));
         }
     }
     if config.targets.is_empty() {
-        problems.push("give it the flow as a target".into());
+        problems.push("give it at least one flow or zone to work on".into());
     }
-    // Only an Incident subagent works on a designated branch, and that branch must be a valid name
-    match (subtype, &config.branch) {
-        ("monitor", Some(_)) => {
-            problems.push("only an Incident subagent has a designated branch".into())
-        }
-        (_, Some(branch))
-            if branch.is_empty()
-                || branch.starts_with('-')
-                || branch.contains("..")
-                || branch.chars().any(|character| {
-                    character.is_whitespace() || "~^:?*[\\".contains(character)
-                }) =>
+    if config.targets.len() > MAX_TARGETS {
+        problems.push(format!(
+            "it may work on at most {MAX_TARGETS} flows and zones"
+        ));
+    }
+    if config.targets.iter().collect::<BTreeSet<_>>().len() != config.targets.len() {
+        problems.push("each flow or zone is given once".into());
+    }
+    // A designated branch must be a valid name
+    if let Some(branch) = &config.branch {
+        if branch.is_empty()
+            || branch.starts_with('-')
+            || branch.contains("..")
+            || branch
+                .chars()
+                .any(|character| character.is_whitespace() || "~^:?*[\\".contains(character))
         {
-            problems.push(format!("branch '{branch}' is not a valid branch name"))
+            problems.push(format!("branch '{branch}' is not a valid branch name"));
         }
-        _ => {}
     }
-    if subtype == "monitor"
-        && checks.is_empty()
-        && config.actions.iter().any(|id| id == "watch_checks")
-    {
-        problems.push("a Monitor that runs the flow's checks needs at least one check".into());
+    if checks.is_empty() && config.actions.iter().any(|id| id == "watch_checks") {
+        problems.push("a subagent that runs its flows' checks needs at least one check".into());
+    }
+    // Models: listed by the organization; the pinned one must be usable (tagged, and allowed)
+    let listed = |model: &str| {
+        book.models
+            .iter()
+            .find(|entry| entry.model.eq_ignore_ascii_case(model))
+    };
+    for model in &config.models {
+        if listed(model).is_none() {
+            problems.push(format!(
+                "model '{model}' is not in the organization's list ('crane flow models add')"
+            ));
+        }
+    }
+    if let Some(pinned) = &config.pinned_model {
+        match listed(pinned) {
+            None => problems.push(format!(
+                "the pinned model '{pinned}' is not in the organization's list"
+            )),
+            Some(entry) if entry.tag.is_none() => problems.push(format!(
+                "the pinned model '{pinned}' has no tag; tag it first ('crane flow models tag')"
+            )),
+            Some(_)
+                if !config.models.is_empty()
+                    && !config
+                        .models
+                        .iter()
+                        .any(|model| model.eq_ignore_ascii_case(pinned)) =>
+            {
+                problems.push(format!(
+                    "the pinned model '{pinned}' is not one of the models it may use"
+                ))
+            }
+            Some(_) => {}
+        }
+    }
+    if let Some(days) = config.quiet_days {
+        if !(1..=super::ladder::MAX_QUIET_DAYS).contains(&days) {
+            problems.push(format!(
+                "quiet_days is from 1 to {}",
+                super::ladder::MAX_QUIET_DAYS
+            ));
+        }
     }
     for item in &config.context {
         if crate::telemetry::redact::redact(item).1 > 0 {
@@ -544,7 +685,7 @@ pub(crate) fn check(
         Ok(())
     } else {
         Err(format!(
-            "the subagent asks for more than its flow allows:\n- {}\nA subagent stays within its flow. To give it more, raise the flow's autonomy ceiling (or add the zone to the flow) in .crane/governance.yaml first, then configure the subagent again.",
+            "the subagent asks for more than its flows and zones allow:\n- {}\nA subagent stays within its targets. To give it more, raise their autonomy ceilings in .crane/governance.yaml (or list the model) first, then configure the subagent again.",
             problems.join("\n- ")
         ))
     }
@@ -570,6 +711,9 @@ pub(crate) fn merge(base: &SubagentConfig, patch: &Value) -> Result<SubagentConf
         "branch",
         "ceiling",
         "targets",
+        "models",
+        "pinned_model",
+        "quiet_days",
     ];
     if let Some(unknown) = patch.keys().find(|key| !known.contains(&key.as_str())) {
         return Err(format!(
@@ -606,49 +750,62 @@ pub(crate) fn merge(base: &SubagentConfig, patch: &Value) -> Result<SubagentConf
     serde_json::from_value(merged).map_err(|error| format!("invalid configuration: {error}"))
 }
 
-/** Check that a flow has room for one more subagent: at most MAX_PER_FLOW pending or active (and
- * the flow's own lower limit), at most MAX_AGENT_PER_FLOW of them created by an agent
+/** Check that each flow and zone a subagent would work on has a place for it: at most
+ * MAX_PER_FLOW pending or active subagents on each (and a flow's own lower limit), at most
+ * MAX_AGENT_PER_FLOW of them created by an agent
  * Input
-    - book: &FlowBook - flow knowledge (the flow's limit)
+    - book: &FlowBook - flow knowledge (a flow's limit)
     - existing: &[Watcher] - subagents of this machine
-    - flow: &str - flow
-    - by_agent: bool - an agent creates it
+    - targets: &[String] - the flows and zones it would work on
+    - by_agent: bool - an agent created it
+    - except: Option<&str> - the subagent itself, when it changes its targets (not counted)
  * Output
     - Result<(), String>
 */
 pub(crate) fn has_room(
     book: &FlowBook,
     existing: &[Watcher],
-    flow: &str,
+    targets: &[String],
     by_agent: bool,
+    except: Option<&str>,
 ) -> Result<(), String> {
-    let holding = existing
-        .iter()
-        .filter(|watcher| watcher.flow == flow && holds_place(watcher))
-        .collect::<Vec<_>>();
-    let limit = book.watcher_limit(flow).min(MAX_PER_FLOW);
-    if holding.len() as u32 >= limit {
-        return Err(format!(
-            "flow {flow} already has {} subagent(s) pending or active, its limit of {limit} (a flow has at most {MAX_PER_FLOW}); stop one first",
-            holding.len()
-        ));
-    }
-    if by_agent {
-        let by_agents = holding
+    for target in targets {
+        let holding = existing
             .iter()
-            .filter(|watcher| watcher.created_by == "agent")
-            .count() as u32;
-        if by_agents >= MAX_AGENT_PER_FLOW {
+            .filter(|watcher| {
+                holds_place(watcher)
+                    && Some(watcher.watcher_id.as_str()) != except
+                    && places_of(watcher).contains(target)
+            })
+            .collect::<Vec<_>>();
+        let limit = target.strip_prefix("flow:").map_or(MAX_PER_FLOW, |flow| {
+            book.watcher_limit(flow).min(MAX_PER_FLOW)
+        });
+        if holding.len() as u32 >= limit {
             return Err(format!(
-                "flow {flow} already has a subagent created by an agent (at most {MAX_AGENT_PER_FLOW}); a person creates more"
+                "{target} already has {} subagent(s) pending or active, its limit of {limit} (a flow or zone has at most {MAX_PER_FLOW}); stop one, or move one elsewhere, first",
+                holding.len()
             ));
+        }
+        if by_agent {
+            let by_agents = holding
+                .iter()
+                .filter(|watcher| watcher.created_by == "agent")
+                .count() as u32;
+            if by_agents >= MAX_AGENT_PER_FLOW {
+                return Err(format!(
+                    "{target} already has a subagent created by an agent (at most {MAX_AGENT_PER_FLOW}); a person creates more"
+                ));
+            }
         }
     }
     Ok(())
 }
 
-/** Approve a subagent's pending creation or configuration: the bounds are checked again (the flow
- * may have changed), then it becomes active with the new configuration
+/** Approve a subagent's pending creation, configuration, or travel: the bounds of its targets, the
+ * organization's models, and the places on its targets are checked again (they may have changed),
+ * then it becomes active with the new configuration. A new subagent starts its model ladder on
+ * strong; a changed one keeps its place on the ladder and picks again among the models it may use
  * Input
     - workspace: &Workspace - repository
     - runtime: &Path - runtime directory
@@ -672,12 +829,24 @@ pub(crate) fn approve(
         .pending
         .clone()
         .ok_or_else(|| format!("{id} has nothing waiting for approval"))?;
-    let bounds = bounds_of(workspace, &current.flow)?;
+    let book = FlowBook::of(&crate::governance::state::State::load(workspace)?)?;
+    let governance = crate::governance::zones::load(workspace)?;
+    let bounds = bounds_in(&governance, &change.config.targets)?;
     let checks = change
         .checks
         .clone()
         .unwrap_or_else(|| current.checks.clone());
-    check(subtype(current), &change.config, &checks, &bounds)?;
+    check(&change.config, &checks, &bounds, &book)?;
+    has_room(
+        &book,
+        &snapshot,
+        &change.config.targets,
+        current.created_by == "agent",
+        Some(id),
+    )?;
+    let flows = covered_flows(&change.config.targets, &governance);
+    let incidents = watch::incidents(runtime);
+    let now = crate::platform::now_millis();
     let mut approved = None;
     watch::update_watchers(runtime, |all| {
         let watcher = all
@@ -701,22 +870,37 @@ pub(crate) fn approve(
             watcher.checks = checks;
         }
         watcher.config = change.config;
+        watcher.flows = flows.iter().cloned().collect();
+        if let Some(home) = flows.iter().next() {
+            if !flows.contains(&watcher.flow) {
+                watcher.flow = home.clone();
+            }
+        }
         watcher.status = ACTIVE.into();
         watcher.active = true;
         watcher.approved_by = Some(by.to_string());
+        // The ladder starts on strong at creation; a change picks again from where it stands
+        let last = if change.kind == "create" {
+            watcher.model = super::ladder::ModelState::default();
+            None
+        } else {
+            super::ladder::last_incident(&incidents, &flows)
+        };
+        let config = watcher.config.clone();
+        super::ladder::advance(&mut watcher.model, &book, &config, last, now);
         approved = Some(watcher.clone());
         Ok(())
     })?;
     let watcher = approved.ok_or("the subagent was not approved")?;
     crate::platform::notes::note(
         "FLOW_SUBAGENT_APPROVED",
-        json!({"flow": watcher.flow, "watcher": id, "subtype": subtype(&watcher), "kind": change.kind, "by": "person"}),
+        json!({"flow": watcher.flow, "flows": watcher.flows, "watcher": id, "kind": change.kind, "model": watcher.model.model, "by": "person"}),
     );
     Ok(watcher)
 }
 
 /** Reject a subagent's pending change: a pending creation ends the subagent, a pending
- * configuration is dropped and the subagent keeps the one it had
+ * configuration or travel is dropped and the subagent keeps the one it had
  * Input
     - runtime: &Path - runtime directory
     - id: &str - subagent
@@ -747,13 +931,14 @@ pub(crate) fn reject(runtime: &Path, id: &str, by: &str) -> Result<Watcher, Stri
     let watcher = rejected.ok_or("nothing was rejected")?;
     crate::platform::notes::note(
         "FLOW_SUBAGENT_APPROVED",
-        json!({"flow": watcher.flow, "watcher": id, "subtype": subtype(&watcher), "kind": "rejected", "by": "person"}),
+        json!({"flow": watcher.flow, "watcher": id, "kind": "rejected", "by": "person"}),
     );
     Ok(watcher)
 }
 
-/** Terminate the subagents whose flow, or one of whose zones, is no longer in
- * .crane/governance.yaml (after a flow or zone is removed)
+/** Take the flows and zones that are no longer in .crane/governance.yaml away from every subagent
+ * (after one is removed): a subagent keeps working on the rest, and is terminated when none is
+ * left. A pending change loses them too
  * Input
     - workspace: &Workspace - repository
     - runtime: &Path - runtime directory
@@ -765,50 +950,43 @@ pub(crate) fn terminate_orphans(
     runtime: &Path,
 ) -> Result<Vec<(String, String)>, String> {
     let governance = crate::governance::zones::load(workspace)?;
-    let flows = governance
-        .flows
-        .iter()
-        .map(|flow| flow.id.clone())
-        .collect::<BTreeSet<_>>();
-    let zones = governance
-        .zones
-        .iter()
-        .map(|zone| zone.id.clone())
-        .collect::<BTreeSet<_>>();
-    if !watch::watchers(runtime)
-        .iter()
-        .any(|watcher| !matches!(status(watcher), STOPPED | TERMINATED))
-    {
+    let declared = declared_targets(&governance);
+    let live = |watcher: &Watcher| !matches!(status(watcher), STOPPED | TERMINATED);
+    if !watch::watchers(runtime).iter().any(|watcher| {
+        live(watcher)
+            && places_of(watcher)
+                .iter()
+                .any(|target| !declared.contains(target))
+    }) {
         return Ok(Vec::new());
     }
     let mut ended = Vec::new();
     watch::update_watchers(runtime, |all| {
-        for watcher in all
-            .iter_mut()
-            .filter(|watcher| !matches!(status(watcher), STOPPED | TERMINATED))
-        {
-            let missing_zone = watcher
-                .inherited
-                .stages
+        for watcher in all.iter_mut().filter(|watcher| live(watcher)) {
+            let targets = targets_of(watcher);
+            let gone = targets
                 .iter()
-                .chain(
-                    watcher
-                        .config
-                        .targets
-                        .iter()
-                        .filter_map(|target| target.strip_prefix("zone:"))
-                        .map(str::to_string)
-                        .collect::<Vec<_>>()
-                        .iter(),
-                )
-                .find(|zone| !zones.contains(*zone))
-                .cloned();
-            let why = if !flows.contains(&watcher.flow) {
-                Some(format!("flow {} was removed", watcher.flow))
-            } else {
-                missing_zone.map(|zone| format!("zone {zone} of flow {} was removed", watcher.flow))
-            };
-            if let Some(why) = why {
+                .filter(|target| !declared.contains(*target))
+                .cloned()
+                .collect::<Vec<_>>();
+            if let Some(pending) = watcher.pending.as_mut() {
+                pending
+                    .config
+                    .targets
+                    .retain(|target| declared.contains(target));
+            }
+            if gone.is_empty() {
+                continue;
+            }
+            let kept = targets
+                .into_iter()
+                .filter(|target| declared.contains(target))
+                .collect::<Vec<_>>();
+            if kept.is_empty() {
+                let why = format!(
+                    "{} removed; it had nothing left to work on",
+                    gone.join(", ")
+                );
                 watcher.status = TERMINATED.into();
                 watcher.active = false;
                 watcher.pending = None;
@@ -816,6 +994,16 @@ pub(crate) fn terminate_orphans(
                 watcher.ended = Some(why.clone());
                 watcher.ended_at = Some(crate::platform::now_millis());
                 ended.push((watcher.watcher_id.clone(), why));
+            } else {
+                // It stays on the rest; its home flow and covered flows follow them
+                let flows = covered_flows(&kept, &governance);
+                watcher.config.targets = kept;
+                watcher.flows = flows.iter().cloned().collect();
+                if let Some(home) = flows.iter().next() {
+                    if !flows.contains(&watcher.flow) {
+                        watcher.flow = home.clone();
+                    }
+                }
             }
         }
         Ok(())
@@ -829,17 +1017,18 @@ pub(crate) fn terminate_orphans(
     Ok(ended)
 }
 
-/** Run a subagent's actions once: from a person's manual trigger (which may reach targets beyond
- * the flow for this run only) or from an incident of its flow. Actions run for real where Crane
- * has the integration, and each one reports what the service answered or that it is not connected.
+/** Run a subagent's actions once: from a person's manual trigger (which may reach beyond its
+ * targets for this run only) or from an incident on one of its flows. Actions run for real where
+ * Crane has the integration, and each one reports what the service answered or that it is not
+ * connected. The model it uses now is handed to the parent session with its messages
  * Input
     - workspace: &Workspace - repository
     - runtime: &Path - runtime directory
-    - book: &FlowBook - flow knowledge (the flow's common context and people)
+    - book: &FlowBook - flow knowledge (the common context and people of its flows)
     - id: &str - subagent
     - by: &str - the person, or incident:ID
     - reason: &str - why
-    - beyond: &[String] - targets outside the flow (a person's manual trigger only)
+    - beyond: &[String] - targets outside its own (a person's manual trigger only)
     - incident: Option<&Incident> - the incident that started it
  * Output
     - Result<Run, String>
@@ -865,39 +1054,52 @@ pub(crate) fn run(
             status(&watcher)
         ));
     }
-    // The flow's common context is the subagent's volatile context
-    let common = book
-        .flows
-        .get(&watcher.flow)
-        .map(|knowledge| {
-            knowledge
-                .context
-                .iter()
-                .map(|item| format!("[{}] {}: {}", item.kind.name(), item.title, item.value))
-                .collect::<Vec<_>>()
+    let governance = crate::governance::zones::load(workspace)?;
+    let flows = covered_flows(&targets_of(&watcher), &governance);
+    // The flow this run is about: the incident's, else its home flow
+    let flow = incident
+        .map(|incident| incident.flow.clone())
+        .or_else(|| flows.iter().next().cloned())
+        .unwrap_or_else(|| watcher.flow.clone());
+    // The common context of every flow it covers is the subagent's volatile context
+    let common = flows
+        .iter()
+        .filter_map(|name| book.flows.get(name).map(|knowledge| (name, knowledge)))
+        .flat_map(|(name, knowledge)| {
+            knowledge.context.iter().map(move |item| {
+                format!(
+                    "[{name} · {}] {}: {}",
+                    item.kind.name(),
+                    item.title,
+                    item.value
+                )
+            })
         })
-        .unwrap_or_default();
+        .collect::<Vec<_>>();
     let headline = match incident {
         Some(incident) => format!(
             "{} on flow {}: {}",
-            incident.code, watcher.flow, incident.summary
+            incident.code, incident.flow, incident.summary
         ),
         None => format!(
-            "subagent {id} of flow {} was triggered by {by}: {reason}",
-            watcher.flow
+            "subagent {id} ({}) was triggered by {by}: {reason}",
+            targets_of(&watcher).join(", ")
         ),
     };
+    let handover = super::ladder::handover(&watcher);
     let connected = crate::integrations::status(workspace);
     let is_connected = |name: &str| connected[name]["connected"] == true;
-    let trace_files = book
-        .flows
-        .get(&watcher.flow)
-        .and_then(|knowledge| knowledge.trace.as_ref())
-        .map(|trace| trace.files.clone())
-        .unwrap_or_default();
+    let mut trace_files = flows
+        .iter()
+        .filter_map(|name| book.flows.get(name))
+        .filter_map(|knowledge| knowledge.trace.as_ref())
+        .flat_map(|trace| trace.files.iter().cloned())
+        .collect::<Vec<_>>();
+    trace_files.sort();
+    trace_files.dedup();
     let job = super::actions::Job {
         workspace,
-        flow: &watcher.flow,
+        flow: &flow,
         watcher: id,
         headline: &headline,
         incident,
@@ -920,7 +1122,7 @@ pub(crate) fn run(
         let (result, detail): (&str, String) = match action.as_str() {
             "watch_checks" => (
                 "RUNS",
-                "the checks run with every background sync".to_string(),
+                "the checks of its flows run with every background sync".to_string(),
             ),
             "check_metrics" | "create_meeting" | "page_oncall" | "open_pull_request"
             | "review_edits" => {
@@ -964,28 +1166,9 @@ pub(crate) fn run(
                     watch::notify_session(
                         runtime,
                         &watcher.parent.session,
-                        &with_links(format!("Subagent {id}: {headline}")),
+                        &with_links(format!("Subagent {id}: {headline}.{handover}")),
                     )?;
                     ("SENT", format!("session {}", watcher.parent.session))
-                }
-            }
-            "activate_incident" => {
-                let woken = watch::watchers(runtime)
-                    .into_iter()
-                    .filter(|other| {
-                        other.flow == watcher.flow
-                            && subtype(other) == "incident"
-                            && status(other) == ACTIVE
-                    })
-                    .map(|other| other.watcher_id)
-                    .collect::<Vec<_>>();
-                if woken.is_empty() {
-                    (
-                        "SKIPPED",
-                        "the flow has no active Incident subagent".to_string(),
-                    )
-                } else {
-                    ("ACTIVATED", woken.join(", "))
                 }
             }
             "read_jira_ticket" => {
@@ -1011,7 +1194,8 @@ pub(crate) fn run(
                 }
             }
             "propose_code_change" => {
-                // Without a model, the change is asked of the agent that works on the flow
+                // Without a model of its own, the change is asked of the agent that works on the
+                // flow, with the model the subagent's ladder chose
                 let branch = watcher.config.branch.clone().unwrap_or_default();
                 if watcher.parent.session.is_empty() || branch.is_empty() {
                     ("SKIPPED", "a code change is asked of the parent agent session on the designated branch; this subagent has no parent session or no branch".to_string())
@@ -1019,7 +1203,7 @@ pub(crate) fn run(
                     watch::notify_session(
                         runtime,
                         &watcher.parent.session,
-                        &format!("Subagent {id} asks for a code change on branch {branch} for flow {}: {headline}. Commit it there; the Incident subagent opens and reviews the pull request.", watcher.flow),
+                        &format!("Subagent {id} asks for a code change on branch {branch} for flow {flow}: {headline}.{handover} Commit it there; the subagent opens and reviews the pull request."),
                     )?;
                     (
                         "ASKED",
@@ -1051,13 +1235,13 @@ pub(crate) fn run(
                 let proposal = Proposal {
                     proposal_id: watch::new_id("fpr")?,
                     kind: "context".into(),
-                    flow: watcher.flow.clone(),
+                    flow: flow.clone(),
                     payload: json!({"kind": "note", "title": title.chars().take(200).collect::<String>(), "value": value.chars().take(4000).collect::<String>()}),
                     proposed_by: watch::Parent {
                         session: watcher.parent.session.clone(),
                         agent: format!("subagent {id}"),
                         agent_id: id.to_string(),
-                        model: None,
+                        model: watcher.model.model.clone(),
                     },
                     proposed_at: crate::platform::now_millis(),
                     status: "PENDING".into(),
@@ -1085,6 +1269,7 @@ pub(crate) fn run(
         reason: reason.to_string(),
         beyond: beyond.to_vec(),
         outcomes,
+        model: watcher.model.model.clone(),
     };
     watch::update_watchers(runtime, |all| {
         if let Some(watcher) = all.iter_mut().find(|watcher| watcher.watcher_id == id) {
@@ -1097,14 +1282,13 @@ pub(crate) fn run(
     })?;
     crate::platform::notes::note(
         "FLOW_SUBAGENT_RUN",
-        json!({"flow": watcher.flow, "watcher": id, "subtype": subtype(&watcher), "by": if by.starts_with("incident:") { "incident" } else { "person" }, "beyond": beyond.len(), "actions": run.outcomes.len()}),
+        json!({"flow": flow, "watcher": id, "by": if by.starts_with("incident:") { "incident" } else { "person" }, "beyond": beyond.len(), "actions": run.outcomes.len(), "model": run.model}),
     );
     Ok(run)
 }
 
-/** When an incident is raised on a flow: run the flow's active Monitor subagents (those with
- * actions beyond the checks), then, when one of them activates Incident subagents, the flow's
- * active Incident subagents (best effort; failures are skipped)
+/** When an incident is raised on a flow: run every active subagent that works on that flow (through
+ * a flow or a zone target) and has actions beyond the checks (best effort; failures are skipped)
  * Input
     - workspace: &Workspace - repository
     - runtime: &Path - runtime directory
@@ -1119,56 +1303,33 @@ pub(crate) fn on_incident(
     book: &FlowBook,
     incident: &Incident,
 ) {
+    let Ok(governance) = crate::governance::zones::load(workspace) else {
+        return;
+    };
     let by = format!("incident:{}", incident.incident_id);
-    let active = watch::watchers(runtime)
+    let responders = watch::watchers(runtime)
         .into_iter()
-        .filter(|watcher| watcher.flow == incident.flow && status(watcher) == ACTIVE)
-        .collect::<Vec<_>>();
-    let monitors = active
-        .iter()
         .filter(|watcher| {
-            subtype(watcher) == "monitor"
+            status(watcher) == ACTIVE
                 && watcher.config.actions.iter().any(|id| id != "watch_checks")
+                && covered_flows(&targets_of(watcher), &governance).contains(&incident.flow)
         })
         .collect::<Vec<_>>();
-    for monitor in &monitors {
+    for responder in &responders {
         let _ = run(
             workspace,
             runtime,
             book,
-            &monitor.watcher_id,
+            &responder.watcher_id,
             &by,
             &incident.summary,
             &[],
             Some(incident),
         );
     }
-    if monitors.iter().any(|monitor| {
-        monitor
-            .config
-            .actions
-            .iter()
-            .any(|id| id == "activate_incident")
-    }) {
-        for responder in active
-            .iter()
-            .filter(|watcher| subtype(watcher) == "incident")
-        {
-            let _ = run(
-                workspace,
-                runtime,
-                book,
-                &responder.watcher_id,
-                &by,
-                &incident.summary,
-                &[],
-                Some(incident),
-            );
-        }
-    }
 }
 
-/** The catalog the dashboard and Landscape show: subtypes, their actions, the caps
+/** The catalog the dashboard and Landscape show: the actions, the model tags and ladder, the caps
  * Input
     - None
  * Output
@@ -1176,13 +1337,15 @@ pub(crate) fn on_incident(
 */
 pub(crate) fn catalog() -> Value {
     json!({
-        "subtypes": SUBTYPES,
         "max_per_flow": MAX_PER_FLOW,
         "max_agent_per_flow": MAX_AGENT_PER_FLOW,
+        "max_targets": MAX_TARGETS,
         "checks": watch::CHECKS,
         "ceilings": ["observe", "assisted", "delegated", "autonomous"],
+        "tags": super::model::Tag::ALL.iter().map(|tag| tag.name()).collect::<Vec<_>>(),
+        "quiet_days": super::ladder::DEFAULT_QUIET_DAYS,
         "actions": ACTIONS.iter().map(|action| json!({
-            "id": action.id, "subtype": action.subtype, "label": action.label,
+            "id": action.id, "label": action.label,
             "integration": action.integration, "ceiling": action.ceiling.name(), "runs": action.runs,
         })).collect::<Vec<_>>(),
     })

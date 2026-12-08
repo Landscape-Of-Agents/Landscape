@@ -640,7 +640,8 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
     const hiddenEnded = reported - data.watchers.length;
 
     // Who monitors a target: its active watchers and the agents assigned to it
-    const watchersOf = (flowId) => data.watchers.filter((watcher) => watcher.flow === flowId);
+    // A subagent works on any flows and zones; it is on a flow when it covers it (a flow or zone target)
+    const watchersOf = (flowId) => data.watchers.filter((watcher) => worksOn(watcher, flowId));
     /** The resident assignments that work on a target. */
     const assignedTo = (key) => data.assignments.filter((assignment) => (assignment.targets || []).includes(key));
     /** Everything that keeps watch on a target: active watchers of its flow and the resident agents assigned to it. */
@@ -977,16 +978,19 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       const routes = data.routing || [];
       const models = data.models || [];
       const available = models.filter((entry) => entry.available !== false);
-      const tierName = (entry) => String(entry.tier).toLowerCase();
+      // Models have at most one tag (strong, frontier, light); a machine on an older Crane reports tiers
+      const TIER_TAG = { frontier: "strong", balanced: "frontier", fast: "light" };
+      const tierName = (entry) => entry.tag ? String(entry.tag).toLowerCase() : entry.tier ? TIER_TAG[String(entry.tier).toLowerCase()] || "untagged" : "untagged";
+      const tagsOf = (route) => route.tags || (route.tiers || []).map((tier) => TIER_TAG[tier] || tier);
       const hasTier = (tier) => available.some((entry) => tierName(entry) === tier);
       const routed = routes.filter((route) => route.model).length;
-      const missing = [...new Set(routes.filter((route) => !route.model).flatMap((route) => route.tiers))];
+      const missing = [...new Set(routes.filter((route) => !route.model).flatMap(tagsOf))];
       const enforced = data.flows.filter((flow) => flow.enforce_model).length;
       const flowWord = (count) => count + (count === 1 ? " flow" : " flows");
       const rows = routes.map((route) => {
         const chosen = route.model ? models.find((entry) => entry.model === route.model) : null;
         const count = data.flows.filter((flow) => flow.priority === route.priority).length;
-        const chain = route.tiers.flatMap((tier, index) => [index ? h("i", { "aria-hidden": "true" }, "\u203a") : null, h("span", { class: "fx-tier" + (chosen && tierName(chosen) === tier ? " chosen" : hasTier(tier) ? " has" : "") }, tier)]);
+        const chain = tagsOf(route).flatMap((tier, index) => [index ? h("i", { "aria-hidden": "true" }, "\u203a") : null, h("span", { class: "fx-tier" + (chosen && tierName(chosen) === tier ? " chosen" : hasTier(tier) ? " has" : "") }, tier)]);
         return h("div", { class: "fx-route" },
           h("div", {}, pill(route.priority, tone(route.priority)), h("span", { class: "fx-route-flows" }, flowWord(count))),
           h("div", { class: "fx-tiers" }, chain),
@@ -994,14 +998,14 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       });
       let callout = null;
       if (missing.length) {
-        const command = "crane flow models add --provider PROVIDER --model MODEL --tier " + missing[0];
+        const command = "crane flow models add --provider PROVIDER --model MODEL --tag " + missing[0];
         const copy = h("button", { class: "fx-btn small", type: "button", onclick: async () => {
           try { await navigator.clipboard.writeText(command); copy.textContent = "Copied"; } catch (error) { copy.textContent = "Copy failed"; }
           setTimeout(() => { copy.textContent = "Copy"; }, 1600);
         } }, "Copy");
         callout = h("div", { class: "fx-callout" },
           h("b", {}, models.length ? "No available model for " + missing.join(", ") : "No models are listed yet"),
-          h("p", {}, "Agents get no model recommendation for " + (routed ? "these priorities" : "any priority") + " until one is listed." + (enforced ? " " + flowWord(enforced) + (enforced === 1 ? " enforces" : " enforce") + " routing, so calls from models outside the routed tiers wait for a person." : "")),
+          h("p", {}, "Agents get no model recommendation for " + (routed ? "these priorities" : "any priority") + " until one is listed." + (enforced ? " " + flowWord(enforced) + (enforced === 1 ? " enforces" : " enforce") + " routing, so calls from models outside the routed tags wait for a person." : "")),
           h("div", { class: "fx-command" }, h("code", {}, command), copy),
           h("p", {}, "Run it on a machine with an admin key, with your own provider and model id."));
       }
@@ -1009,7 +1013,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
         h("div", { class: "fx-card-head" }, h("h3", {}, "Model routing"), pill(routed + " of " + routes.length + " routed", routed === routes.length ? "ok" : "bad")),
         callout,
         h("div", { class: "fx-routes" },
-          h("div", { class: "fx-route head" }, h("span", {}, "Priority"), h("span", {}, "Tiers, best first"), h("span", {}, "Model used")),
+          h("div", { class: "fx-route head" }, h("span", {}, "Priority"), h("span", {}, "Tags, best first"), h("span", {}, "Model used")),
           rows),
         models.length ? h("div", { class: "fx-models" }, h("span", { class: "fx-label" }, "Listed models"), models.map((entry) => pill(entry.model + " \u00b7 " + tierName(entry) + (entry.available === false ? " \u00b7 off" : ""), entry.available === false ? "" : "accent"))) : null);
     }
@@ -1021,7 +1025,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       const byAgents = (data.subagent_catalog && data.subagent_catalog.max_agent_per_flow) || 1;
       const perFlow = Math.min(limits.max_watchers_per_flow, hardCap);
       const session = limits.max_watchers_per_session;
-      const holding = (flow) => data.watchers.filter((watcher) => watcher.flow === flow.id && (watcher.status === "ACTIVE" || watcher.status === "PENDING_APPROVAL")).length;
+      const holding = (flow) => data.watchers.filter((watcher) => worksOn(watcher, flow.id) && (watcher.status === "ACTIVE" || watcher.status === "PENDING_APPROVAL")).length;
       const fullest = data.flows.reduce((best, flow) => (holding(flow) > holding(best || flow) ? flow : best || flow), null);
       const used = fullest ? holding(fullest) : 0;
       const plural = (count) => count + (count === 1 ? " subagent" : " subagents");
@@ -1083,7 +1087,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
           list(tests.map((test) => itemRow({ type: "test", id: test.id, flow: flow.id }, test.name, test.path + (test.exists ? "" : " · missing") + (test.last_run ? " · ran " + dt(test.last_run) : ""), [test.required ? pill("required", "accent") : null, test.last_result ? pill(test.last_result, test.last_result === "PASSED" ? "ok" : test.last_result === "FAILED" ? "bad" : "") : pill("not run")])), "No tests yet.")];
       }
       else if (state.filter === "agents") pane = [
-        h("div", { class: "fx-section" }, h("h3", {}, "Subagents"), list(watchers.map((watcher) => { const status = statusOf(watcher); return itemRow({ type: "watcher", id: watcher.watcher_id }, watcher.purpose, subtypeOf(watcher) + " · " + (watcher.created_by === "agent" ? "created by an agent" : "created by " + watcher.created_by) + " · " + watcher.watcher_id, [pill(status.replace("_", " ").toLowerCase(), status === "ACTIVE" ? "ok" : status === "PENDING_APPROVAL" ? "accent" : status === "TERMINATED" ? "bad" : ""), ...(watcher.firing || []).map((code) => pill(code, "bad"))]); }), "No subagent yet. Add one below, or let an agent ask for one ('crane-request watch --flow " + flow.id + " --type monitor').")),
+        h("div", { class: "fx-section" }, h("h3", {}, "Subagents"), list(watchers.map((watcher) => { const status = statusOf(watcher); return itemRow({ type: "watcher", id: watcher.watcher_id }, watcher.purpose, targetsOf(watcher).join(", ") + " · " + (watcher.created_by === "agent" ? "created by an agent" : "created by " + watcher.created_by) + " · " + watcher.watcher_id, [pill(status.replace("_", " ").toLowerCase(), status === "ACTIVE" ? "ok" : status === "PENDING_APPROVAL" ? "accent" : status === "TERMINATED" ? "bad" : ""), ...(watcher.firing || []).map((code) => pill(code, "bad"))]); }), "No subagent works on this flow yet. Add one below, move one here from another flow in Landscape, or let an agent ask for one ('crane-request watch --flow " + flow.id + " --purpose TEXT').")),
         h("div", { class: "fx-section" }, h("h3", {}, "Agents assigned"), list(agents.map((assignment, index) => itemRow({ type: "assignment", id: index, key: "flow:" + flow.id }, assignment.agent, (assignment.targets || []).join(", "), chip(assignment.runtime_status || assignment.assignment_status))), "No agent is assigned to this flow (assign one on the Bricks page).")),
       ];
       else if (state.filter === "people") pane = [
@@ -1104,8 +1108,8 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       return [
         (flow.stages || []).length ? h("div", { class: "fx-section" }, h("h3", {}, "Runs through"), stagePath(flow.stages)) : null,
         h("div", { class: "fx-grid" }, field("Description", flow.description), field("Starts at", (flow.entry_points || []).join(", ")), field("Criticality · ceiling", flow.criticality + " · " + flow.ceiling), field("Files covered", empty(flow.files) ? "" : String(flow.files)), field("Owner", flow.owner), field("Deepest call chain", String(flow.max_depth || ""))),
-        h("div", { class: "fx-section" }, h("h3", {}, "Priority and model", h("span", { class: "fx-spacer" }), h("button", { class: "fx-btn small", type: "button", onclick: () => request("flow-priority", "Priority of " + flow.id, { params: { flow: flow.id }, effect: "The priority routes agents' work to the organization's model tiers. Enforced, a change from a model outside them needs a person.", fields: [{ key: "priority", label: "Priority", kind: "select", value: flow.priority || "none", options: [["P0", "P0 · critical"], ["P1", "P1 · high"], ["P2", "P2 · normal"], ["P3", "P3 · low"], ["none", "No priority"]] }, { key: "enforce_model", label: "Model routing", kind: "select", value: flow.enforce_model ? "on" : "off", options: [["off", "Guidance only"], ["on", "Enforced: other models need a person"]] }] }) }, "Change…")),
-          h("div", { class: "fx-grid" }, field("Priority", flow.priority ? pill(flow.priority, tone(flow.priority)) : ""), field("Routed to", routed.model ? routed.model + " (" + routed.provider + ")" : flow.priority ? "no available model of its tiers" : ""), field("Tiers", (routed.tiers || []).join(", ")), field("Routing", flow.enforce_model ? "enforced" : "guidance only"))),
+        h("div", { class: "fx-section" }, h("h3", {}, "Priority and model", h("span", { class: "fx-spacer" }), h("button", { class: "fx-btn small", type: "button", onclick: () => request("flow-priority", "Priority of " + flow.id, { params: { flow: flow.id }, effect: "The priority routes agents' work to the organization's model tags. Enforced, a change from a model outside them needs a person.", fields: [{ key: "priority", label: "Priority", kind: "select", value: flow.priority || "none", options: [["P0", "P0 · critical"], ["P1", "P1 · high"], ["P2", "P2 · normal"], ["P3", "P3 · low"], ["none", "No priority"]] }, { key: "enforce_model", label: "Model routing", kind: "select", value: flow.enforce_model ? "on" : "off", options: [["off", "Guidance only"], ["on", "Enforced: other models need a person"]] }] }) }, "Change…")),
+          h("div", { class: "fx-grid" }, field("Priority", flow.priority ? pill(flow.priority, tone(flow.priority)) : ""), field("Routed to", routed.model ? routed.model + " (" + routed.provider + ")" : flow.priority ? "no available model of its tags" : ""), field("Tags", (routed.tags || routed.tiers || []).join(", ")), field("Routing", flow.enforce_model ? "enforced" : "guidance only"))),
         requestList((row) => row.params && row.params.flow === flow.id),
       ];
     }
@@ -1307,8 +1311,8 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
         const watcher = data.watchers.find((row) => row.watcher_id === peek.id);
         if (!watcher) return null;
         const status = watcher.status || (watcher.active ? "ACTIVE" : "STOPPED");
-        return [peekHead((watcher.subtype || "monitor") + " subagent", watcher.purpose, pill(status.replace("_", " ").toLowerCase(), status === "ACTIVE" ? "ok" : status === "PENDING_APPROVAL" ? "accent" : ""), ...(watcher.firing || []).map((code) => pill(code, "bad"))),
-          field("Created by", watcher.created_by === "agent" ? "an agent" : watcher.created_by), field("Ceiling", ((watcher.config || {}).ceiling) || (watcher.inherited || {}).ceiling), field("Actions", ((watcher.config || {}).actions || []).join(", ")), field("Last ran", watcher.last_run ? dt(watcher.last_run) : "not yet"),
+        return [peekHead("Subagent · " + targetsOf(watcher).join(", "), watcher.purpose, pill(status.replace("_", " ").toLowerCase(), status === "ACTIVE" ? "ok" : status === "PENDING_APPROVAL" ? "accent" : ""), ...(watcher.firing || []).map((code) => pill(code, "bad"))),
+          field("Created by", watcher.created_by === "agent" ? "an agent" : watcher.created_by), field("Model", modelText(watcher)), field("Ceiling", ((watcher.config || {}).ceiling) || (watcher.inherited || {}).ceiling), field("Actions", ((watcher.config || {}).actions || []).join(", ")), field("Last ran", watcher.last_run ? dt(watcher.last_run) : "not yet"),
           h("div", { class: "fx-acts" }, h("button", { class: "fx-btn small", type: "button", onclick: () => subagentInfo(watcher) }, "Properties and configuration…"))];
       }
       if (peek.type === "assignment") {
@@ -1347,28 +1351,47 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
 
     // ---------------------------------------------------------------- subagents
 
-    const catalog = data.subagent_catalog || { subtypes: ["monitor", "incident"], max_per_flow: 3, max_agent_per_flow: 1, actions: [], ceilings: ["observe", "assisted", "delegated", "autonomous"] };
+    const catalog = data.subagent_catalog || { max_per_flow: 3, max_agent_per_flow: 1, quiet_days: 7, actions: [], ceilings: ["observe", "assisted", "delegated", "autonomous"] };
     const connections = data.connections || {};
     /** A watcher's status; older records without one are ACTIVE or STOPPED. */
     const statusOf = (watcher) => watcher.status || (watcher.active ? "ACTIVE" : "STOPPED");
     /** Whether a watcher holds its place on a flow (active or waiting for approval). */
     const holdsPlace = (watcher) => ["ACTIVE", "PENDING_APPROVAL"].includes(statusOf(watcher));
-    /** A watcher's subtype; older records are monitors. */
-    const subtypeOf = (watcher) => watcher.subtype || "monitor";
-    /** The catalog entry for a watcher action of a subtype. */
-    const actionSpec = (subtype, id) => (catalog.actions || []).find((action) => action.subtype === subtype && action.id === id);
+    /** The flows and zones a subagent works on; a record from an older Crane works on its flow. */
+    function targetsOf(watcher) {
+      const targets = (watcher.config || {}).targets || [];
+      return targets.length ? targets : watcher.flow ? ["flow:" + watcher.flow] : [];
+    }
+    /** Whether a subagent works on a flow: a flow target, or a zone target the flow runs through. */
+    function worksOn(watcher, flowId) {
+      if ((watcher.flows || []).includes(flowId) || watcher.flow === flowId) return true;
+      const flow = data.flows.find((row) => row.id === flowId);
+      return targetsOf(watcher).some((target) => target === "flow:" + flowId || (flow && target.startsWith("zone:") && (flow.stages || []).includes(target.slice(5))));
+    }
+    /** The model a subagent's ladder uses now, its tag, and where the ladder stands. */
+    function modelText(watcher) {
+      const state = watcher.model || {};
+      if (!state.level) return "starts on a strong model when approved";
+      return (state.model || "no allowed model is tagged") + (state.tag ? " (" + state.tag + ")" : "") + " · on " + state.level + " since " + dt(state.since);
+    }
+    /** The catalog entry for a subagent action (one catalog: subagents have no type). */
+    const actionSpec = (id) => (catalog.actions || []).find((action) => action.id === id);
     const INFO = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01";
 
-    /** A flow's bounds as the report states them: its ceiling and the targets a subagent may have */
-    function boundsOf(flowId) {
-      const flow = data.flows.find((row) => row.id === flowId);
-      return { ceiling: flow ? flow.ceiling : "observe", targets: flow ? ["flow:" + flow.id, ...(flow.stages || []).map((stage) => "zone:" + stage)] : [] };
+    /** The bounds of a subagent's targets as the report states them: the lowest ceiling among them,
+     * and every flow and zone a subagent may work on */
+    function boundsOf(targets) {
+      const order = catalog.ceilings || ["observe", "assisted", "delegated", "autonomous"];
+      const ceilingOf = (target) => { const [kind, id] = target.split(":"); const row = kind === "flow" ? data.flows.find((flow) => flow.id === id) : (data.zones || []).find((zone) => zone.id === id); return row ? row.ceiling : null; };
+      const ceilings = targets.map(ceilingOf).filter(Boolean);
+      const ceiling = ceilings.length ? ceilings.reduce((low, next) => (order.indexOf(next) < order.indexOf(low) ? next : low)) : "observe";
+      return { ceiling, targets: [...data.flows.map((flow) => "flow:" + flow.id), ...(data.zones || []).map((zone) => "zone:" + zone.id)] };
     }
     /** Merge a JSON patch into a configuration, as Crane does: given fields replace, null resets,
      * parameters merge key by key, unknown fields are refused */
     function mergeConfig(base, patch) {
       if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Error("The configuration must be a JSON object.");
-      const known = ["actions", "context", "parameters", "integrations", "branch", "ceiling", "targets"];
+      const known = ["actions", "context", "parameters", "integrations", "branch", "ceiling", "targets", "models", "pinned_model", "quiet_days"];
       const unknown = Object.keys(patch).find((key) => !known.includes(key));
       if (unknown) throw new Error("Unknown configuration field '" + unknown + "' (use " + known.join(", ") + ").");
       const merged = JSON.parse(JSON.stringify(base || {}));
@@ -1381,27 +1404,30 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       }
       return merged;
     }
-    /** Every way a configuration asks for more than its flow allows (empty when within bounds) */
-    function boundsProblems(subtype, config, flowId) {
-      const bounds = boundsOf(flowId);
+    /** Every way a configuration asks for more than its flows and zones allow (empty when within bounds) */
+    function boundsProblems(config) {
+      const bounds = boundsOf(config.targets || []);
       const order = catalog.ceilings || ["observe", "assisted", "delegated", "autonomous"];
       const rank = (name) => order.indexOf(name);
       const problems = [];
       const ceiling = config.ceiling || bounds.ceiling;
       if (rank(ceiling) < 0) problems.push("ceiling '" + ceiling + "' is one of " + order.join(", "));
-      else if (rank(ceiling) > rank(bounds.ceiling)) problems.push("its ceiling " + ceiling + " is above the flow's ceiling " + bounds.ceiling);
+      else if (rank(ceiling) > rank(bounds.ceiling)) problems.push("its ceiling " + ceiling + " is above " + bounds.ceiling + ", the lowest ceiling of its flows and zones");
       const allowed = Math.min(rank(ceiling) < 0 ? rank(bounds.ceiling) : rank(ceiling), rank(bounds.ceiling));
       for (const id of config.actions || []) {
-        const spec = actionSpec(subtype, id);
-        if (!spec) problems.push("action '" + id + "' is not an action of a " + subtype + " subagent");
+        const spec = actionSpec(id);
+        if (!spec) problems.push("action '" + id + "' is not a subagent action");
         else if (rank(spec.ceiling) > allowed) problems.push("action '" + id + "' needs the " + spec.ceiling + " ceiling, more than the " + order[allowed] + " it may have");
       }
       if (!(config.actions || []).length) problems.push("give it at least one action");
-      for (const target of config.targets || []) if (!bounds.targets.includes(target)) problems.push("target '" + target + "' is outside the flow (it may act on " + bounds.targets.join(", ") + ")");
-      if (subtype === "monitor" && config.branch) problems.push("only an Incident subagent has a designated branch");
+      for (const target of config.targets || []) if (!bounds.targets.includes(target)) problems.push("target '" + target + "' is not a flow or zone of the repository");
+      if (!(config.targets || []).length) problems.push("give it at least one flow or zone to work on");
+      const listed = (data.models || []).map((entry) => String(entry.model).toLowerCase());
+      for (const model of config.models || []) if (!listed.includes(String(model).toLowerCase())) problems.push("model '" + model + "' is not in the organization's list");
+      if (config.quiet_days !== undefined && !(config.quiet_days >= 1 && config.quiet_days <= 365)) problems.push("quiet_days is from 1 to 365");
       return problems;
     }
-    const RESOLVE = "A subagent stays within its flow. To give it more, raise the flow's autonomy ceiling (or add the zone to the flow) in .crane/governance.yaml first, then configure the subagent again.";
+    const RESOLVE = "A subagent stays within its flows and zones. To give it more, raise their autonomy ceilings in .crane/governance.yaml (or list the model) first, then configure the subagent again.";
     /** A modal error that lists the problems and how to resolve them */
     function boundsError(problems) {
       const close = () => back.remove();
@@ -1543,12 +1569,11 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
     /** The full view of a subagent: properties, actions, parameters, context, Crane's governance,
      * runs, and a JSON configuration that is merged, checked against the flow, and requested */
     function subagentInfo(watcher) {
-      const subtype = subtypeOf(watcher);
       const status = statusOf(watcher);
       const config = (watcher.pending && watcher.pending.config) || watcher.config || {};
       const flow = data.flows.find((row) => row.id === watcher.flow);
-      const bounds = boundsOf(watcher.flow);
-      const onFlow = data.watchers.filter((other) => other.flow === watcher.flow && holdsPlace(other));
+      const bounds = boundsOf(targetsOf(watcher));
+      const onFlow = data.watchers.filter((other) => worksOn(other, watcher.flow) && holdsPlace(other));
       const common = flow ? (flow.context || []).length : 0;
       const raised = data.incidents.filter((incident) => incident.watcher_id === watcher.watcher_id);
       const started = watcher.created_by === "agent" ? "agent " + ((watcher.parent || {}).agent || "?") + " (session " + ((watcher.parent || {}).session || "?") + ((watcher.parent || {}).model ? ", " + watcher.parent.model : "") + ")" : "person · " + watcher.created_by;
@@ -1561,8 +1586,8 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
         try { patch = JSON.parse(editor.value); } catch (error) { put(verdict, h("span", { class: "bad" }, "Not valid JSON: " + error.message)); return null; }
         let merged;
         try { merged = mergeConfig(watcher.config || {}, patch); } catch (error) { put(verdict, h("span", { class: "bad" }, error.message)); return null; }
-        const problems = boundsProblems(subtype, merged, watcher.flow);
-        if (problems.length) { put(verdict, h("span", { class: "bad" }, problems.length + " problem(s): outside the flow's bounds")); boundsError(problems); return null; }
+        const problems = boundsProblems(Object.assign({ targets: targetsOf(watcher) }, merged));
+        if (problems.length) { put(verdict, h("span", { class: "bad" }, problems.length + " problem(s): outside the bounds of its flows and zones")); boundsError(problems); return null; }
         // Every address it carries must point to a service before it is attached
         const urls = urlsIn(patch);
         if (urls.length) {
@@ -1579,7 +1604,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       const statusTone = status === "ACTIVE" ? "ok" : status === "PENDING_APPROVAL" ? "accent" : status === "TERMINATED" ? "bad" : "";
       const fact = (label, value) => h("div", { class: "fx-agent-fact" }, h("span", {}, label), h("b", {}, empty(value) ? "—" : value));
       const actionRows = (config.actions || []).map((id) => {
-        const spec = actionSpec(subtype, id) || {};
+        const spec = actionSpec(id) || {};
         const needs = spec.integration ? spec.integration.split("|") : [];
         const linked = needs.some((name) => connections[name]);
         return h("div", { class: "fx-item", style: "cursor:default" }, h("span", { class: "t" }, spec.label || id), h("span", { class: "m" }, id + " · needs " + (spec.ceiling || "?") + (needs.length ? " · " + needs.join(" or ") : "") + (spec.runs === "integration" ? " · calls the service" : " · Crane does it")),
@@ -1590,15 +1615,16 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
         ["overview", "Overview", null, [
           watcher.ended ? h("div", { class: "fx-note" }, h("b", {}, "Ended: "), watcher.ended) : null,
           watcher.pending ? section("Waiting for approval", note(watcher.pending.kind + " requested by " + watcher.pending.requested_by + " · " + dt(watcher.pending.requested_at) + ". A person approves it in Landscape.")) : null,
-          section("What it does", note(subtype === "monitor" ? "Holds the monitoring, reads observability, opens a meeting, pages on-call, and activates Incident subagents." : "Reads the Jira ticket, writes RCA and flow context, and prepares pull requests and reviews on the designated branch.")),
+          section("What it does", note("What its actions say (a subagent has no type). It works on " + targetsOf(watcher).join(", ") + "; it may travel to other flows and zones with a person's approval in Landscape.")),
+          section("Model", props([["Now", modelText(watcher)], ["May use", ((watcher.config || {}).models || []).join(", ") || "every tagged, available model"], ["Pinned", (watcher.config || {}).pinned_model], ["Quiet days", String((watcher.config || {}).quiet_days || catalog.quiet_days || 7)], ["Latest steps", ((watcher.model || {}).steps || []).slice(-3).map((step) => dt(step.at) + ": " + step.why).join(" · ")]])),
           section("Properties", props([
             ["Flow", h("button", { class: "fx-link", type: "button", onclick: () => { close(); pick("flow:" + watcher.flow, { scroll: true }); } }, watcher.flow)],
             ["Started by", started + " · " + dt(watcher.created_at)],
             ["Approved by", watcher.approved_by],
             ["Stopped by", watcher.stopped_by],
             watcher.ended_at ? ["Ended at", dt(watcher.ended_at)] : null,
-            ["Targets", (config.targets || []).join(", ")],
-            subtype === "incident" ? ["Branch", config.branch] : null,
+            ["Targets", targetsOf(Object.assign({}, watcher, { config })).join(", ")],
+            ["Branch", config.branch],
             ["Checks", (watcher.checks || []).join(", ")],
           ])),
           section("Insights", note(raised.length ? raised.length + " incident(s) raised, last " + dt(Math.max(...raised.map((incident) => incident.raised_at))) : "Nothing raised.")),
@@ -1613,7 +1639,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
         ]],
         ["governance", "Governance", null, [
           section("How Crane bounds it", props([
-            ["Bounds", "Constrained to " + watcher.flow + ": ceiling at most " + bounds.ceiling + ", targets " + bounds.targets.join(", ")],
+            ["Bounds", "Constrained to " + targetsOf(watcher).join(", ") + ": ceiling at most " + bounds.ceiling + " (the lowest among them)"],
             ["Places", onFlow.length + " of " + catalog.max_per_flow + " on this flow · " + onFlow.filter((other) => other.created_by === "agent").length + " of " + catalog.max_agent_per_flow + " created by an agent"],
             ["Inherited", (((watcher.inherited || {}).bricks || []).join(", ") || "no Bricks") + " · ceiling " + ((watcher.inherited || {}).ceiling || "—") + " · " + ((watcher.inherited || {}).mode || "read_only")],
             ["Approval", "Creating or configuring waits for a person's approval in Landscape, where the bounds are checked again"],
@@ -1640,8 +1666,8 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
         h("form", { class: "fx-agent", onsubmit: (event) => event.preventDefault() },
           h("div", { class: "fx-agent-head" },
             h("div", { class: "top" },
-              h("span", { class: "fx-avatar" + (subtype === "incident" ? " incident" : "") }, icon(ROBOT)),
-              h("div", { class: "who" }, h("span", { class: "fx-kind" }, subtype + " subagent"), h("h2", {}, watcher.purpose), h("span", { class: "id" }, watcher.watcher_id)),
+              h("span", { class: "fx-avatar" }, icon(ROBOT)),
+              h("div", { class: "who" }, h("span", { class: "fx-kind" }, "subagent · " + targetsOf(watcher).join(", ")), h("h2", {}, watcher.purpose), h("span", { class: "id" }, watcher.watcher_id)),
               h("button", { class: "fx-tool", type: "button", "aria-label": "Close", onclick: close }, icon(ICONS.clear))),
             h("div", { class: "fx-acts" }, pill(status.replace("_", " ").toLowerCase(), statusTone), pill(watcher.created_by === "agent" ? "created by an agent" : "created by a person"), ...(watcher.firing || []).map((code) => pill(code, "bad"))),
             h("div", { class: "fx-agent-facts" }, fact("Flow", watcher.flow), fact("Ceiling", (config.ceiling || bounds.ceiling) + " (flow: " + bounds.ceiling + ")"), fact("Actions", String((config.actions || []).length)), fact("Last ran", watcher.last_run ? dt(watcher.last_run) : "not yet"))),
@@ -1657,28 +1683,35 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       back.querySelector("button").focus();
     }
 
-    /** Ask for a new subagent on a flow: the subtype is required, the configuration optional */
+    /** Ask for a new subagent on a flow, and any other flows and zones it works on: subagents have no
+     * type (it starts with the read-only actions; the configuration gives it others) */
     function addSubagent(flow) {
       const defaults = h("span");
+      const others = [...data.flows.filter((row) => row.id !== flow.id).map((row) => "flow:" + row.id), ...(data.zones || []).map((zone) => "zone:" + zone.id)];
       request("flow-watch-add", "Add a subagent to " + flow.id, {
         params: { flow: flow.id },
-        effect: "A subagent is constrained to its flow. Crane checks the configuration against the flow's bounds, and a person approves it in Landscape before it acts.",
+        effect: "A subagent works on the flows and zones it is given, within the lowest of their ceilings. Its model starts strong and steps down after quiet days. A person approves it in Landscape before it acts.",
         fields: [
-          { key: "subtype", label: "Subtype (required)", kind: "select", value: "", options: [["", "Choose a subtype…"], ["monitor", "Monitor: monitoring, observability, meeting, on-call, activates Incident"], ["incident", "Incident: Jira ticket, RCA, context, pull requests on a branch"]] },
           { key: "purpose", label: "What it is for", required: true },
+          { key: "targets", label: "Also works on (optional; comma separated)", hint: others.slice(0, 3).join(", ") || "zone:payments" },
           ...checkFields(null),
-          { key: "config", label: "Configuration (JSON, optional; the flow's defaults otherwise)", kind: "textarea", hint: "{\"parameters\": {\"jira_issue\": \"PAY-12\"}, \"branch\": \"incident/checkout\"}" },
+          { key: "config", label: "Configuration (JSON, optional; the read-only actions otherwise)", kind: "textarea", hint: "{\"actions\": [\"watch_checks\", \"write_rca\"], \"branch\": \"incident/checkout\", \"models\": [\"claude-opus-5-5\"], \"quiet_days\": 7}" },
         ],
         shape: shapeChecks,
         validate: async (params) => {
-          if (!params.subtype) return "Choose the subtype: Monitor or Incident.";
-          if (params.subtype === "incident") params.checks = [];
-          else if (!params.checks.length) return "A Monitor needs at least one check.";
-          if (!params.config) { delete params.config; return null; }
+          params.targets = String(params.targets || "").split(",").map((text) => text.trim()).filter(Boolean).map((text) => (text.includes(":") ? text : "flow:" + text));
+          const targets = ["flow:" + flow.id, ...params.targets.filter((target) => target !== "flow:" + flow.id)];
+          const readOnly = (catalog.actions || []).filter((action) => action.ceiling === "observe").map((action) => action.id);
+          if (!params.config) {
+            delete params.config;
+            const problems = boundsProblems({ targets, actions: readOnly });
+            if (problems.length) { boundsError(problems); return "Outside the bounds; see the list."; }
+            return null;
+          }
           let patch;
           try { patch = JSON.parse(params.config); } catch (error) { return "The configuration is not valid JSON: " + error.message; }
-          const problems = (() => { try { return boundsProblems(params.subtype, mergeConfig({ ceiling: flow.ceiling, targets: ["flow:" + flow.id], actions: (catalog.actions || []).filter((action) => action.subtype === params.subtype && catalog.ceilings.indexOf(action.ceiling) <= catalog.ceilings.indexOf(flow.ceiling)).map((action) => action.id) }, patch), flow.id); } catch (error) { return [error.message]; } })();
-          if (problems.length) { boundsError(problems); return "Outside the flow's bounds; see the list."; }
+          const problems = (() => { try { return boundsProblems(mergeConfig({ targets, actions: readOnly }, patch)); } catch (error) { return [error.message]; } })();
+          if (problems.length) { boundsError(problems); return "Outside the bounds; see the list."; }
           const { failed } = await checkUrls(urlsIn(patch));
           if (failed.length) { urlError(failed); return "An address does not answer; see the list."; }
           params.config = patch;
@@ -1693,20 +1726,20 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       const filters = [["all", "All", data.watchers.length], ["active", "Active", data.watchers.filter((watcher) => statusOf(watcher) === "ACTIVE").length], ["pending", "Waiting", data.watchers.filter((watcher) => statusOf(watcher) === "PENDING_APPROVAL").length], ["firing", "Firing", data.watchers.filter((watcher) => (watcher.firing || []).length).length]];
       if (selected) filters.push(["flow", "On " + selected, watchersOf(selected).length]);
       if (!filters.some(([id]) => id === state.subFilter)) state.subFilter = "all";
-      const shown = data.watchers.filter((watcher) => state.subFilter === "active" ? statusOf(watcher) === "ACTIVE" : state.subFilter === "pending" ? statusOf(watcher) === "PENDING_APPROVAL" : state.subFilter === "firing" ? (watcher.firing || []).length : state.subFilter === "flow" ? watcher.flow === selected : true)
-        .sort((a, b) => Number(holdsPlace(b)) - Number(holdsPlace(a)) || (b.firing || []).length - (a.firing || []).length || a.flow.localeCompare(b.flow));
+      const shown = data.watchers.filter((watcher) => state.subFilter === "active" ? statusOf(watcher) === "ACTIVE" : state.subFilter === "pending" ? statusOf(watcher) === "PENDING_APPROVAL" : state.subFilter === "firing" ? (watcher.firing || []).length : state.subFilter === "flow" ? worksOn(watcher, selected) : true)
+        .sort((a, b) => Number(holdsPlace(b)) - Number(holdsPlace(a)) || (b.firing || []).length - (a.firing || []).length || String(a.flow).localeCompare(String(b.flow)));
       const flow = selected ? data.flows.find((row) => row.id === selected) : null;
       const taken = flow ? watchersOf(flow.id).filter(holdsPlace).length : 0;
       put(subagents,
         h("div", { class: "fx-subs-head" },
           h("h2", {}, "Subagents"),
-          h("span", { class: "fx-note" }, "At most " + catalog.max_per_flow + " per flow, " + catalog.max_agent_per_flow + " created by an agent. They act only within their flow; Landscape approves every change."),
+          h("span", { class: "fx-note" }, "They work on any flows and zones, at most " + catalog.max_per_flow + " on each and " + catalog.max_agent_per_flow + " created by an agent. Their model starts strong and steps down after " + (catalog.quiet_days || 7) + " quiet days. Landscape approves every change, including travel."),
           h("span", { class: "fx-spacer" }),
           flow ? h("button", { class: "fx-btn small primary", type: "button", disabled: taken >= catalog.max_per_flow, title: taken >= catalog.max_per_flow ? "The flow has its " + catalog.max_per_flow + " subagents" : undefined, onclick: () => addSubagent(flow) }, "Add subagent (" + taken + "/" + catalog.max_per_flow + ")…") : null),
         h("div", { class: "fx-chips", style: "padding:0;border:0", role: "toolbar", "aria-label": "Show subagents" }, filters.map(([id, label, count]) => h("button", { class: "fx-chip", type: "button", "aria-pressed": String(id === state.subFilter), onclick: () => { state.subFilter = id; drawSubagents(); } }, label, h("span", { class: "n" }, String(count))))),
         shown.length ? layer(null, null, shown.filter(holdsPlace)) : null,
         shown.some((watcher) => !holdsPlace(watcher)) || hiddenEnded ? layer("Ended in the past 3 days", hiddenEnded ? hiddenEnded + " older not shown" : "They no longer run; they leave this list after three days.", shown.filter((watcher) => !holdsPlace(watcher)), true) : null,
-        shown.length ? null : note(data.watchers.length ? "No subagent matches this filter." : "No subagents yet. Select a flow and add one, or let an agent ask for one ('crane-request watch --flow ID --type monitor')."));
+        shown.length ? null : note(data.watchers.length ? "No subagent matches this filter." : "No subagents yet. Select a flow and add one, or let an agent ask for one ('crane-request watch --flow ID --purpose TEXT')."));
     }
 
     /** One layer of subagent cards */
@@ -1725,10 +1758,10 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       const actions = ((watcher.config || {}).actions || []).length;
       return h("button", { class: "fx-tile" + (firing ? " firing" : "") + (holdsPlace(watcher) ? "" : " stopped"), type: "button", "aria-label": "Open subagent " + watcher.purpose, onclick: () => subagentInfo(watcher) },
         h("span", { class: "top" },
-          h("span", { class: "fx-avatar small" + (subtypeOf(watcher) === "incident" ? " incident" : "") }, icon(ROBOT)),
+          h("span", { class: "fx-avatar small" }, icon(ROBOT)),
           h("span", { class: "who" },
             h("span", { class: "name", title: watcher.purpose }, watcher.purpose),
-            h("span", { class: "meta" }, subtypeOf(watcher) + " · " + watcher.flow + (watcher.created_by === "agent" ? " · by agent" : ""))),
+            h("span", { class: "meta" }, targetsOf(watcher).join(", ") + ((watcher.model || {}).model ? " · " + watcher.model.model : "") + (watcher.created_by === "agent" ? " · by agent" : ""))),
           pill(status.replace("_", " ").toLowerCase(), tone)),
         firing ? h("span", { class: "fx-acts" }, (watcher.firing || []).map((code) => pill(code, "bad"))) : null,
         watcher.ended ? h("span", { class: "why" }, watcher.ended) : null,

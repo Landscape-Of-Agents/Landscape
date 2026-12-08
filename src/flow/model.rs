@@ -3,10 +3,15 @@
 // flows_digest and written only through governance::state::commit by an admin), so agents and the
 // dashboard can read it but never change it. Per flow: the approved trace (which calls make the
 // flow, with its digest), typed context (queries, metrics, latency, files, notes, links), the
-// task priority that routes work to a model tier, the designated people (from Git, Jira, or
+// task priority that routes work to a model tag, the designated people (from Git, Jira, or
 // Slack), the tests approved for it (with the ones every release must pass), and how many watchers
-// agents may start on it. Repository-wide: the organization's provider models with their tier, the
-// routing from priority to tiers, and the hard limits on watchers agents create.
+// agents may start on it. Repository-wide: the organization's provider models, each with at most
+// one tag (strong, frontier, or light), the routing from priority to tags, and the hard limits on
+// watchers agents create.
+//
+// The tags replaced the earlier tiers (frontier, balanced, fast). A store written with tiers is
+// still read: frontier is strong, balanced is frontier, fast is light. Its signature stays valid
+// (the manifest digests the stored JSON, not this layout); the next signed change writes tags.
 
 use std::collections::BTreeMap;
 
@@ -81,37 +86,70 @@ impl Priority {
     }
 }
 
-/** How capable a provider model is, as the organization ranks it
+/** How strong a provider model is, as the organization tags it; a model has at most one tag.
+ * The order is from strongest to lightest, which is also the order a subagent steps down
+ * (flow/ladder.rs)
  * Variants
-    - Frontier - the most capable
-    - Balanced - capable and cheaper
-    - Fast - quick and cheapest
+    - Strong - the most capable models
+    - Frontier - capable current models, smaller than the strong ones
+    - Light - the smallest, quickest, and cheapest
 */
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub(crate) enum Tier {
+pub(crate) enum Tag {
+    Strong,
     Frontier,
-    Balanced,
-    Fast,
+    Light,
 }
 
-impl Tier {
-    /** Parse a tier
+impl Tag {
+    /** Every tag, strongest first */
+    pub(crate) const ALL: [Tag; 3] = [Tag::Strong, Tag::Frontier, Tag::Light];
+
+    /** Parse a tag
      * Input
-        - text: &str - frontier, balanced, or fast
+        - text: &str - strong, frontier, or light
      * Output
-        - Result<Tier, String>
+        - Result<Tag, String>
     */
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
         match text.trim().to_ascii_lowercase().as_str() {
+            "strong" => Ok(Self::Strong),
             "frontier" => Ok(Self::Frontier),
-            "balanced" => Ok(Self::Balanced),
-            "fast" => Ok(Self::Fast),
-            other => Err(format!("tier '{other}' is frontier, balanced, or fast")),
+            "light" => Ok(Self::Light),
+            other => Err(format!("tag '{other}' is strong, frontier, or light")),
         }
     }
 
-    /** The tier's name
+    /** Parse an optional tag: none (or an empty text) clears it
+     * Input
+        - text: &str - strong, frontier, light, or none
+     * Output
+        - Result<Option<Tag>, String>
+    */
+    pub(crate) fn parse_optional(text: &str) -> Result<Option<Self>, String> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "" | "none" => Ok(None),
+            other => Self::parse(other).map(Some),
+        }
+    }
+
+    /** The tag an earlier tier name stands for (frontier, balanced, fast)
+     * Input
+        - tier: &str - the stored tier
+     * Output
+        - Option<Tag> - None for a name that never was a tier
+    */
+    pub(crate) fn from_tier(tier: &str) -> Option<Self> {
+        match tier.trim().to_ascii_lowercase().as_str() {
+            "frontier" => Some(Self::Strong),
+            "balanced" => Some(Self::Frontier),
+            "fast" => Some(Self::Light),
+            _ => None,
+        }
+    }
+
+    /** The tag's name
      * Input
         - None (uses self)
      * Output
@@ -119,10 +157,34 @@ impl Tier {
     */
     pub(crate) fn name(self) -> &'static str {
         match self {
+            Self::Strong => "strong",
             Self::Frontier => "frontier",
-            Self::Balanced => "balanced",
-            Self::Fast => "fast",
+            Self::Light => "light",
         }
+    }
+
+    /** The next lighter tag, or None from light
+     * Input
+        - None (uses self)
+     * Output
+        - Option<Tag>
+    */
+    pub(crate) fn lighter(self) -> Option<Self> {
+        match self {
+            Self::Strong => Some(Self::Frontier),
+            Self::Frontier => Some(Self::Light),
+            Self::Light => None,
+        }
+    }
+
+    /** Its place from the strongest (0) to the lightest (2)
+     * Input
+        - None (uses self)
+     * Output
+        - usize
+    */
+    pub(crate) fn rank(self) -> usize {
+        self as usize
     }
 }
 
@@ -130,14 +192,20 @@ impl Tier {
  * Fields
     - provider: String - claude, codex, gemini, copilot, ...
     - model: String - the model id, such as claude-opus-5-5
-    - tier: Tier - how capable it is
+    - tag: Option<Tag> - how strong it is (at most one tag; None: untagged, so never chosen by
+      routing or a subagent's ladder)
+    - tier: Option<String> - the tier a store written before tags gave it (read only; FlowBook::of
+      turns it into the tag)
     - available: bool - it may be routed to now
 */
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ModelEntry {
     pub(crate) provider: String,
     pub(crate) model: String,
-    pub(crate) tier: Tier,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) tag: Option<Tag>,
+    #[serde(default, skip_serializing)]
+    pub(crate) tier: Option<String>,
     #[serde(default = "yes")]
     pub(crate) available: bool,
 }
@@ -421,8 +489,10 @@ pub(crate) struct FlowKnowledge {
  * Fields
     - version: u32 - layout version
     - models: Vec<ModelEntry> - the organization's provider models
-    - routing: BTreeMap<Priority, Vec<Tier>> - the tiers each priority may use, best first (a
+    - routes: BTreeMap<Priority, Vec<Tag>> - the tags each priority may use, best first (a
       priority missing here uses the default routing)
+    - routing: BTreeMap<Priority, Vec<String>> - the tiers of a store written before tags (read
+      only; FlowBook::of turns them into routes)
     - limits: Limits - hard limits on watchers agents start
     - flows: BTreeMap<String, FlowKnowledge> - knowledge by flow id
 */
@@ -431,7 +501,9 @@ pub(crate) struct FlowKnowledge {
 pub(crate) struct FlowBook {
     pub(crate) version: u32,
     pub(crate) models: Vec<ModelEntry>,
-    pub(crate) routing: BTreeMap<Priority, Vec<Tier>>,
+    pub(crate) routes: BTreeMap<Priority, Vec<Tag>>,
+    #[serde(skip_serializing)]
+    pub(crate) routing: BTreeMap<Priority, Vec<String>>,
     pub(crate) limits: Limits,
     pub(crate) flows: BTreeMap<String, FlowKnowledge>,
 }
@@ -447,6 +519,7 @@ impl Default for FlowBook {
         Self {
             version: STORE_VERSION,
             models: Vec::new(),
+            routes: BTreeMap::new(),
             routing: BTreeMap::new(),
             limits: Limits::default(),
             flows: BTreeMap::new(),
@@ -466,7 +539,7 @@ impl FlowBook {
         let Some(value) = &state.flows else {
             return Ok(Self::default());
         };
-        let book: Self = serde_json::from_value(value.clone()).map_err(|error| {
+        let mut book: Self = serde_json::from_value(value.clone()).map_err(|error| {
             format!(
                 ".crane/{} is malformed: {error}",
                 crate::governance::state::FLOWS_FILE
@@ -479,7 +552,33 @@ impl FlowBook {
                 book.version
             ));
         }
+        book.upgrade_tiers();
         Ok(book)
+    }
+
+    /** Turn the tiers of a store written before tags into tags: a model's tier becomes its tag
+     * (unless it already has one), and a priority's tiers become its route (unless it already has
+     * one). Nothing changes for a store written with tags
+     * Input
+        - None (uses self)
+     * Output
+        - None
+    */
+    pub(crate) fn upgrade_tiers(&mut self) {
+        for entry in &mut self.models {
+            if let Some(tier) = entry.tier.take() {
+                entry.tag = entry.tag.or_else(|| Tag::from_tier(&tier));
+            }
+        }
+        for (priority, tiers) in std::mem::take(&mut self.routing) {
+            let tags = tiers
+                .iter()
+                .filter_map(|tier| Tag::from_tier(tier))
+                .collect::<Vec<_>>();
+            if !tags.is_empty() {
+                self.routes.entry(priority).or_insert(tags);
+            }
+        }
     }
 
     /** The book as stored
@@ -507,71 +606,71 @@ impl FlowBook {
     }
 }
 
-/** The tiers a priority may use when the book does not say: P0 frontier; P1 frontier, then
- * balanced; P2 balanced, then frontier; P3 fast, then balanced
+/** The tags a priority may use when the book does not say: P0 strong; P1 strong, then
+ * frontier; P2 frontier, then strong; P3 light, then frontier
  * Input
     - priority: Priority - priority
  * Output
-    - Vec<Tier>
+    - Vec<Tag>
 */
-pub(crate) fn default_routing(priority: Priority) -> Vec<Tier> {
+pub(crate) fn default_routing(priority: Priority) -> Vec<Tag> {
     match priority {
-        Priority::P0 => vec![Tier::Frontier],
-        Priority::P1 => vec![Tier::Frontier, Tier::Balanced],
-        Priority::P2 => vec![Tier::Balanced, Tier::Frontier],
-        Priority::P3 => vec![Tier::Fast, Tier::Balanced],
+        Priority::P0 => vec![Tag::Strong],
+        Priority::P1 => vec![Tag::Strong, Tag::Frontier],
+        Priority::P2 => vec![Tag::Frontier, Tag::Strong],
+        Priority::P3 => vec![Tag::Light, Tag::Frontier],
     }
 }
 
-/** The model a priority routes to: the first available model of the first tier that has one,
- * keeping the organization's order inside a tier (deterministic)
+/** The model a priority routes to: the first available model of the first tag that has one,
+ * keeping the organization's order inside a tag (deterministic)
  * Input
     - book: &FlowBook - flow knowledge
     - priority: Priority - priority
-    - provider: Option<&str> - prefer this provider when it has a model of the chosen tier
+    - provider: Option<&str> - prefer this provider when it has a model of the chosen tag
  * Output
-    - (Vec<Tier>, Option<&ModelEntry>) the allowed tiers and the chosen model (None when the
-      organization lists no available model of those tiers)
+    - (Vec<Tag>, Option<&ModelEntry>) the allowed tags and the chosen model (None when the
+      organization lists no available model of those tags)
 */
 pub(crate) fn route<'a>(
     book: &'a FlowBook,
     priority: Priority,
     provider: Option<&str>,
-) -> (Vec<Tier>, Option<&'a ModelEntry>) {
-    let tiers = book
-        .routing
+) -> (Vec<Tag>, Option<&'a ModelEntry>) {
+    let tags = book
+        .routes
         .get(&priority)
-        .filter(|tiers| !tiers.is_empty())
+        .filter(|tags| !tags.is_empty())
         .cloned()
         .unwrap_or_else(|| default_routing(priority));
-    for tier in &tiers {
-        let of_tier = book
+    for tag in &tags {
+        let of_tag = book
             .models
             .iter()
-            .filter(|entry| entry.available && entry.tier == *tier)
+            .filter(|entry| entry.available && entry.tag == Some(*tag))
             .collect::<Vec<_>>();
         let preferred = provider.and_then(|provider| {
-            of_tier
+            of_tag
                 .iter()
                 .find(|entry| entry.provider.eq_ignore_ascii_case(provider))
         });
-        if let Some(chosen) = preferred.or(of_tier.first()) {
-            return (tiers, Some(chosen));
+        if let Some(chosen) = preferred.or(of_tag.first()) {
+            return (tags, Some(chosen));
         }
     }
-    (tiers, None)
+    (tags, None)
 }
 
-/** The tier the organization gives a model, if it lists it
+/** The tag the organization gives a model, if it lists it with one
  * Input
     - book: &FlowBook - flow knowledge
     - model: &str - model id as the agent reports it
  * Output
-    - Option<Tier>
+    - Option<Tag>
 */
-pub(crate) fn tier_of(book: &FlowBook, model: &str) -> Option<Tier> {
+pub(crate) fn tag_of(book: &FlowBook, model: &str) -> Option<Tag> {
     book.models
         .iter()
         .find(|entry| entry.model.eq_ignore_ascii_case(model))
-        .map(|entry| entry.tier)
+        .and_then(|entry| entry.tag)
 }

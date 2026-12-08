@@ -5,10 +5,10 @@ through. The flow knowledge base adds what engineers and agents need to work on 
 
 - the call graph Crane traced from its starting point, reviewed and approved by a person;
 - typed context: queries, metrics, latency budgets, files, notes, and links;
-- a priority that routes the work to the right model tier;
+- a priority that routes the work to models of the right tag (strong, frontier, light);
 - the people designated on it, linked to Jira and Slack;
 - tests written for it, with their assumptions and mock data, some required in every release;
-- read-only watchers that agents start to monitor it, within limits only a person changes.
+- subagents that work on it (and on other flows and zones), within limits only a person changes.
 
 The knowledge is signed in `.crane/flows.json`, which the manifest covers like `bricks.json`.
 Agents and the dashboard read it. Only a person on a machine with an admin key changes it.
@@ -55,8 +55,9 @@ is lexical and does not know what a call does at runtime.
 crane flow context add checkout --kind latency --title "Charge budget" --value 250 --threshold 300
 crane flow context add checkout --kind query --title "Failed charges" --value "select ..." --file app/pay.py --lines 40-80
 crane flow priority checkout P0 --enforce-model on
-crane flow models add --provider claude --model claude-opus-5-5 --tier frontier
-crane flow routing P2 balanced,fast
+crane flow models add --provider claude --model claude-opus-5-5 --tag strong
+crane flow models tag claude-sonnet-5-5 frontier       # at most one tag; none takes it away
+crane flow routing P2 frontier,light
 crane flow person add checkout --name Ana --role owner --github ana --jira PAY-12 --slack U0123
 crane flow people suggest checkout        # the Git authors of the flow's files
 ```
@@ -75,11 +76,18 @@ crane flow people suggest checkout        # the Git authors of the flow's files
 Context is guidance: it never authorizes anything. Text that looks like a secret is refused, and
 withheld from the dashboard.
 
-**Priority and models:** P0 routes to the frontier tier; P1 to frontier, then balanced; P2 to
-balanced, then frontier; P3 to fast, then balanced. `crane flow routing` changes a priority's
-tiers. Inside a tier, the organization's order decides, and the asking agent's own provider goes
-first. With `--enforce-model on`, a change in the flow from a model outside its tiers needs a
-person (rule `FLOW_MODEL_ROUTING`). An unknown or unreported model counts as outside. The rule only
+**Models and tags:** each model the organization lists has at most one tag: **strong** (the most
+capable), **frontier** (capable current models, smaller than the strong ones), or **light** (the
+smallest and cheapest). A model without a tag is listed but never chosen. The tags replaced the
+earlier tiers. A `flows.json` written with tiers still reads, and its signature stays valid:
+frontier is strong, balanced is frontier, and fast is light. The next signed change writes tags.
+`--tier` is refused with this mapping.
+
+**Priority and models:** P0 routes to strong; P1 to strong, then frontier; P2 to frontier, then
+strong; P3 to light, then frontier. `crane flow routing` changes a priority's tags. Inside a tag,
+the organization's order decides, and the asking agent's own provider goes first. With
+`--enforce-model on`, a change in the flow from a model outside its tags needs a person (rule
+`FLOW_MODEL_ROUTING`). An unknown, untagged, or unreported model counts as outside. The rule only
 tightens.
 
 **People:** roles are author, owner, reviewer, and oncall. On an incident, Crane notifies the
@@ -106,62 +114,109 @@ crane flow tests run --required            # in CI or a release step: fails whil
 watchers' `required_tests` check reads. Add `crane flow tests run --required` to your release
 workflow so every release checks the required tests.
 
-## Subagents: Monitor and Incident
+## Subagents
 
-A subagent works on one flow. It is created by a person (`crane flow subagent add`, or on DataSea)
-or by an agent (`crane-request watch`), and it is one of two subtypes, which must be chosen:
+A subagent has **no type**: what it does is the list of actions it is given, from one catalog
+(`crane flow subagent catalog`, with the ceiling and integration each needs). A person creates one
+(`crane flow subagent add`, on DataSea, or in Landscape), or an agent asks for one
+(`crane-request watch`; a `--type` it still passes is ignored). A new one starts with the
+read-only actions; `--config` gives it others.
 
-- **Monitor** holds the monitoring of the flow. Crane runs its checks without a model:
-  - `trace_drift`: the call graph no longer matches the approved trace;
-  - `required_tests`: a required test failed its last run, or its file is gone;
-  - `denials`: agents were denied five times or more in the flow in the last hour.
+Crane runs its checks without a model:
+- `trace_drift`: a flow's call graph no longer matches the approved trace;
+- `required_tests`: a required test failed its last run, or its file is gone;
+- `denials`: agents were denied five times or more in a flow in the last hour.
 
-  Its actions read observability metrics (Datadog, Grafana), open a Google Meet, trigger the on-call
-  status, activate the flow's Incident subagents, and tell the parent session and the flow's people.
-- **Incident** works an incident. Its actions read the Jira ticket of the task
-  (`parameters.jira_issue`), write RCA notes and flow context (as proposals a person approves),
-  prepare pull requests, code changes, and reviews on its designated branch, and tell the flow's
-  people.
+**Flows and zones it works on.** A subagent's targets are any flows and zones of the repository:
 
-`crane flow subagent catalog` lists every action with the ceiling it needs and the integration it
-uses.
+- one flow;
+- several flows;
+- a zone that flows share (it covers every flow that runs through the zone: their checks,
+  incidents, and context);
+- or a mix.
 
-**Places.** A flow holds at most 3 subagents, pending or active, and at most one of them created by
-an agent. The signed limits (`crane flow limit`) can only lower this, and an agent session still
-starts at most 2 subagents across flows.
+A flow may have several subagents, and a subagent may **travel**:
 
-**Bounds.** A subagent is constrained to its flow:
-- its targets are the flow and the zones it runs through;
-- its autonomy ceiling is at most the flow's;
+```
+crane flow subagent add checkout --purpose "watch payments" --targets zone:payments,flow:refunds
+crane flow subagent travel wat_… --to flow:search             # also works on search
+crane flow subagent travel wat_… --from flow:checkout         # leaves checkout
+crane flow subagent travel wat_… --to flow:search --from flow:checkout   # moves
+```
+
+**Places.** Each flow and each zone holds at most 3 subagents, pending or active, and at most one
+of them created by an agent. A subagent takes a place on every target it has, and a pending
+travel holds its new place. The signed limits (`crane flow limit`) can only lower a flow's places,
+and an agent session still starts at most 2 subagents. An agent's subagent works on the flow it
+asked for. Only a person makes it travel.
+
+**Bounds.** A subagent is constrained by all of its targets:
+- its autonomy ceiling is at most the lowest ceiling among them;
 - each of its actions needs no more than that ceiling.
 
 A configuration that asks for more fails with every problem listed, and with how to resolve it:
-raise the flow's ceiling (or add the zone to the flow) in `.crane/governance.yaml` first, then
-configure the subagent again. Only a person's manual trigger reaches beyond the flow, for that one
-run, and it is recorded:
+raise the ceilings in `.crane/governance.yaml` (or list the model) first, then configure the
+subagent again. Only a person's manual trigger reaches beyond its targets, for that one run, and it
+is recorded:
 
 ```
 crane flow subagent trigger wat_… --reason "incident drill" --beyond zone:ledger
 ```
 
+When a flow or zone it works on is removed, the subagent leaves it and keeps the rest. It is
+terminated only when nothing is left.
+
+**Its model: a ladder.** Crane calls no model. A subagent's model is chosen from the
+organization's tagged models (flow/ladder.rs):
+
+1. When it is approved, it starts on **strong**.
+2. After `quiet_days` (7 unless set) with no incident on any flow it covers, it steps down one tag:
+   frontier, then light, where it stays.
+3. An incident on any of its flows sends it straight back to strong, and the quiet days count again
+   from the incident.
+
+The model is the first available model of its tag, among the models it may use, in the
+organization's order. When none has that tag, the nearest tag is used, the stronger one on a tie.
+A person can:
+
+- narrow the models it may use (`models`);
+- pin one (`pinned_model`; the ladder keeps moving, so unpinning resumes it);
+- change the quiet days (`quiet_days`).
+
+```
+crane flow subagent configure wat_… --config '{"models": ["claude-opus-5-5", "claude-haiku-5-5"], "quiet_days": 3}'
+```
+
+The model is handed to the agent that works for it:
+
+- `notify_parent` and `propose_code_change` tell the parent session which model to use;
+- `crane flow scenarios implement --model` (Landscape passes the flow's active subagent's model)
+  gives it to the agent that writes tests.
+
+Each step is kept with why it happened (note `FLOW_SUBAGENT_MODEL`), and `crane flow subagent list`
+shows where each ladder stands.
+
 **Configuration.** A subagent has actions, standing context, parameters, integrations, a ceiling,
-targets, and (Incident) a branch. Change it with a JSON object merged into the current one:
-fields you give replace theirs, `null` resets one, and parameters merge key by key.
+targets, a branch (pull requests and code changes), and its models. Change it with a JSON object
+merged into the current one: fields you give replace theirs, `null` resets one, and parameters merge
+key by key.
 
 ```
 crane flow subagent configure wat_… --config '{"branch": "incident/checkout", "parameters": {"jira_issue": "PAY-12"}}'
 ```
 
-It has no volatile context of its own: when it runs, the flow's common context is its volatile
-context.
+It has no volatile context of its own: when it runs, the common context of the flows it covers is
+its volatile context.
 
-**Approval.** Creating a subagent or changing its configuration waits for a person's approval, in
-Landscape or with `crane flow subagent approve|reject`. Crane checks the bounds again then.
+**Approval.** Creating a subagent, changing its configuration, and travelling wait for a person's
+approval, in Landscape or with `crane flow subagent approve|reject`. Crane checks the bounds, the
+models, and the places again then.
 
-**Runs.** When a Monitor's check starts firing, Crane raises one incident and tells the flow's
-people and the parent session. Monitors with actions then run them, and when one activates Incident
-subagents, those run too. A person can also run a subagent now (`crane flow subagent trigger`, or
-**Run now** on DataSea). Every run is recorded, action by action, with what each service answered:
+**Runs.** When a check starts firing, Crane raises one incident on that flow and tells its people
+and the parent session. Every active subagent that works on the flow and has actions beyond the
+checks then runs them. A person can also run a subagent now (`crane flow subagent trigger`, or
+**Run now** on DataSea). Every run is recorded, action by action, with what each service answered
+and the model it handed over:
 
 | Action | What it calls |
 |---|---|
@@ -169,11 +224,24 @@ subagents, those run too. A person can also run a subagent now (`crane flow suba
 | `create_meeting` | A Google Meet: a Google Calendar event with a Meet conference (parameter `meeting_minutes`) |
 | `page_oncall` | PagerDuty Events v2, Opsgenie alerts, or any webhook, chosen by the connection's URL; one page per incident |
 | `open_pull_request` | The pull request of the designated branch into `base_branch` (default `main`); an open one is reported instead |
-| `review_edits` | That pull request's files, compared with the flow's traced files, posted as a comment when allowed |
+| `review_edits` | That pull request's files, compared with the traced files of its flows, posted as a comment when allowed |
 | `notify_people` | Slack, with the meeting and pull request links of the same run |
+| `notify_parent` | The parent session, with the model to use |
 | `read_jira_ticket` | The Jira issue in `parameters.jira_issue` |
 | `write_rca`, `update_flow_context` | Proposals a person approves |
-| `propose_code_change` | A request to the parent agent session to commit the change on the branch (a subagent has no model) |
+| `propose_code_change` | A request to the parent agent session to commit the change on the branch, with the model to use (a subagent has no model of its own) |
+
+A subagent written before targets and types reads as working on its flow, and the removed
+`activate_incident` action is dropped from it.
+
+In Landscape, a flow's **Subagents** tab lists:
+
+- the organization's models: change a tag, switch a model off, add one, or remove one (signed);
+- every subagent working on the flow, with what it works on as chips (× leaves a flow or zone,
+  **+ flow or zone…** travels), its model and ladder, and the models it may use, a pin, and its
+  quiet days.
+
+Every subagent change waits for **Approve** on the card.
 
 Opening and commenting on pull requests needs the GitHub connection's "What Crane may do" set to
 `pull_requests`, with a fine-grained token or the gh CLI.
@@ -320,10 +388,12 @@ time range or event filters. It has three parts:
      - **People** shows whether Slack, Jira, GitHub, and WhatsApp are connected on the reporting
        machine, and whether each person can be reached through them.
    - **For a zone:** Overview, the flows through it, assigned agents, and Bricks.
-3. **Subagents.** Each Monitor or Incident subagent is a small tile, filtered by all, active,
-   waiting, firing, or the selected flow. Its info button opens:
+3. **Subagents.** Each subagent is a small tile with the flows and zones it works on and its
+   model, filtered by all, active, waiting, firing, or working on the selected flow. Its info
+   button opens:
    - its properties, actions (and whether each one's integration is connected), parameters, and
      context;
+   - its model ladder: the model now, the models it may use, the pin, quiet days, and latest steps;
    - Crane's governance: its bounds, places, what it inherited, approval, and manual triggers;
    - its latest runs;
    - a JSON configuration editor. The JSON is merged and checked against the flow's bounds (a pop-up
@@ -332,8 +402,8 @@ time range or event filters. It has three parts:
    - **Connect…** beside an action whose service is not connected, and **Run now** for an active
      subagent.
 
-   With a flow selected, **Add subagent** asks for the required subtype. Landscape approves every
-   creation and change.
+   With a flow selected, **Add subagent** asks what it is for, and any other flows and zones it
+   works on. Landscape approves every creation and change, including travel.
 
 Every change on DataSea is a request. A person applies it on a machine, with
 `crane brick inbox apply` or one click in Landscape. Signed changes need the code owners of the

@@ -830,7 +830,8 @@ fn flow_check(op: &str, params: &Value) -> Result<Value, String> {
             }
             json!({"flow": id, "watchers": watchers, "session": session, "per_flow": per_flow})
         }
-        // Watchers: only known checks and subagent subtypes
+        // Subagents: only known checks, and declared-looking flow or zone targets (subagents have
+        // no type; a subtype a request still carries is ignored)
         "flow-watch-add" => {
             let checks = params["checks"]
                 .as_array()
@@ -848,10 +849,21 @@ fn flow_check(op: &str, params: &Value) -> Result<Value, String> {
                     crate::flow::watch::CHECKS.join(", ")
                 ));
             }
-            let subtype = crate::flow::subagent::parse_subtype(
-                params["subtype"].as_str().unwrap_or_default(),
-            )?;
-            json!({"flow": flow()?, "purpose": short(params, "purpose", REASON_LIMIT, true)?, "checks": checks, "subtype": subtype, "config": subagent_config(params)?})
+            let targets = params["targets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(|target| {
+                    let (kind, id) = target.split_once(':').unwrap_or_default();
+                    if kind == "zone" || kind == "flow" {
+                        name("target", id).map(|_| target.to_string())
+                    } else {
+                        Err(format!("target '{target}' must be zone:ID or flow:ID"))
+                    }
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            json!({"flow": flow()?, "purpose": short(params, "purpose", REASON_LIMIT, true)?, "checks": checks, "targets": targets, "config": subagent_config(params)?})
         }
         "flow-watch-stop" => {
             json!({"watcher": name("watcher", params["watcher"].as_str().unwrap_or_default())?})
@@ -1086,7 +1098,17 @@ fn flow_command(op: &str, params: &Value, why: &str) -> Vec<String> {
         }
         "flow-watch-add" | "flow-watch-edit" => {
             if op == "flow-watch-add" {
-                option("subtype", "--type");
+                let targets = params["targets"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(",");
+                if !targets.is_empty() {
+                    args.push("--targets".into());
+                    args.push(targets);
+                }
             } else {
                 option("purpose", "--purpose");
             }

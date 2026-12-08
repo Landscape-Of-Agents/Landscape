@@ -41,6 +41,12 @@ Install: search for **Landscape** in the Extensions view, or
   *Landscape: Test Agent*: Claude Code by default) write them on a new branch, in a separate
   worktree and under Crane's hooks. Crane commits them only if nothing but test files changed,
   pushes the branch, and opens the pull request. Written cards show the link.
+- **A flow's subagents:** the **Subagents** tab lists the organization's models (one tag each:
+  strong, frontier, or light) and every subagent working on the flow. A subagent may work on
+  several flows and zones: × leaves one, **+ flow or zone…** travels to another. Each shows the
+  model its ladder uses now (strong first, a tag lighter after quiet days, back to strong on an
+  incident), and you can narrow its models, pin one, or set its quiet days. Every change waits for
+  **Approve**.
 - **Status bar:** the **Landscape** item (bottom left) shows the repository's state.
 - **Command palette (Ctrl+Shift+P):** type "Landscape".
 

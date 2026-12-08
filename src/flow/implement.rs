@@ -55,6 +55,8 @@ const MARKER: &str = "crane-scenario:";
     - push: bool - push the branch
     - pull_request: bool - open the pull request (needs push)
     - timeout: Duration - the most time the agent may take
+    - model: Option<String> - the model the agent uses (a subagent's ladder hands it over): passed
+      as --model to the built-in commands, and as CRANE_AGENT_MODEL to the person's own
 */
 #[derive(Debug, Clone)]
 pub(crate) struct Options {
@@ -65,6 +67,7 @@ pub(crate) struct Options {
     pub(crate) push: bool,
     pub(crate) pull_request: bool,
     pub(crate) timeout: Duration,
+    pub(crate) model: Option<String>,
 }
 
 /** A scenario left out of a run, and why
@@ -385,26 +388,55 @@ End with a short summary: for each scenario id, the file and test name you wrote
     out
 }
 
-/** The command line that runs an agent profile with its task on standard input
+/** Whether a model id is safe to put on a command line: letters, digits, and . _ : / -
+ * Input
+    - model: &str - model id
+ * Output
+    - bool
+*/
+pub(crate) fn valid_model(model: &str) -> bool {
+    !model.is_empty()
+        && model.len() <= 100
+        && model
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "._:/-".contains(character))
+}
+
+/** The command line that runs an agent profile with its task on standard input, using a model
+ * when one is handed over (the built-in commands take it as --model; the person's own command
+ * reads CRANE_AGENT_MODEL)
  * Input
     - agent: &str - profile
     - command: Option<&str> - the person's own command line
+    - model: Option<&str> - the model to use
  * Output
     - Result<String, String>
 */
-pub(crate) fn command_line(agent: &str, command: Option<&str>) -> Result<String, String> {
+pub(crate) fn command_line(
+    agent: &str,
+    command: Option<&str>,
+    model: Option<&str>,
+) -> Result<String, String> {
     if !AGENTS.contains(&agent) {
         return Err(format!(
             "unknown agent '{agent}'; use {}",
             AGENTS.join(", ")
         ));
     }
+    if let Some(model) = model.filter(|model| !valid_model(model)) {
+        return Err(format!(
+            "model '{model}' is not a model id (letters, digits, and . _ : / -)"
+        ));
+    }
     if let Some(line) = command.map(str::trim).filter(|line| !line.is_empty()) {
         return Ok(line.to_string());
     }
+    let with_model = model
+        .map(|model| format!(" --model {model}"))
+        .unwrap_or_default();
     match agent {
-        "claude" => Ok("claude -p --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob,Grep,Bash".into()),
-        "codex" => Ok("codex exec --full-auto -".into()),
+        "claude" => Ok(format!("claude -p{with_model} --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob,Grep,Bash")),
+        "codex" => Ok(format!("codex exec{with_model} --full-auto -")),
         other => Err(format!(
             "give the command that runs {other} without a window, reading its task from standard input (--command)"
         )),
@@ -564,7 +596,11 @@ pub(crate) fn implement(
     options: &Options,
     progress: &dyn Fn(&str),
 ) -> Result<Report, String> {
-    let line = command_line(&options.agent, options.command.as_deref())?;
+    let line = command_line(
+        &options.agent,
+        options.command.as_deref(),
+        options.model.as_deref(),
+    )?;
     let governance = crate::governance::zones::load(workspace)?;
     let declared = governance
         .flows
@@ -684,6 +720,9 @@ pub(crate) fn implement(
     ));
     let mut command = process::shell(&line);
     command.current_dir(&path);
+    if let Some(model) = &options.model {
+        command.env("CRANE_AGENT_MODEL", model);
+    }
     let ran = process::run_with_input(
         &mut command,
         Some(task(declared, &knowledge, &chosen).into_bytes()),
@@ -1074,17 +1113,25 @@ mod tests {
     */
     #[test]
     fn agents_have_command_lines() {
-        assert!(command_line("claude", None)
+        assert!(command_line("claude", None, None)
             .unwrap()
-            .starts_with("claude -p"));
-        assert!(command_line("codex", None)
+            .starts_with("claude -p --permission-mode"));
+        assert!(command_line("codex", None, None)
             .unwrap()
-            .starts_with("codex exec"));
-        assert!(command_line("gemini", None).is_err());
+            .starts_with("codex exec --full-auto"));
+        assert!(command_line("gemini", None, None).is_err());
         assert_eq!(
-            command_line("gemini", Some(" my-agent ")).unwrap(),
+            command_line("gemini", Some(" my-agent "), None).unwrap(),
             "my-agent"
         );
-        assert!(command_line("other", Some("x")).is_err());
+        assert!(command_line("other", Some("x"), None).is_err());
+        // A model a subagent's ladder hands over goes on the built-in command lines
+        assert!(command_line("claude", None, Some("claude-opus-5-5"))
+            .unwrap()
+            .starts_with("claude -p --model claude-opus-5-5 "));
+        assert!(command_line("codex", None, Some("gpt-5"))
+            .unwrap()
+            .starts_with("codex exec --model gpt-5 "));
+        assert!(command_line("claude", None, Some("x; rm -rf /")).is_err());
     }
 }

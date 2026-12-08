@@ -388,9 +388,37 @@ const graphHost: GraphHost = {
     await vscode.workspace.fs.writeFile(target, Buffer.from(text, "utf8"));
     return { ok: true, message: `Saved ${path.basename(target.fsPath)}.` };
   },
+  // The subagents working on the flow (Crane counts flow and zone targets), the catalog, and the
+  // organization's models (each with at most one tag)
   subagents: async (flow) => {
-    const [listed, catalog] = await Promise.all([craneJson<{ watchers?: { flow: string }[] }>(["flow", "subagent", "list", "--all"]), craneJson<unknown>(["flow", "subagent", "catalog"])]);
-    return { subagents: listed.data?.watchers?.filter((watcher) => watcher.flow === flow), catalog: catalog.data, error: listed.error ?? catalog.error };
+    const [listed, catalog, models] = await Promise.all([
+      craneJson<{ watchers?: unknown[] }>(["flow", "subagent", "list", "--all", "--flow", flow]),
+      craneJson<unknown>(["flow", "subagent", "catalog"]),
+      craneJson<{ models?: unknown[] }>(["flow", "models"]),
+    ]);
+    return { subagents: listed.data?.watchers, catalog: catalog.data, models: models.data?.models, error: listed.error ?? catalog.error ?? models.error };
+  },
+  // A change of a subagent's models, pin, or quiet days; it waits for approval like any configuration
+  configure: async (id, patch) => {
+    const answer = await craneJson<unknown>(["flow", "subagent", "configure", id, "--config", JSON.stringify(patch)]);
+    record("FOXX_ACTION_RUN", { status: answer.error ? "FAILED" : "OK", failure_state: answer.error ? failureOf(answer.error) : "NA", statement: answer.error ? "Subagent change refused." : "Subagent change waits for approval.", panel_action: "SUBAGENT_CONFIGURE" });
+    return answer.error ? { ok: false, message: answer.error } : { ok: true, message: answer.message ?? `${id}: the change waits for approval.` };
+  },
+  // A subagent works on another flow or zone, or leaves one; it waits for approval
+  travel: async (id, to, from) => {
+    const answer = await craneJson<unknown>(["flow", "subagent", "travel", id, ...(to ? ["--to", to] : []), ...(from ? ["--from", from] : [])]);
+    record("FOXX_ACTION_RUN", { status: answer.error ? "FAILED" : "OK", failure_state: answer.error ? failureOf(answer.error) : "NA", statement: answer.error ? "Subagent travel refused." : "Subagent travel waits for approval.", panel_action: "SUBAGENT_TRAVEL" });
+    return answer.error ? { ok: false, message: answer.error } : { ok: true, message: answer.message ?? `${id}: the travel waits for approval.` };
+  },
+  // The organization's models: one tag each (or none), available or not, added or removed (signed by Crane)
+  model: async (action, model, value, provider) => {
+    const args = action === "tag" ? ["flow", "models", "tag", model, value || "none"]
+      : action === "available" ? ["flow", "models", "available", model, value === "off" ? "off" : "on"]
+      : action === "remove" ? ["flow", "models", "remove", model]
+      : ["flow", "models", "add", "--provider", provider ?? "", "--model", model, ...(value ? ["--tag", value] : [])];
+    const answer = await craneJson<unknown>(args);
+    record("FOXX_ACTION_RUN", { status: answer.error ? "FAILED" : "OK", failure_state: answer.error ? failureOf(answer.error) : "NA", statement: answer.error ? "Model change refused." : "Model change signed.", panel_action: `MODEL_${action.toUpperCase()}` });
+    return answer.error ? { ok: false, message: answer.error } : { ok: true, message: answer.message ?? `${model}: done.` };
   },
   decide: async (id, decision) => {
     const answer = await craneJson<unknown>(["flow", "subagent", decision, id]);
@@ -415,8 +443,9 @@ interface ImplementReport {
 /**
  * Save a flow's reviewed scenarios, then have the agent chosen in the settings write the accepted
  * ones as tests ('crane flow scenarios implement'): Crane runs it in a separate worktree on a new
- * branch, checks that only test files changed, commits, pushes, and opens the pull request. Each
- * step shows in a notification while it runs (the agent can take minutes).
+ * branch, checks that only test files changed, commits, pushes, and opens the pull request. The
+ * model the flow's active subagent uses now is handed to the agent. Each step shows in a
+ * notification while it runs (the agent can take minutes).
  * @param flow flow
  * @param scenarios the reviewed scenarios, as the Tests tab holds them
  * @returns whether tests were written, what to tell the person, and the link of the pull request
@@ -431,7 +460,10 @@ async function implementTests(flow: string, scenarios: unknown[]): Promise<RunRe
   const settings = vscode.workspace.getConfiguration("foxx");
   const agent = settings.get<string>("testAgent", "claude");
   const command = settings.get<string>("testAgentCommand", "").trim();
-  const args = ["flow", "scenarios", "implement", flow, "--agent", agent, ...(command ? ["--command", command] : []), "--json"];
+  // The model the flow's first active subagent uses now (its ladder) is handed to the agent
+  const working = await craneJson<{ watchers?: { status?: string; model?: { model?: string } }[] }>(["flow", "subagent", "list", "--flow", flow]);
+  const model = working.data?.watchers?.find((watcher) => watcher.status === "ACTIVE" && watcher.model?.model)?.model?.model;
+  const args = ["flow", "scenarios", "implement", flow, "--agent", agent, ...(model ? ["--model", model] : []), ...(command ? ["--command", command] : []), "--json"];
   output.appendLine(`$ crane ${args.join(" ")}`);
   const result = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: `Landscape: tests for ${flow}`, cancellable: false },

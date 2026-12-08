@@ -30,7 +30,7 @@ crane-request trace --from SYMBOL[,SYMBOL] [--flow ID] [--depth N] [--descriptio
 crane-request retrace ID [--reason TEXT]
 crane-request test --flow ID --file PATH --name TEXT --description TEXT [--assumptions 'A; B'] [--mock TEXT] [--command TEXT]
 crane-request context --flow ID --kind query|metric|latency|file|note|link --title TEXT --value TEXT [--unit U] [--threshold N] [--file PATH] [--lines A-B]
-crane-request watch --flow ID --type monitor|incident --purpose TEXT [--checks trace_drift,required_tests,denials]
+crane-request watch --flow ID --purpose TEXT [--checks trace_drift,required_tests,denials]
   (a subagent of the flow; one per flow from agents, it waits for a person's approval)
 crane-request unwatch WATCHER_ID
 crane-request incident --flow ID --summary TEXT [--detail TEXT]
@@ -289,20 +289,20 @@ pub(crate) fn answer(
                 .get(id)
                 .and_then(|knowledge| knowledge.priority)
                 .ok_or_else(|| format!("{id} has no priority yet; a person sets it with 'crane flow priority {id} P0|P1|P2|P3'"))?;
-            let (tiers, chosen) = route(&book, priority, Some(&asker.agent));
+            let (tags, chosen) = route(&book, priority, Some(&asker.agent));
             Ok(match chosen {
                 Some(entry) => format!(
-                    "{id} is {}: use {} ({}, {} tier; allowed tiers: {}).",
+                    "{id} is {}: use {} ({}, tagged {}; allowed tags: {}).",
                     priority.name(),
                     entry.model,
                     entry.provider,
-                    entry.tier.name(),
-                    tiers.iter().map(|tier| tier.name()).collect::<Vec<_>>().join(", ")
+                    entry.tag.map_or("none", |tag| tag.name()),
+                    tags.iter().map(|tag| tag.name()).collect::<Vec<_>>().join(", ")
                 ),
                 None => format!(
-                    "{id} is {}, which uses the {} tier(s); the organization lists no available model of them yet.",
+                    "{id} is {}, which uses models tagged {}; the organization lists no available model with them yet.",
                     priority.name(),
-                    tiers.iter().map(|tier| tier.name()).collect::<Vec<_>>().join(", ")
+                    tags.iter().map(|tag| tag.name()).collect::<Vec<_>>().join(", ")
                 ),
             })
         }
@@ -559,12 +559,10 @@ pub(crate) fn answer(
             ))
         }
         "watch" => {
+            // --type is still accepted from agents that pass it, and ignored: subagents have no type
             let (_, values) = options(rest, &["flow", "purpose", "checks", "type"])?;
             let flow = values.get("flow").ok_or("name the flow: --flow ID")?;
             flow_exists(flow)?;
-            let kind = super::subagent::parse_subtype(
-                values.get("type").map(String::as_str).unwrap_or_default(),
-            )?;
             let purpose = values
                 .get("purpose")
                 .filter(|text| !text.trim().is_empty())
@@ -589,21 +587,22 @@ pub(crate) fn answer(
                     }
                     wanted
                 }
-                None if kind == "monitor" => watch::CHECKS
+                None => watch::CHECKS
                     .iter()
                     .map(|check| check.to_string())
                     .collect(),
-                None => Vec::new(),
             };
-            let inherited = watch::inherit(workspace, &book, flow)?;
-            // An agent's subagent starts with its flow's default configuration and waits for a
-            // person's approval; it can never ask for more than the flow allows
-            let bounds = super::subagent::bounds_of(workspace, flow)?;
-            let config = super::subagent::default_config(&kind, flow, &bounds);
-            super::subagent::check(&kind, &config, &checks, &bounds)?;
+            // An agent's subagent works on the flow it asked for, starts with the read-only
+            // actions, and waits for a person's approval; only a person makes it travel
+            let targets = vec![format!("flow:{flow}")];
+            let inherited = watch::inherit(workspace, &book, &targets)?;
+            let bounds = super::subagent::bounds_of(workspace, &targets)?;
+            let config = super::subagent::default_config(&targets, &bounds);
+            super::subagent::check(&config, &checks, &bounds, &book)?;
             let watcher = Watcher {
                 watcher_id: watch::new_id("wat")?,
                 flow: flow.clone(),
+                flows: vec![flow.clone()],
                 purpose: purpose.trim().to_string(),
                 parent: asker.parent(),
                 created_by: "agent".into(),
@@ -611,7 +610,6 @@ pub(crate) fn answer(
                 active: false,
                 inherited,
                 checks: checks.clone(),
-                subtype: kind.clone(),
                 status: super::subagent::PENDING.into(),
                 config: config.clone(),
                 pending: Some(super::subagent::PendingChange {
@@ -626,17 +624,16 @@ pub(crate) fn answer(
             };
             // The limit is checked under the same lock that adds the watcher
             watch::update_watchers(runtime, |all| {
-                watch::may_start(&book, all, flow, Some(&asker.session))?;
+                watch::may_start(&book, all, &targets, Some(&asker.session))?;
                 all.push(watcher.clone());
                 Ok(())
             })?;
             crate::platform::notes::note(
                 "FLOW_WATCHER_STARTED",
-                json!({"flow": flow, "watcher": watcher.watcher_id, "by": "agent", "checks": watcher.checks, "subtype": kind}),
+                json!({"flow": flow, "watcher": watcher.watcher_id, "by": "agent", "checks": watcher.checks}),
             );
             Ok(format!(
-                "{} subagent {} of {flow} waits for a person's approval in Landscape. It takes on this session's identity and the flow's Bricks ({}), ceiling {}, and acts only within the flow. Once active, Crane tells this session with its next tool call when it finds something.",
-                if kind == "monitor" { "Monitor" } else { "Incident" },
+                "Subagent {} of {flow} waits for a person's approval in Landscape. It takes on this session's identity and the flow's Bricks ({}), ceiling {}, and acts only within the flows and zones a person gives it. Once active, Crane tells this session with its next tool call when it finds something, and which model to use.",
                 watcher.watcher_id,
                 if watcher.inherited.bricks.is_empty() { "none".to_string() } else { watcher.inherited.bricks.join(", ") },
                 watcher.inherited.ceiling

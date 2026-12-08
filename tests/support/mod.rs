@@ -46,17 +46,23 @@ impl Service {
     }
 
     /** Wait for a log line containing a text: the service writes it before answering, but the
-     * log reaches the test through a pipe and a reader thread, so it can arrive a moment later
+     * log reaches the test through a pipe and a reader thread, so it can arrive a moment later,
+     * and in pieces. Only a whole line (one that already ends in a newline) is returned: a line
+     * still being written would not parse (CI once read the first 123 bytes of one)
      * Input
         - text: &str - text the line contains
      * Output
-        - Option<String> the line, None after five seconds without it
+        - Option<String> the line without its line ending, None after five seconds without it
     */
     pub fn log_line(&self, text: &str) -> Option<String> {
         let started = std::time::Instant::now();
         loop {
-            if let Some(line) = self.logs().lines().find(|line| line.contains(text)) {
-                return Some(line.to_string());
+            if let Some(line) = self
+                .logs()
+                .split_inclusive('\n')
+                .find(|line| line.ends_with('\n') && line.contains(text))
+            {
+                return Some(line.trim_end_matches(['\r', '\n']).to_string());
             }
             if started.elapsed() > std::time::Duration::from_secs(5) {
                 return None;

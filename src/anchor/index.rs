@@ -92,7 +92,11 @@ struct Cached {
 fn cache_key(path: &str, content: &str) -> String {
     digest(
         "anchor/index/cache/v1",
-        &[ANALYZER_VERSION.as_bytes(), path.as_bytes(), content.as_bytes()],
+        &[
+            ANALYZER_VERSION.as_bytes(),
+            path.as_bytes(),
+            content.as_bytes(),
+        ],
     )[..48]
         .to_string()
 }
@@ -107,13 +111,22 @@ fn cache_key(path: &str, content: &str) -> String {
     - (Option<Extraction>, bool) the extraction (None when no adapter reads the file) and whether
       it came from the cache
 */
-fn extract_cached(cache: Option<&Path>, path: &str, text: &str, content: &str) -> (Option<Extraction>, bool) {
+fn extract_cached(
+    cache: Option<&Path>,
+    path: &str,
+    text: &str,
+    content: &str,
+) -> (Option<Extraction>, bool) {
     let file = cache.map(|directory| directory.join(format!("{}.json", cache_key(path, content))));
     if let Some(file) = &file {
         if let Some(cached) = fs::read(file)
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Cached>(&bytes).ok())
-            .filter(|cached| cached.analyzer == ANALYZER_VERSION && cached.path == path && cached.content == content)
+            .filter(|cached| {
+                cached.analyzer == ANALYZER_VERSION
+                    && cached.path == path
+                    && cached.content == content
+            })
         {
             return (Some(cached.extraction), true);
         }
@@ -140,7 +153,10 @@ fn extract_cached(cache: Option<&Path>, path: &str, text: &str, content: &str) -
     - Option<PathBuf>, None when the trust directory is unavailable
 */
 pub(crate) fn cache_directory(workspace: &Workspace) -> Option<PathBuf> {
-    workspace.trust().ok().map(|trust| trust.runtime().join("anchor-index"))
+    workspace
+        .trust()
+        .ok()
+        .map(|trust| trust.runtime().join("anchor-index"))
 }
 
 /** Build the index of a worktree
@@ -153,7 +169,12 @@ pub(crate) fn cache_directory(workspace: &Workspace) -> Option<PathBuf> {
     - Result<Index, String>
     - Error if Git cannot list the files
 */
-pub(crate) fn build(root: &Path, cache: Option<&Path>, overlay: Option<&Overlay>, deadline: Option<Instant>) -> Result<Index, String> {
+pub(crate) fn build(
+    root: &Path,
+    cache: Option<&Path>,
+    overlay: Option<&Overlay>,
+    deadline: Option<Instant>,
+) -> Result<Index, String> {
     let started = Instant::now();
     let mut index = Index {
         preview: overlay.is_some(),
@@ -178,7 +199,10 @@ pub(crate) fn build(root: &Path, cache: Option<&Path>, overlay: Option<&Overlay>
                 if fs::metadata(&full).map(|meta| meta.len()).unwrap_or(0) > MAX_FILE_BYTES {
                     continue;
                 }
-                match fs::read(&full).ok().and_then(|bytes| String::from_utf8(bytes).ok()) {
+                match fs::read(&full)
+                    .ok()
+                    .and_then(|bytes| String::from_utf8(bytes).ok())
+                {
                     Some(text) => text,
                     None => continue,
                 }
@@ -188,9 +212,15 @@ pub(crate) fn build(root: &Path, cache: Option<&Path>, overlay: Option<&Overlay>
         let cached_only = deadline.is_some_and(|deadline| Instant::now() > deadline);
         let (extraction, hit) = if cached_only {
             // Past the deadline only cached results are used; the rest is listed as pending
-            let file = cache.map(|directory| directory.join(format!("{}.json", cache_key(&path, &content))));
-            match file.and_then(|file| fs::read(file).ok()).and_then(|bytes| serde_json::from_slice::<Cached>(&bytes).ok()) {
-                Some(cached) if cached.content == content && cached.path == path => (Some(cached.extraction), true),
+            let file = cache
+                .map(|directory| directory.join(format!("{}.json", cache_key(&path, &content))));
+            match file
+                .and_then(|file| fs::read(file).ok())
+                .and_then(|bytes| serde_json::from_slice::<Cached>(&bytes).ok())
+            {
+                Some(cached) if cached.content == content && cached.path == path => {
+                    (Some(cached.extraction), true)
+                }
                 _ => {
                     index.pending.push(path.clone());
                     continue;
@@ -226,7 +256,10 @@ pub(crate) fn build(root: &Path, cache: Option<&Path>, overlay: Option<&Overlay>
                 .map(|(path, content)| format!("{path}\u{1f}{content}"))
                 .collect::<Vec<_>>()
                 .join("\n");
-            format!("worktree:{}", &digest("anchor/worktree/v1", &[listing.as_bytes()])[..24])
+            format!(
+                "worktree:{}",
+                &digest("anchor/worktree/v1", &[listing.as_bytes()])[..24]
+            )
         }
     };
     index.elapsed_ms = started.elapsed().as_millis();
@@ -259,13 +292,19 @@ impl Index {
     */
     pub(crate) fn named(&self, symbol: &str) -> Vec<&Entity> {
         let (path, qualified) = match symbol.rsplit_once(':') {
-            Some((path, qualified)) if !path.is_empty() && !qualified.starts_with('/') => (Some(path), qualified),
+            Some((path, qualified)) if !path.is_empty() && !qualified.starts_with('/') => {
+                (Some(path), qualified)
+            }
             _ => (None, symbol),
         };
         self.entities
             .iter()
             .filter(|entity| entity.kind != extract::EntityKind::Test)
-            .filter(|entity| path.is_none_or(|path| entity.path == path || entity.path.ends_with(&format!("/{path}"))))
+            .filter(|entity| {
+                path.is_none_or(|path| {
+                    entity.path == path || entity.path.ends_with(&format!("/{path}"))
+                })
+            })
             .filter(|entity| entity.qualified == qualified)
             .collect()
     }
@@ -281,9 +320,18 @@ impl Index {
         let mut found = self
             .references
             .iter()
-            .filter(|(name, span)| *name == entity.name && !(span.path == entity.path && entity.contains_line(span.start_line)))
+            .filter(|(name, span)| {
+                *name == entity.name
+                    && !(span.path == entity.path && entity.contains_line(span.start_line))
+            })
             // The declaration of another entity with the same name is not a use
-            .filter(|(_, span)| !self.entities.iter().any(|other| other.name == entity.name && other.path == span.path && other.start_line == span.start_line))
+            .filter(|(_, span)| {
+                !self.entities.iter().any(|other| {
+                    other.name == entity.name
+                        && other.path == span.path
+                        && other.start_line == span.start_line
+                })
+            })
             .map(|(_, span)| span)
             .collect::<Vec<_>>();
         found.sort();
@@ -300,7 +348,11 @@ impl Index {
         self.entities
             .iter()
             .filter(|test| test.kind == extract::EntityKind::Test)
-            .filter(|test| test.facts.iter().any(|fact| fact.kind == "references" && fact.value == entity.name))
+            .filter(|test| {
+                test.facts
+                    .iter()
+                    .any(|fact| fact.kind == "references" && fact.value == entity.name)
+            })
             .collect()
     }
 
@@ -311,9 +363,9 @@ impl Index {
         - Option<&Entity>
     */
     pub(crate) fn test_named(&self, name: &str) -> Option<&Entity> {
-        self.entities
-            .iter()
-            .find(|test| test.kind == extract::EntityKind::Test && (test.name == name || test.signature == name))
+        self.entities.iter().find(|test| {
+            test.kind == extract::EntityKind::Test && (test.name == name || test.signature == name)
+        })
     }
 
     /** The lines of an entity's source, for side-by-side views (read locally, never uploaded)

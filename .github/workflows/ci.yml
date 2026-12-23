@@ -1,6 +1,17 @@
-# Continuous integration for every push and pull request: format check, compile, Clippy, the
-# Rust test suite against a MongoDB service, the VS Code extension build and tests, and an
-# end-to-end smoke test of the built binary. Test runs never upload to the hosted DataSea service.
+# Continuous integration for every push and pull request. Each job is one check with one meaning,
+# so a red check says what broke without opening its log:
+#   Rust formatting            the code is laid out the way rustfmt lays it out
+#   Rust lint (CLI)            the CLI compiles with the locked dependencies and Clippy finds nothing
+#   Rust lint (DataSea)        the same with the hosted service compiled in (--features server)
+#   Rust tests                 the unit and integration tests of the CLI, hooks, and anchors
+#   DataSea tests              the ingestion service and hosted dashboard against a live MongoDB
+#   Release build              the optimized binary builds; the next two checks use it
+#   Smoke test                 the built binary connects, protects code, and fails broken policy
+#   Anchors demo (MER-184)     the semantic-anchors walkthrough, every step checked
+#   Extension tests            the VS Code extension type-checks and its unit tests pass
+#   Extension package          the extension packages into a .vsix
+#   CI result                  every check above passed; records the F33.1 outcome events
+# Test runs never upload to the hosted DataSea service.
 
 name: CI
 
@@ -14,141 +25,234 @@ on:
 permissions:
   contents: read
 
+env:
+  # Test runs never upload to the production ingestion service
+  CRANE_INGEST_URL: "off"
+  CARGO_TERM_COLOR: always
+
 jobs:
-  test:
-    name: Format, check, test, and smoke test
+  format:
+    name: Rust formatting
     runs-on: ubuntu-latest
-    env:
-      # Test runs never upload to the production ingestion service
-      CRANE_INGEST_URL: "off"
-
-    services:
-      mongodb:
-        image: mongo:7
-        ports:
-          - 27017:27017
-
     steps:
-      - name: Note the start time
-        run: echo "STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
-
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: stable
-          components: rustfmt, clippy
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --all -- --check
 
-      - name: Cache Rust dependencies
-        uses: actions/cache@v4
+  lint:
+    name: Rust lint (CLI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Check formatting
-        id: format
-        run: cargo fmt --all -- --check
-
-      - name: Compile
-        id: compile
+          key: ${{ runner.os }}-cargo-lint-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-lint-
+      - name: Compile with the locked dependencies
         run: cargo check --locked
-
       - name: Run Clippy
-        id: clippy
         run: cargo clippy --locked --all-targets -- -D warnings
 
-      - name: Run Clippy with the ingestion service
-        id: clippy_server
+  lint_server:
+    name: Rust lint (DataSea)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-lint-server-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-lint-server-
+      - name: Run Clippy with the ingestion service and dashboard
         run: cargo clippy --locked --all-targets --features server -- -D warnings
 
-      - name: Test the ingestion service and the hosted dashboard (live MongoDB)
-        id: test_server
+  test:
+    name: Rust tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-test-
+      - name: Run the test suite
+        run: cargo test --locked
+
+  test_datasea:
+    name: DataSea tests (live MongoDB)
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-datasea-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-datasea-
+      - name: Test the ingestion service and the hosted dashboard
         env:
           CRANE_TEST_MONGODB_URI: mongodb://127.0.0.1:27017
         run: cargo test --locked --features server --test ingestion --test dashboard
 
-      - name: Run tests
-        id: test
-        run: cargo test --locked
-
-      - name: Build debug CLI for smoke test
-        run: cargo build --locked
-
-      - name: Build CLI
+  build:
+    name: Release build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-release-
+      - name: Build the release binary
         run: cargo build --release --locked
+      - name: Keep the binary for the smoke test and the demo
+        uses: actions/upload-artifact@v4
+        with:
+          name: crane-ci
+          path: target/release/crane
+          retention-days: 1
+          if-no-files-found: error
 
-      - name: Run smoke test
-        id: smoke
-        run: bash scripts/smoke_test.sh
-
-      # DASHBOARD.md F33.1: the outcome as an event line in this log
-      - name: Record the outcome
-        if: always() && steps.format.outcome != 'skipped'
-        env:
-          FORMAT: ${{ steps.format.outcome }}
-          LINT: ${{ steps.compile.outcome }} ${{ steps.clippy.outcome }} ${{ steps.clippy_server.outcome }}
-          TESTS: ${{ steps.test_server.outcome }} ${{ steps.test.outcome }}
-          SMOKE: ${{ steps.smoke.outcome }}
+  smoke:
+    name: Smoke test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: bin
+      # Artifacts do not keep the executable bit
+      - name: Run the smoke test
         run: |
-          failure=NA
-          if [ "$FORMAT" = failure ]; then failure=FORMAT
-          elif [[ "$LINT" == *failure* ]]; then failure=LINT
-          elif [[ "$TESTS" == *failure* ]]; then failure=TESTS
-          elif [ "$SMOKE" = failure ]; then failure=SMOKE_TEST
-          fi
-          if [ "$failure" = NA ]; then set -- SUCCESS INFO OK "CI checks passed."; else set -- FAILURE HIGH FAILED "CI checks failed."; fi
-          python3 scripts/workflow_event.py CI_CHECKS_COMPLETED F33 \
-            "response.response_status=$1" "response.failure_state=$failure" "response.response_statement=$4" \
-            "severity.severity_status=$2" "bindings.binding_result=$3" \
-            "eval.duration_ms=$(( ($(date +%s) - STARTED_AT) * 1000 ))" other.job=CORE
+          chmod +x bin/crane
+          CRANE_BIN="$PWD/bin/crane" bash scripts/smoke_test.sh
 
-  extension:
-    name: Landscape extension
+  anchors_demo:
+    name: Anchors demo (MER-184)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: bin
+      - name: Run the anchors demo
+        run: |
+          chmod +x bin/crane
+          CRANE="$PWD/bin/crane" bash scripts/demo-anchors.sh
+
+  extension_test:
+    name: Extension tests
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: extensions/foxx
     steps:
-      # extensions/foxx does not exist before the checkout
-      - name: Note the start time
-        working-directory: .
-        run: echo "STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
-
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Install dependencies
-        id: install
         run: npm install --no-audit --no-fund
-
-      - name: Compile and test
-        id: test
+      - name: Type-check and run the unit tests
         run: npm test
 
+  extension_package:
+    name: Extension package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extensions/foxx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Compile
+        run: npm run compile
       - name: Package the extension
-        id: package
         run: npm run package
 
-      # DASHBOARD.md F33.1: the outcome as an event line in this log
+  # One check that is green only when every check above is, for branch protection, and the
+  # DASHBOARD.md F33.1 outcome as event lines in this log (one per job group, as before the split)
+  result:
+    name: CI result
+    if: ${{ !cancelled() }}
+    needs: [format, lint, lint_server, test, test_datasea, build, smoke, anchors_demo, extension_test, extension_package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
       - name: Record the outcome
-        if: always() && steps.install.outcome != 'skipped'
         env:
-          OUTCOMES: ${{ steps.install.outcome }} ${{ steps.test.outcome }} ${{ steps.package.outcome }}
+          GH_TOKEN: ${{ github.token }}
+          FORMAT: ${{ needs.format.result }}
+          LINT: ${{ needs.lint.result }} ${{ needs.lint_server.result }}
+          TESTS: ${{ needs.test.result }} ${{ needs.test_datasea.result }}
+          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors_demo.result }}
+          EXTENSION: ${{ needs.extension_test.result }} ${{ needs.extension_package.result }}
         run: |
-          if [[ "$OUTCOMES" == *failure* ]]; then set -- FAILURE EXTENSION HIGH FAILED "Extension checks failed."; else set -- SUCCESS NA INFO OK "Extension checks passed."; fi
-          python3 ../../scripts/workflow_event.py CI_CHECKS_COMPLETED F33 \
-            "response.response_status=$1" "response.failure_state=$2" "response.response_statement=$5" \
-            "severity.severity_status=$3" "bindings.binding_result=$4" \
-            "eval.duration_ms=$(( ($(date +%s) - STARTED_AT) * 1000 ))" other.job=EXTENSION
+          failed() { [[ "$1" == *failure* || "$1" == *cancelled* ]]; }
+          started="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || true)"
+          duration=0
+          if [ -n "$started" ]; then duration=$(( ($(date +%s) - $(date -d "$started" +%s)) * 1000 )); fi
+          event() {
+            if [ "$2" = NA ]; then set -- "$1" NA SUCCESS INFO OK "$3 passed."; else set -- "$1" "$2" FAILURE HIGH FAILED "$3 failed."; fi
+            python3 scripts/workflow_event.py CI_CHECKS_COMPLETED F33 \
+              "response.response_status=$3" "response.failure_state=$2" "response.response_statement=$6" \
+              "severity.severity_status=$4" "bindings.binding_result=$5" \
+              "eval.duration_ms=$duration" "other.job=$1"
+          }
+          core=NA
+          if failed "$FORMAT"; then core=FORMAT
+          elif failed "$LINT"; then core=LINT
+          elif failed "$TESTS"; then core=TESTS
+          elif failed "$SMOKE"; then core=SMOKE_TEST
+          fi
+          extension=NA
+          if failed "$EXTENSION"; then extension=EXTENSION; fi
+          event CORE "$core" "CI checks"
+          event EXTENSION "$extension" "Extension checks"
+          echo "format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, demo: $SMOKE | extension: $EXTENSION"
+          [ "$core" = NA ] && [ "$extension" = NA ]

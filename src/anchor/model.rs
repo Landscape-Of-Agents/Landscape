@@ -75,7 +75,9 @@ impl Mode {
             "guidance" => Ok(Self::Guidance),
             "protect" | "preserve" => Ok(Self::Protect),
             "target" => Ok(Self::Target),
-            other => Err(format!("mode must be guidance, protect, or target, got '{other}'")),
+            other => Err(format!(
+                "mode must be guidance, protect, or target, got '{other}'"
+            )),
         }
     }
 }
@@ -124,7 +126,9 @@ impl Carry {
                 "format" => Ok(Self::Format),
                 "line_shift" | "line-shift" => Ok(Self::LineShift),
                 "file_move" | "file-move" | "move" => Ok(Self::FileMove),
-                other => Err(format!("carry rules are format, line_shift, file_move, or none; got '{other}'")),
+                other => Err(format!(
+                    "carry rules are format, line_shift, file_move, or none; got '{other}'"
+                )),
             })
             .collect::<Result<Vec<_>, _>>()?;
         rules.sort();
@@ -331,13 +335,29 @@ impl Attestation {
     */
     pub(crate) fn verify(&self, trusted: &[String]) -> Result<(), String> {
         if self.compute_digest() != self.record_digest {
-            return Err(format!("the review of {} v{} was modified after signing", self.anchor_id, self.version));
+            return Err(format!(
+                "the review of {} v{} was modified after signing",
+                self.anchor_id, self.version
+            ));
         }
         if !trusted.contains(&self.reviewer_key) {
-            return Err(format!("the review of {} v{} was signed by a key that is not a trusted signer", self.anchor_id, self.version));
+            return Err(format!(
+                "the review of {} v{} was signed by a key that is not a trusted signer",
+                self.anchor_id, self.version
+            ));
         }
-        verify_signature(&self.reviewer_key, REVIEW_DOMAIN, self.record_digest.as_bytes(), &self.signature)
-            .map_err(|_| format!("the review signature of {} v{} does not verify", self.anchor_id, self.version))
+        verify_signature(
+            &self.reviewer_key,
+            REVIEW_DOMAIN,
+            self.record_digest.as_bytes(),
+            &self.signature,
+        )
+        .map_err(|_| {
+            format!(
+                "the review signature of {} v{} does not verify",
+                self.anchor_id, self.version
+            )
+        })
     }
 }
 
@@ -502,7 +522,9 @@ impl Book {
 */
 pub(crate) fn id_number(id: &str) -> (u64, String) {
     (
-        id.strip_prefix("a-").and_then(|number| number.parse().ok()).unwrap_or(u64::MAX),
+        id.strip_prefix("a-")
+            .and_then(|number| number.parse().ok())
+            .unwrap_or(u64::MAX),
         id.to_string(),
     )
 }
@@ -514,7 +536,9 @@ pub(crate) fn id_number(id: &str) -> (u64, String) {
     - bool
 */
 pub(crate) fn is_anchor_id(text: &str) -> bool {
-    text.strip_prefix("a-").is_some_and(|number| !number.is_empty() && number.chars().all(|character| character.is_ascii_digit()))
+    text.strip_prefix("a-").is_some_and(|number| {
+        !number.is_empty() && number.chars().all(|character| character.is_ascii_digit())
+    })
 }
 
 /** What a draft proposes
@@ -647,5 +671,8 @@ pub(crate) fn scope_digest(intent: &Intent, carry: &[Carry]) -> String {
     - String
 */
 pub(crate) fn binding_digest(binding: &Binding) -> String {
-    digest_json("anchor/binding/v1", &serde_json::to_value(binding).unwrap_or(Value::Null))
+    digest_json(
+        "anchor/binding/v1",
+        &serde_json::to_value(binding).unwrap_or(Value::Null),
+    )
 }

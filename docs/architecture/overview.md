@@ -962,9 +962,11 @@ flowchart LR
   component, and the hosted service (the last two suites need a local MongoDB). The extension's
   editor-independent logic is tested with `node --test`, and a test checks that every webview script
   parses.
-- **CI** ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)): formatting, Clippy with warnings as
-  errors (with and without the `server` feature), the test suite with uploads off, the service tests
-  against MongoDB, a smoke test script, and the extension's tests and packaging.
+- **CI** ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)): one check per concern, run in
+  parallel: Rust formatting, Rust lint (CLI) and Rust lint (DataSea) with Clippy warnings as errors,
+  Rust tests with uploads off, DataSea tests against MongoDB, a release build whose binary feeds the
+  smoke test and the anchors demo (MER-184), extension tests, and extension packaging. A final
+  "CI result" check is green only when all of them are, and records the F33.1 outcome events.
 - **Conventions.** Every Rust function and type has a `/** */` doc comment with Input/Output (or
   Fields/Variants). Errors are sentences a person can act on. Enforcement fails closed.
 - **Release** ([.github/workflows/release.yml](../../.github/workflows/release.yml)): tagging `vX.Y.Z`

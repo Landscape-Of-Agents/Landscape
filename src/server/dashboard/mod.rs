@@ -687,7 +687,12 @@ impl Dashboard {
             );
         }
         match data::load(&self.read, &repository)
-            .map_err(|_| (503, "the database is unavailable; try again shortly".to_string()))
+            .map_err(|_| {
+                (
+                    503,
+                    "the database is unavailable; try again shortly".to_string(),
+                )
+            })
             .and_then(|context| data::anchors(&context))
         {
             Ok(view) => Reply::json(200, view),

@@ -20,7 +20,10 @@ use serde_json::json;
 
 use super::draft;
 use super::index::Index;
-use super::model::{evidence_digest, scope_digest, binding_digest, Anchor, Attestation, Book, Draft, DraftStatus, Mode, Note, PolicyLink, Purpose, Version};
+use super::model::{
+    binding_digest, evidence_digest, scope_digest, Anchor, Attestation, Book, Draft, DraftStatus,
+    Mode, Note, PolicyLink, Purpose, Version,
+};
 use super::resolve::{resolve, BindingState, ReviewState};
 use crate::governance::state::State;
 use crate::governance::workspace::Workspace;
@@ -39,7 +42,11 @@ pub(crate) const ANCHORS_CHANGED: &str = "anchors.changed";
  * Output
     - Result<(), String> with a reason code first
 */
-pub(crate) fn approvable(draft: &Draft, index: &Index, expect_evidence: Option<&str>) -> Result<(), String> {
+pub(crate) fn approvable(
+    draft: &Draft,
+    index: &Index,
+    expect_evidence: Option<&str>,
+) -> Result<(), String> {
     if draft.status != DraftStatus::Pending {
         return Err(format!("DRAFT_NOT_PENDING: draft {} is {:?}; edit it again ('crane anchor add') before approving", draft.anchor_id, draft.status));
     }
@@ -53,8 +60,17 @@ pub(crate) fn approvable(draft: &Draft, index: &Index, expect_evidence: Option<&
         }
     }
     let resolution = resolve(&draft.binding, &super::model::Carry::defaults(), index);
-    if !matches!(resolution.binding, BindingState::Resolved | BindingState::Relocated) || resolution.review != ReviewState::Current {
-        let reasons = resolution.reasons.iter().map(|reason| reason.code).collect::<Vec<_>>().join(", ");
+    if !matches!(
+        resolution.binding,
+        BindingState::Resolved | BindingState::Relocated
+    ) || resolution.review != ReviewState::Current
+    {
+        let reasons = resolution
+            .reasons
+            .iter()
+            .map(|reason| reason.code)
+            .collect::<Vec<_>>()
+            .join(", ");
         return Err(format!("STALE_DRAFT: the code changed since draft {} was made ({reasons}); draft it again so the reviewed evidence matches the code", draft.anchor_id));
     }
     Ok(())
@@ -70,14 +86,23 @@ pub(crate) fn approvable(draft: &Draft, index: &Index, expect_evidence: Option<&
  * Output
     - Result<(State, Version), String>
 */
-pub(crate) fn approve(workspace: &Workspace, id: &str, reason: &str, expect_evidence: Option<&str>, index: &Index) -> Result<(State, Version), String> {
+pub(crate) fn approve(
+    workspace: &Workspace,
+    id: &str,
+    reason: &str,
+    expect_evidence: Option<&str>,
+    index: &Index,
+) -> Result<(State, Version), String> {
     require_human("crane anchor review")?;
-    let draft = draft::load(workspace, id)?.ok_or_else(|| format!("there is no draft of {id}; make one with 'crane anchor add'"))?;
+    let draft = draft::load(workspace, id)?
+        .ok_or_else(|| format!("there is no draft of {id}; make one with 'crane anchor add'"))?;
     approvable(&draft, index, expect_evidence)?;
     let identity = workspace.trust()?.require_signing_key()?;
     let reviewer = actor();
     if draft.proposed_by == reviewer && draft.proposed_by.starts_with("agent:") {
-        return Err("SELF_APPROVAL: an agent's suggestion cannot be approved by the same agent".into());
+        return Err(
+            "SELF_APPROVAL: an agent's suggestion cannot be approved by the same agent".into(),
+        );
     }
     let mut approved = None;
     let state = crate::governance::state::commit(
@@ -88,7 +113,9 @@ pub(crate) fn approve(workspace: &Workspace, id: &str, reason: &str, expect_evid
         |state, _| {
             let mut book = Book::of(state)?;
             let existing = book.anchors.get(id);
-            let current = existing.and_then(Anchor::current).map(|version| version.version);
+            let current = existing
+                .and_then(Anchor::current)
+                .map(|version| version.version);
             if current != draft.base_version {
                 return Err(format!("CONFLICT: {id} is at version {current:?} but the draft was made for {:?}; draft it again", draft.base_version));
             }
@@ -127,13 +154,16 @@ pub(crate) fn approve(workspace: &Workspace, id: &str, reason: &str, expect_evid
                 proposed_by: draft.proposed_by.clone(),
                 attestation,
             };
-            let anchor = book.anchors.entry(id.to_string()).or_insert_with(|| Anchor {
-                anchor_id: id.into(),
-                created_at: now_millis(),
-                versions: Vec::new(),
-                policies: Vec::new(),
-                retired: None,
-            });
+            let anchor = book
+                .anchors
+                .entry(id.to_string())
+                .or_insert_with(|| Anchor {
+                    anchor_id: id.into(),
+                    created_at: now_millis(),
+                    versions: Vec::new(),
+                    policies: Vec::new(),
+                    retired: None,
+                });
             anchor.versions.push(version.clone());
             let number = super::model::id_number(id).0;
             if number != u64::MAX {
@@ -161,28 +191,59 @@ pub(crate) fn approve(workspace: &Workspace, id: &str, reason: &str, expect_evid
  * Output
     - Result<(State, PolicyLink), String>
 */
-pub(crate) fn approve_policy(workspace: &Workspace, id: &str, reason: &str, index: &Index, policy: Option<String>) -> Result<(State, PolicyLink), String> {
+pub(crate) fn approve_policy(
+    workspace: &Workspace,
+    id: &str,
+    reason: &str,
+    index: &Index,
+    policy: Option<String>,
+) -> Result<(State, PolicyLink), String> {
     require_human("crane anchor review")?;
     let state = State::load(workspace)?;
     let book = Book::of(&state)?;
-    let anchor = book.anchors.get(id).ok_or_else(|| format!("there is no reviewed anchor {id}; approve its meaning first"))?;
+    let anchor = book
+        .anchors
+        .get(id)
+        .ok_or_else(|| format!("there is no reviewed anchor {id}; approve its meaning first"))?;
     let version = anchor.current().ok_or("the anchor has no version")?;
     let mode = version.intent.mode;
     if mode == Mode::Guidance {
-        return Err(format!("NO_POLICY_REQUESTED: {id} v{} is guidance only; nothing to approve", version.version));
+        return Err(format!(
+            "NO_POLICY_REQUESTED: {id} v{} is guidance only; nothing to approve",
+            version.version
+        ));
     }
-    if anchor.policies.iter().any(|link| link.version == version.version && link.mode == mode) {
-        return Err(format!("ALREADY_APPROVED: the {} of {id} v{} is already in force", mode.name(), version.version));
+    if anchor
+        .policies
+        .iter()
+        .any(|link| link.version == version.version && link.mode == mode)
+    {
+        return Err(format!(
+            "ALREADY_APPROVED: the {} of {id} v{} is already in force",
+            mode.name(),
+            version.version
+        ));
     }
     let resolution = resolve(&version.binding, &version.carry, index);
     let entity = match (resolution.binding, resolution.review, resolution.entity) {
-        (BindingState::Resolved | BindingState::Relocated, ReviewState::Current, Some(entity)) => entity,
-        _ => return Err(format!("STALE_ANCHOR: {id} is {:?}/{:?}; review it again before changing policy", resolution.binding, resolution.review)),
+        (BindingState::Resolved | BindingState::Relocated, ReviewState::Current, Some(entity)) => {
+            entity
+        }
+        _ => {
+            return Err(format!(
+                "STALE_ANCHOR: {id} is {:?}/{:?}; review it again before changing policy",
+                resolution.binding, resolution.review
+            ))
+        }
     };
     // A target may not be placed inside a protection this anchor does not own: the inherited
     // protection wins, and a nested target would otherwise open an exception in it
     if mode == Mode::Target {
-        let own = anchor.policies.iter().map(|link| link.selection_id.as_str()).collect::<Vec<_>>();
+        let own = anchor
+            .policies
+            .iter()
+            .map(|link| link.selection_id.as_str())
+            .collect::<Vec<_>>();
         if let Some(record) = state.registry.selections.iter().find(|record| {
             record.operation == crate::selection::registry::Operation::Preserve
                 && record.status == crate::selection::registry::Status::Active
@@ -200,14 +261,21 @@ pub(crate) fn approve_policy(workspace: &Workspace, id: &str, reason: &str, inde
         _ => None,
     };
     let record = crate::selection::create::create(&crate::selection::create::Request {
-        operation: if mode == Mode::Protect { crate::selection::registry::Operation::Preserve } else { crate::selection::registry::Operation::Target },
+        operation: if mode == Mode::Protect {
+            crate::selection::registry::Operation::Preserve
+        } else {
+            crate::selection::registry::Operation::Target
+        },
         file: entity.path.clone(),
         policy,
         checkpoint: None,
         start_line: Some(entity.start_line),
         end_line: Some(entity.end_line),
         name: None,
-        context: Some(format!("{} (anchor {id} v{})", version.intent.meaning, version.version)),
+        context: Some(format!(
+            "{} (anchor {id} v{})",
+            version.intent.meaning, version.version
+        )),
         change_type,
     })?;
     let link = PolicyLink {
@@ -244,10 +312,20 @@ pub(crate) fn approve_policy(workspace: &Workspace, id: &str, reason: &str, inde
  * Output
     - Result<Draft, String>
 */
-pub(crate) fn decide_draft(workspace: &Workspace, id: &str, reject: bool, reason: &str) -> Result<Draft, String> {
+pub(crate) fn decide_draft(
+    workspace: &Workspace,
+    id: &str,
+    reject: bool,
+    reason: &str,
+) -> Result<Draft, String> {
     require_human("crane anchor review")?;
-    let mut draft = draft::load(workspace, id)?.ok_or_else(|| format!("there is no draft of {id}"))?;
-    draft.status = if reject { DraftStatus::Rejected } else { DraftStatus::ChangesRequested };
+    let mut draft =
+        draft::load(workspace, id)?.ok_or_else(|| format!("there is no draft of {id}"))?;
+    draft.status = if reject {
+        DraftStatus::Rejected
+    } else {
+        DraftStatus::ChangesRequested
+    };
     draft.notes.push(Note {
         by: actor(),
         at: now_millis(),
@@ -275,7 +353,10 @@ pub(crate) fn retire(workspace: &Workspace, id: &str, reason: &str) -> Result<St
         json!({"anchor": id, "change": "retire", "reason": reason}),
         |state, _| {
             let mut book = Book::of(state)?;
-            let anchor = book.anchors.get_mut(id).ok_or_else(|| format!("there is no anchor {id}"))?;
+            let anchor = book
+                .anchors
+                .get_mut(id)
+                .ok_or_else(|| format!("there is no anchor {id}"))?;
             anchor.retired = Some(json!({"at": now_millis(), "by": actor(), "reason": reason}));
             state.anchors = Some(book.value());
             Ok(())

@@ -172,8 +172,18 @@ pub(crate) struct AccessView {
  * Output
     - AccessView
 */
-pub(crate) fn access(boundary: &Boundary, path: &str, lines: (usize, usize), mode: &str) -> AccessView {
-    let target = boundary.workspace.root.join(path).to_string_lossy().to_string();
+pub(crate) fn access(
+    boundary: &Boundary,
+    path: &str,
+    lines: (usize, usize),
+    mode: &str,
+) -> AccessView {
+    let target = boundary
+        .workspace
+        .root
+        .join(path)
+        .to_string_lossy()
+        .to_string();
     let write = boundary.decide(&Request {
         access: Access::Write,
         target: target.clone(),
@@ -192,8 +202,15 @@ pub(crate) fn access(boundary: &Boundary, path: &str, lines: (usize, usize), mod
             .registry
             .selections
             .iter()
-            .filter(|record| record.operation == operation && record.status == crate::selection::registry::Status::Active)
-            .filter(|record| record.current.span.path == path && record.current.span.start_line <= lines.1 && record.current.span.end_line >= lines.0)
+            .filter(|record| {
+                record.operation == operation
+                    && record.status == crate::selection::registry::Status::Active
+            })
+            .filter(|record| {
+                record.current.span.path == path
+                    && record.current.span.start_line <= lines.1
+                    && record.current.span.end_line >= lines.0
+            })
             .map(|record| record.id.clone())
             .collect::<Vec<_>>()
     };
@@ -201,23 +218,49 @@ pub(crate) fn access(boundary: &Boundary, path: &str, lines: (usize, usize), mod
     // A preserved selection covering these lines denies a change that reaches them (the guard
     // decides that from the edit itself, so a request without content is told here). The one
     // existing exception stays: a target nested inside the protection that covers these lines
-    let span_of = |id: &str| boundary.state.registry.selections.iter().find(|record| record.id == id).map(|record| (record.current.span.start_line, record.current.span.end_line));
+    let span_of = |id: &str| {
+        boundary
+            .state
+            .registry
+            .selections
+            .iter()
+            .find(|record| record.id == id)
+            .map(|record| (record.current.span.start_line, record.current.span.end_line))
+    };
     let protections = overlapping(crate::selection::registry::Operation::Preserve)
         .into_iter()
         .filter(|id| {
-            let Some((outer_start, outer_end)) = span_of(id) else { return true };
-            !targets.iter().filter_map(|target| span_of(target)).any(|(start, end)| start > outer_start && end < outer_end && start <= lines.0 && end >= lines.1)
+            let Some((outer_start, outer_end)) = span_of(id) else {
+                return true;
+            };
+            !targets
+                .iter()
+                .filter_map(|target| span_of(target))
+                .any(|(start, end)| {
+                    start > outer_start && end < outer_end && start <= lines.0 && end >= lines.1
+                })
         })
         .collect::<Vec<_>>();
     let (mut decision, mut rules, mut reasons, selections, zones) = match &write {
         Ok(outcome) => (
             outcome.decided.verdict.decision,
-            outcome.decided.rules.iter().map(|rule| rule.to_string()).collect::<Vec<_>>(),
+            outcome
+                .decided
+                .rules
+                .iter()
+                .map(|rule| rule.to_string())
+                .collect::<Vec<_>>(),
             outcome.decided.verdict.reasons.clone(),
             outcome.decided.selections.clone(),
             outcome.decided.zones.clone(),
         ),
-        Err(error) => (Decision::Error, vec!["ACCESS_UNDECIDED".to_string()], vec![error.clone()], Vec::new(), Vec::new()),
+        Err(error) => (
+            Decision::Error,
+            vec!["ACCESS_UNDECIDED".to_string()],
+            vec![error.clone()],
+            Vec::new(),
+            Vec::new(),
+        ),
     };
     if let (Some(id), Decision::Allow) = (protections.first(), decision) {
         decision = Decision::Deny;
@@ -229,16 +272,27 @@ pub(crate) fn access(boundary: &Boundary, path: &str, lines: (usize, usize), mod
     let rule_id = protections
         .first()
         .map(|id| format!("selection:{id}"))
-        .or_else(|| (decision != Decision::Allow).then(|| rules.first().cloned().or_else(|| zones.first().cloned())).flatten())
+        .or_else(|| {
+            (decision != Decision::Allow)
+                .then(|| rules.first().cloned().or_else(|| zones.first().cloned()))
+                .flatten()
+        })
         .or_else(|| selections.first().map(|id| format!("selection:{id}")));
     AccessView {
-        read: read.as_ref().is_ok_and(|outcome| !matches!(outcome.decided.verdict.decision, Decision::Deny | Decision::Quarantine | Decision::Error)),
+        read: read.as_ref().is_ok_and(|outcome| {
+            !matches!(
+                outcome.decided.verdict.decision,
+                Decision::Deny | Decision::Quarantine | Decision::Error
+            )
+        }),
         edit: decision == Decision::Allow,
         decision,
         rule_id,
         rules,
         reasons,
-        obligation: targets.first().map(|id| format!("selection:{id} requires this code to change (target)")),
+        obligation: targets
+            .first()
+            .map(|id| format!("selection:{id} requires this code to change (target)")),
         protections,
         targets,
     }
@@ -254,8 +308,23 @@ pub(crate) fn access(boundary: &Boundary, path: &str, lines: (usize, usize), mod
 */
 fn access_of(boundary: &Boundary, path: &str, mode: &str) -> bool {
     boundary
-        .decide(&Request { access: Access::Read, target: boundary.workspace.root.join(path).to_string_lossy().to_string(), lines: None, mode: mode.into() })
-        .is_ok_and(|outcome| !matches!(outcome.decided.verdict.decision, Decision::Deny | Decision::Quarantine | Decision::Error))
+        .decide(&Request {
+            access: Access::Read,
+            target: boundary
+                .workspace
+                .root
+                .join(path)
+                .to_string_lossy()
+                .to_string(),
+            lines: None,
+            mode: mode.into(),
+        })
+        .is_ok_and(|outcome| {
+            !matches!(
+                outcome.decided.verdict.decision,
+                Decision::Deny | Decision::Quarantine | Decision::Error
+            )
+        })
 }
 
 /** Report whether a viewer is low-privileged for a file: an agent in observe mode, or in a
@@ -315,13 +384,36 @@ impl Evidence {
             .iter()
             .map(|((path, start, end), id)| json!({"ref": id, "path": path, "start_line": start, "end_line": end}))
             .collect::<Vec<_>>();
-        list.sort_by_key(|value| value["ref"].as_str().and_then(|id| id.trim_start_matches("span-").parse::<u64>().ok()).unwrap_or(0));
+        list.sort_by_key(|value| {
+            value["ref"]
+                .as_str()
+                .and_then(|id| id.trim_start_matches("span-").parse::<u64>().ok())
+                .unwrap_or(0)
+        });
         list
     }
 }
 
 /** Fact kinds shown to an agent first, in this order */
-const FACT_ORDER: &[&str] = &["reads", "writes", "side_effect", "queries", "calls", "route", "handler", "middleware", "operation", "table", "parameter", "dialect", "returns", "param", "member", "value", "references"];
+const FACT_ORDER: &[&str] = &[
+    "reads",
+    "writes",
+    "side_effect",
+    "queries",
+    "calls",
+    "route",
+    "handler",
+    "middleware",
+    "operation",
+    "table",
+    "parameter",
+    "dialect",
+    "returns",
+    "param",
+    "member",
+    "value",
+    "references",
+];
 
 /** Order facts for display: by kind priority, then value
  * Input
@@ -331,7 +423,15 @@ const FACT_ORDER: &[&str] = &["reads", "writes", "side_effect", "queries", "call
 */
 fn ordered_facts(facts: &[Fact]) -> Vec<&Fact> {
     let mut list = facts.iter().collect::<Vec<_>>();
-    list.sort_by_key(|fact| (FACT_ORDER.iter().position(|kind| *kind == fact.kind).unwrap_or(usize::MAX), fact.value.clone()));
+    list.sort_by_key(|fact| {
+        (
+            FACT_ORDER
+                .iter()
+                .position(|kind| *kind == fact.kind)
+                .unwrap_or(usize::MAX),
+            fact.value.clone(),
+        )
+    });
     list
 }
 
@@ -345,11 +445,26 @@ fn ordered_facts(facts: &[Fact]) -> Vec<&Fact> {
 fn header(entity: Option<&Entity>, version: Option<&Version>) -> String {
     match entity {
         Some(entity) if matches!(entity.kind, EntityKind::Function | EntityKind::Method) => {
-            let returns = entity.facts.iter().find(|fact| fact.kind == "returns").map(|fact| format!(" → {}", fact.value)).unwrap_or_default();
-            format!("{}({}){returns}", entity.qualified, entity.params.join(", "))
+            let returns = entity
+                .facts
+                .iter()
+                .find(|fact| fact.kind == "returns")
+                .map(|fact| format!(" → {}", fact.value))
+                .unwrap_or_default();
+            format!(
+                "{}({}){returns}",
+                entity.qualified,
+                entity.params.join(", ")
+            )
         }
         Some(entity) => format!("{} {}", entity.kind.name(), entity.qualified),
-        None => version.map_or_else(String::new, |version| format!("{} {} (last known)", version.binding.kind.name(), version.binding.qualified)),
+        None => version.map_or_else(String::new, |version| {
+            format!(
+                "{} {} (last known)",
+                version.binding.kind.name(),
+                version.binding.qualified
+            )
+        }),
     }
 }
 
@@ -364,9 +479,18 @@ fn policy_state(anchor: &Anchor, version: &Version) -> Value {
     if version.intent.mode == Mode::Guidance {
         return json!({"mode": "guidance", "state": "NONE", "selection_id": null});
     }
-    match anchor.policies.iter().rev().find(|link| link.mode == version.intent.mode) {
-        Some(link) => json!({"mode": version.intent.mode, "state": "ACTIVE", "selection_id": link.selection_id, "approved_by": link.approved_by}),
-        None => json!({"mode": version.intent.mode, "state": "PENDING_APPROVAL", "selection_id": null}),
+    match anchor
+        .policies
+        .iter()
+        .rev()
+        .find(|link| link.mode == version.intent.mode)
+    {
+        Some(link) => {
+            json!({"mode": version.intent.mode, "state": "ACTIVE", "selection_id": link.selection_id, "approved_by": link.approved_by})
+        }
+        None => {
+            json!({"mode": version.intent.mode, "state": "PENDING_APPROVAL", "selection_id": null})
+        }
     }
 }
 
@@ -405,12 +529,17 @@ impl Renderer<'_> {
                 continue;
             }
             let names_tables = matches!(fact.kind.as_str(), "table" | "queries" | "value")
-                || (fact.kind == "side_effect" && ["insert ", "update ", "delete "].iter().any(|prefix| fact.value.starts_with(prefix)));
+                || (fact.kind == "side_effect"
+                    && ["insert ", "update ", "delete "]
+                        .iter()
+                        .any(|prefix| fact.value.starts_with(prefix)));
             if low && names_tables {
                 hidden += 1;
                 continue;
             }
-            let reference = self.evidence.reference(&fact.span.path, fact.span.start_line, fact.span.end_line);
+            let reference =
+                self.evidence
+                    .reference(&fact.span.path, fact.span.start_line, fact.span.end_line);
             let mut value = json!({
                 "kind": fact.kind, "value": fact.value, "origin": "extracted", "revision": self.index.revision,
                 "evidence_ref": reference, "resolution": fact.resolution,
@@ -450,7 +579,9 @@ impl Renderer<'_> {
         if let Some(entity) = entity {
             for test in self.index.tests_of(entity) {
                 if seen.insert(test.name.clone()) {
-                    let reference = self.evidence.reference(&test.path, test.start_line, test.end_line);
+                    let reference =
+                        self.evidence
+                            .reference(&test.path, test.start_line, test.end_line);
                     list.push(json!({
                         "id": format!("test-{}", list.len() + 1),
                         "name": if low { Value::Null } else { json!(test.name) },
@@ -473,12 +604,28 @@ impl Renderer<'_> {
      * Output
         - Value
     */
-    fn one(&mut self, bound: Option<&Bound>, draft: Option<&Draft>, entity: Option<&Entity>) -> Value {
+    fn one(
+        &mut self,
+        bound: Option<&Bound>,
+        draft: Option<&Draft>,
+        entity: Option<&Entity>,
+    ) -> Value {
         let version = bound.map(|bound| bound.version);
-        let path = entity.map(|entity| entity.path.clone()).or_else(|| version.map(|version| version.binding.locator.path.clone())).or_else(|| draft.map(|draft| draft.binding.locator.path.clone())).unwrap_or_default();
+        let path = entity
+            .map(|entity| entity.path.clone())
+            .or_else(|| version.map(|version| version.binding.locator.path.clone()))
+            .or_else(|| draft.map(|draft| draft.binding.locator.path.clone()))
+            .unwrap_or_default();
         let lines = entity
             .map(|entity| (entity.start_line, entity.end_line))
-            .or_else(|| version.map(|version| (version.binding.locator.start_line, version.binding.locator.end_line)))
+            .or_else(|| {
+                version.map(|version| {
+                    (
+                        version.binding.locator.start_line,
+                        version.binding.locator.end_line,
+                    )
+                })
+            })
             .unwrap_or((1, 1));
         let access = access(self.boundary, &path, lines, &self.viewer.mode);
         self.readable.insert(path.clone(), access.read);
@@ -498,23 +645,53 @@ impl Renderer<'_> {
             (None, Some(_)) => (json!("RESOLVED"), json!(ReviewState::Pending), vec![json!({"code": "REVIEW_PENDING", "message": "a draft awaits review; its meaning is not reviewed yet"})], Vec::new()),
             (None, None) => (json!("NONE"), json!("NONE"), vec![json!({"code": "NO_ANCHOR", "message": "no reviewed meaning is attached to this code; facts below are extracted only"})], Vec::new()),
         };
-        let intent = version.map(|version| &version.intent).or_else(|| draft.map(|draft| &draft.intent));
-        let tests = self.tests(intent.map(|intent| intent.tests.as_slice()).unwrap_or_default(), entity, low);
+        let intent = version
+            .map(|version| &version.intent)
+            .or_else(|| draft.map(|draft| &draft.intent));
+        let tests = self.tests(
+            intent
+                .map(|intent| intent.tests.as_slice())
+                .unwrap_or_default(),
+            entity,
+            low,
+        );
         let mut restrictions = Vec::new();
         for id in &access.protections {
             restrictions.push(json!({"rule_id": format!("selection:{id}"), "code": "PRESERVED_SELECTION", "message": "these lines must stay exactly as they were at the checkpoint"}));
         }
         // The guard's own refusal, unless it is the protection already listed above
-        if !access.edit && !(access.rules.iter().any(|rule| rule == "PRESERVED_SELECTION") && !access.protections.is_empty()) {
+        if !access.edit
+            && !(access
+                .rules
+                .iter()
+                .any(|rule| rule == "PRESERVED_SELECTION")
+                && !access.protections.is_empty())
+        {
             restrictions.push(json!({"rule_id": access.rule_id, "code": access.rules.first().cloned().unwrap_or_else(|| "EDIT_NOT_ALLOWED".into()), "message": access.reasons.first().cloned().unwrap_or_else(|| "changes here are not allowed without a person".into())}));
         }
-        if bound.is_some_and(|bound| matches!(bound.resolution.binding, BindingState::Ambiguous | BindingState::Unresolved)) && !access.protections.is_empty() {
+        if bound.is_some_and(|bound| {
+            matches!(
+                bound.resolution.binding,
+                BindingState::Ambiguous | BindingState::Unresolved
+            )
+        }) && !access.protections.is_empty()
+        {
             restrictions.push(json!({"rule_id": access.rule_id, "code": "PROTECTION_KEPT_WHILE_UNRESOLVED", "message": "the anchor cannot be bound with certainty; its protection stays until a person rebinds it"}));
         }
         let mut conflicts = Vec::new();
         if let (Some(bound), false) = (bound, access.protections.is_empty()) {
-            let own = bound.anchor.policies.iter().map(|link| link.selection_id.clone()).collect::<BTreeSet<_>>();
-            let inherited = access.protections.iter().filter(|id| !own.contains(*id)).cloned().collect::<Vec<_>>();
+            let own = bound
+                .anchor
+                .policies
+                .iter()
+                .map(|link| link.selection_id.clone())
+                .collect::<BTreeSet<_>>();
+            let inherited = access
+                .protections
+                .iter()
+                .filter(|id| !own.contains(*id))
+                .cloned()
+                .collect::<Vec<_>>();
             if bound.version.intent.mode == Mode::Target && !inherited.is_empty() {
                 conflicts.push(json!({"code": "INHERITED_PROTECTION_WINS", "rules": inherited.iter().map(|id| format!("selection:{id}")).collect::<Vec<_>>(), "message": "this anchor asks for a target, but an enclosing protection covers it; the protection wins and the target cannot remove it"}));
             }
@@ -523,8 +700,13 @@ impl Renderer<'_> {
             Ok(()) => json!({"state": "VALID", "reviewer": version.attestation.reviewer, "reviewed_at": version.attestation.reviewed_at, "record_digest": &version.attestation.record_digest[..16.min(version.attestation.record_digest.len())]}),
             Err(error) => json!({"state": "INVALID", "message": error}),
         });
-        let anchor_id = bound.map(|bound| bound.anchor.anchor_id.clone()).or_else(|| draft.map(|draft| draft.anchor_id.clone()));
-        let mut more = tests.iter().filter_map(|test| test["id"].as_str().map(str::to_string)).collect::<Vec<_>>();
+        let anchor_id = bound
+            .map(|bound| bound.anchor.anchor_id.clone())
+            .or_else(|| draft.map(|draft| draft.anchor_id.clone()));
+        let mut more = tests
+            .iter()
+            .filter_map(|test| test["id"].as_str().map(str::to_string))
+            .collect::<Vec<_>>();
         if let Some(rule) = &access.rule_id {
             more.push(format!("rule-{}", rule.replace(':', "-")));
         }
@@ -536,7 +718,13 @@ impl Renderer<'_> {
         // Built field by field (one json! of this size exhausts the compiler's stack)
         let freshness = if self.index.preview {
             "PREVIEW"
-        } else if bound.is_some_and(|bound| bound.resolution.reasons.iter().any(|reason| reason.code == "INDEX_INCOMPLETE")) {
+        } else if bound.is_some_and(|bound| {
+            bound
+                .resolution
+                .reasons
+                .iter()
+                .any(|reason| reason.code == "INDEX_INCOMPLETE")
+        }) {
             "STALE"
         } else {
             "FRESH"
@@ -572,7 +760,11 @@ impl Renderer<'_> {
         // What changed in the extracted facts since the review, for a stale anchor (never for a
         // low-privilege session, whose facts are filtered)
         let changed = match (bound, entity) {
-            (Some(bound), Some(entity)) if bound.resolution.review == ReviewState::Stale && access.read && !low => fact_changes(bound.version, entity),
+            (Some(bound), Some(entity))
+                if bound.resolution.review == ReviewState::Stale && access.read && !low =>
+            {
+                fact_changes(bound.version, entity)
+            }
             _ => Value::Null,
         };
         // Where used: name references in files this viewer may read (lexical, so a same-named
@@ -603,27 +795,49 @@ impl Renderer<'_> {
         put("binding", binding);
         put("review", review);
         put("freshness", json!(freshness));
-        put("meaning", json!(intent.map(|intent| intent.meaning.clone())));
+        put(
+            "meaning",
+            json!(intent.map(|intent| intent.meaning.clone())),
+        );
         put("meaning_origin", json!(meaning_origin));
         put("header", json!(header(entity, version)));
         put("entity", json!(entity_view));
         put("facts", json!(facts));
         put("hidden_facts", json!(hidden));
         put("tests", json!(tests));
-        put("owner", json!(intent.and_then(|intent| intent.owner.clone())));
+        put(
+            "owner",
+            json!(intent.and_then(|intent| intent.owner.clone())),
+        );
         put("scope", scope);
         put("access", access_view);
         put("obligation", json!(access.obligation));
         put("restrictions", json!(restrictions));
         put("conflicts", json!(conflicts));
-        put("policy", json!(bound.map(|bound| policy_state(bound.anchor, bound.version))));
+        put(
+            "policy",
+            json!(bound.map(|bound| policy_state(bound.anchor, bound.version))),
+        );
         put("reasons", json!(reasons));
         put("changed_since_review", changed);
         put("candidates", json!(candidates));
         put("uses", json!(uses));
         // Locations are navigation hints: where the code is now, and identical copies elsewhere
-        put("locator_moved", json!(bound.is_some_and(|bound| bound.resolution.locator_moved)));
-        put("copies", json!(bound.map(|bound| bound.resolution.copies.iter().map(|copy| json!({"path": copy.path, "start_line": copy.start_line})).collect::<Vec<_>>()).unwrap_or_default()));
+        put(
+            "locator_moved",
+            json!(bound.is_some_and(|bound| bound.resolution.locator_moved)),
+        );
+        put(
+            "copies",
+            json!(bound
+                .map(|bound| bound
+                    .resolution
+                    .copies
+                    .iter()
+                    .map(|copy| json!({"path": copy.path, "start_line": copy.start_line}))
+                    .collect::<Vec<_>>())
+                .unwrap_or_default()),
+        );
         put("suggestions", json!(suggestions));
         put("attestation", json!(attestation));
         put("more", json!(more));
@@ -641,14 +855,38 @@ impl Renderer<'_> {
 pub(crate) fn card(value: &Value, full: bool) -> String {
     let mut lines = Vec::new();
     let header = value["header"].as_str().unwrap_or_default();
-    let id = value["anchor_id"].as_str().map(|id| format!("  [{id}{}]", value["version"].as_u64().map(|version| format!(" v{version}")).unwrap_or_default())).unwrap_or_default();
+    let id = value["anchor_id"]
+        .as_str()
+        .map(|id| {
+            format!(
+                "  [{id}{}]",
+                value["version"]
+                    .as_u64()
+                    .map(|version| format!(" v{version}"))
+                    .unwrap_or_default()
+            )
+        })
+        .unwrap_or_default();
     lines.push(format!("{header}{id}"));
     if let Some(meaning) = value["meaning"].as_str() {
         lines.push(meaning.to_string());
     }
     let facts = value["facts"].as_array().cloned().unwrap_or_default();
-    let of = |kind: &str| facts.iter().filter(|fact| fact["kind"] == kind).filter_map(|fact| fact["value"].as_str().map(str::to_string)).collect::<Vec<_>>();
-    for (label, kind) in [("Reads ", "reads"), ("Writes", "writes"), ("Effect", "side_effect"), ("Query ", "queries"), ("Route ", "route"), ("Tables", "table")] {
+    let of = |kind: &str| {
+        facts
+            .iter()
+            .filter(|fact| fact["kind"] == kind)
+            .filter_map(|fact| fact["value"].as_str().map(str::to_string))
+            .collect::<Vec<_>>()
+    };
+    for (label, kind) in [
+        ("Reads ", "reads"),
+        ("Writes", "writes"),
+        ("Effect", "side_effect"),
+        ("Query ", "queries"),
+        ("Route ", "route"),
+        ("Tables", "table"),
+    ] {
         if !full && !matches!(kind, "reads" | "writes" | "side_effect" | "route") {
             continue;
         }
@@ -664,11 +902,21 @@ pub(crate) fn card(value: &Value, full: bool) -> String {
         }
     }
     if value["hidden_facts"].as_u64().unwrap_or(0) > 0 {
-        lines.push(format!("({} fact(s) hidden for this session)", value["hidden_facts"]));
+        lines.push(format!(
+            "({} fact(s) hidden for this session)",
+            value["hidden_facts"]
+        ));
     }
-    let scope = [value["scope"]["flow_id"].as_str(), value["title"].as_str()].into_iter().flatten().collect::<Vec<_>>().join(" / ");
+    let scope = [value["scope"]["flow_id"].as_str(), value["title"].as_str()]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" / ");
     let access = &value["access"];
-    let task = value["scope"]["task_id"].as_str().map(|task| format!(" for {task}")).unwrap_or_default();
+    let task = value["scope"]["task_id"]
+        .as_str()
+        .map(|task| format!(" for {task}"))
+        .unwrap_or_default();
     let access_text = match (access["edit"].as_bool(), access["decision"].as_str()) {
         (Some(true), _) => format!("Edit allowed{task}"),
         (_, Some("REQUIRE_APPROVAL")) => format!("Edit needs approval{task}"),
@@ -677,18 +925,65 @@ pub(crate) fn card(value: &Value, full: bool) -> String {
     };
     // Two columns of at least 32 characters; a longer left value keeps two spaces before the
     // right label
-    let pad = |text: String| if text.is_empty() { text } else { format!("{:<30}  ", text) };
-    lines.push(format!("{}Access  {access_text}", pad(if scope.is_empty() { String::new() } else { format!("Scope  {scope}") })));
+    let pad = |text: String| {
+        if text.is_empty() {
+            text
+        } else {
+            format!("{:<30}  ", text)
+        }
+    };
+    lines.push(format!(
+        "{}Access  {access_text}",
+        pad(if scope.is_empty() {
+            String::new()
+        } else {
+            format!("Scope  {scope}")
+        })
+    ));
     let review = match value["review"].as_str() {
-        Some("CURRENT") => format!("Current at {}…", value["revision"].as_str().unwrap_or_default().trim_start_matches("worktree:").chars().take(4).collect::<String>()),
-        Some("STALE") => format!("Stale ({})", value["reasons"].as_array().and_then(|reasons| reasons.iter().find(|reason| reason["code"] != "COPY_EXISTS" && reason["code"] != "VERIFIED_MOVE")).and_then(|reason| reason["code"].as_str()).unwrap_or("changed")),
+        Some("CURRENT") => format!(
+            "Current at {}…",
+            value["revision"]
+                .as_str()
+                .unwrap_or_default()
+                .trim_start_matches("worktree:")
+                .chars()
+                .take(4)
+                .collect::<String>()
+        ),
+        Some("STALE") => format!(
+            "Stale ({})",
+            value["reasons"]
+                .as_array()
+                .and_then(|reasons| reasons
+                    .iter()
+                    .find(|reason| reason["code"] != "COPY_EXISTS"
+                        && reason["code"] != "VERIFIED_MOVE"))
+                .and_then(|reason| reason["code"].as_str())
+                .unwrap_or("changed")
+        ),
         Some("PENDING") => "Pending review".into(),
         _ => "None".into(),
     };
-    let owner = value["owner"].as_str().map(|owner| format!("Owner  {owner}")).unwrap_or_default();
+    let owner = value["owner"]
+        .as_str()
+        .map(|owner| format!("Owner  {owner}"))
+        .unwrap_or_default();
     lines.push(format!("{}Review  {review}", pad(owner)));
     let changed = |side: &str, sign: &str| {
-        value["changed_since_review"][side].as_array().into_iter().flatten().filter(|fact| fact["kind"] != "calls").map(|fact| format!("{sign}{} {}", fact["kind"].as_str().unwrap_or_default(), fact["value"].as_str().unwrap_or_default())).collect::<Vec<_>>()
+        value["changed_since_review"][side]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|fact| fact["kind"] != "calls")
+            .map(|fact| {
+                format!(
+                    "{sign}{} {}",
+                    fact["kind"].as_str().unwrap_or_default(),
+                    fact["value"].as_str().unwrap_or_default()
+                )
+            })
+            .collect::<Vec<_>>()
     };
     let mut changes = changed("removed", "- ");
     changes.extend(changed("added", "+ "));
@@ -697,21 +992,55 @@ pub(crate) fn card(value: &Value, full: bool) -> String {
     }
     let binding = value["binding"].as_str().unwrap_or_default();
     if matches!(binding, "AMBIGUOUS" | "UNRESOLVED" | "RELOCATED") {
-        lines.push(format!("Binding {binding}: {}", value["reasons"].as_array().and_then(|reasons| reasons.first()).and_then(|reason| reason["message"].as_str()).unwrap_or_default()));
+        lines.push(format!(
+            "Binding {binding}: {}",
+            value["reasons"]
+                .as_array()
+                .and_then(|reasons| reasons.first())
+                .and_then(|reason| reason["message"].as_str())
+                .unwrap_or_default()
+        ));
     }
-    let test = value["tests"].as_array().and_then(|tests| tests.iter().find(|test| test["resolution"] == "RESOLVED")).map(|test| test["name"].as_str().unwrap_or("(description restricted)").to_string());
-    let source = value["entity"]["path"].as_str().map(|path| format!("{path}:{}", value["entity"]["start_line"]));
+    let test = value["tests"]
+        .as_array()
+        .and_then(|tests| tests.iter().find(|test| test["resolution"] == "RESOLVED"))
+        .map(|test| {
+            test["name"]
+                .as_str()
+                .unwrap_or("(description restricted)")
+                .to_string()
+        });
+    let source = value["entity"]["path"]
+        .as_str()
+        .map(|path| format!("{path}:{}", value["entity"]["start_line"]));
     match (test, source) {
-        (Some(test), Some(source)) => lines.push(format!("{}Source  {source}", pad(format!("Test   {test}")))),
+        (Some(test), Some(source)) => {
+            lines.push(format!("{}Source  {source}", pad(format!("Test   {test}"))))
+        }
         (Some(test), None) => lines.push(format!("Test   {test}")),
         (None, Some(source)) => lines.push(format!("Source  {source}")),
         (None, None) => {}
     }
     for restriction in value["restrictions"].as_array().into_iter().flatten() {
-        lines.push(format!("Restricted  {} ({})", restriction["message"].as_str().unwrap_or_default(), restriction["rule_id"].as_str().unwrap_or("rule")));
+        lines.push(format!(
+            "Restricted  {} ({})",
+            restriction["message"].as_str().unwrap_or_default(),
+            restriction["rule_id"].as_str().unwrap_or("rule")
+        ));
     }
     for conflict in value["conflicts"].as_array().into_iter().flatten() {
-        lines.push(format!("Conflict  {} ({})", conflict["message"].as_str().unwrap_or_default(), conflict["rules"].as_array().map(|rules| rules.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")).unwrap_or_default()));
+        lines.push(format!(
+            "Conflict  {} ({})",
+            conflict["message"].as_str().unwrap_or_default(),
+            conflict["rules"]
+                .as_array()
+                .map(|rules| rules
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", "))
+                .unwrap_or_default()
+        ));
     }
     if let Some(obligation) = value["obligation"].as_str() {
         lines.push(format!("Must change  {obligation}"));
@@ -730,23 +1059,45 @@ pub(crate) fn fit(text: &str, budget: usize) -> (String, bool) {
     if estimate_tokens(text) <= budget {
         return (text.to_string(), false);
     }
-    let critical = |line: &str| line.contains("Access  ") || line.starts_with("Restricted") || line.starts_with("Conflict") || line.starts_with("Must change") || line.starts_with("Binding ");
+    let critical = |line: &str| {
+        line.contains("Access  ")
+            || line.starts_with("Restricted")
+            || line.starts_with("Conflict")
+            || line.starts_with("Must change")
+            || line.starts_with("Binding ")
+    };
     let lines = text.lines().collect::<Vec<_>>();
-    let mut kept = lines.iter().filter(|line| critical(line)).map(|line| line.to_string()).collect::<Vec<_>>();
+    let mut kept = lines
+        .iter()
+        .filter(|line| critical(line))
+        .map(|line| line.to_string())
+        .collect::<Vec<_>>();
     let marker = "[truncated: ask for the anchor for the rest]";
     for line in &lines {
         if critical(line) {
             continue;
         }
-        let candidate = kept.iter().map(String::as_str).chain([*line, marker]).collect::<Vec<_>>().join("\n");
+        let candidate = kept
+            .iter()
+            .map(String::as_str)
+            .chain([*line, marker])
+            .collect::<Vec<_>>()
+            .join("\n");
         if estimate_tokens(&candidate) > budget {
             break;
         }
-        let position = kept.iter().position(|kept_line| critical(kept_line)).unwrap_or(kept.len());
+        let position = kept
+            .iter()
+            .position(|kept_line| critical(kept_line))
+            .unwrap_or(kept.len());
         kept.insert(position, line.to_string());
     }
     // Keep original order: non-critical lines first as they came, critical lines after
-    let mut ordered = lines.iter().filter(|line| kept.iter().any(|kept_line| kept_line == *line)).map(|line| line.to_string()).collect::<Vec<_>>();
+    let mut ordered = lines
+        .iter()
+        .filter(|line| kept.iter().any(|kept_line| kept_line == *line))
+        .map(|line| line.to_string())
+        .collect::<Vec<_>>();
     ordered.push(marker.into());
     (ordered.join("\n"), true)
 }
@@ -769,7 +1120,10 @@ pub(crate) fn changed_lines(before: &str, after: &str) -> Option<(usize, usize)>
         prefix += 1;
     }
     let mut suffix = 0;
-    while suffix < old.len().saturating_sub(prefix) && suffix < new.len().saturating_sub(prefix) && old[old.len() - 1 - suffix] == new[new.len() - 1 - suffix] {
+    while suffix < old.len().saturating_sub(prefix)
+        && suffix < new.len().saturating_sub(prefix)
+        && old[old.len() - 1 - suffix] == new[new.len() - 1 - suffix]
+    {
         suffix += 1;
     }
     Some((prefix + 1, old.len().saturating_sub(suffix).max(prefix + 1)))
@@ -811,12 +1165,40 @@ fn subject(boundary: &Boundary, index: &Index, viewer: &Viewer, primary: &Value)
     - Result<Answer, String>
     - Error if the anchor, symbol, or place cannot be found at all
 */
-pub(crate) fn answer(boundary: &Boundary, book: &Book, drafts: &[Draft], index: &Index, ask: &Ask, viewer: &Viewer, budget: usize) -> Result<Answer, String> {
+pub(crate) fn answer(
+    boundary: &Boundary,
+    book: &Book,
+    drafts: &[Draft],
+    index: &Index,
+    ask: &Ask,
+    viewer: &Viewer,
+    budget: usize,
+) -> Result<Answer, String> {
     let bound = bind_all(book, index);
     let trusted = crate::governance::admins::signers(&boundary.state);
-    let mut renderer = Renderer { boundary, index, viewer, evidence: Evidence::default(), trusted, readable: BTreeMap::new() };
-    let draft_of = |entity: &Entity| drafts.iter().find(|draft| draft.status == super::model::DraftStatus::Pending && draft.binding.module == entity.module && draft.binding.qualified == entity.qualified && draft.binding.kind == entity.kind);
-    let bound_of = |entity: &Entity| bound.iter().find(|item| item.resolution.entity.is_some_and(|bound| bound.key() == entity.key()));
+    let mut renderer = Renderer {
+        boundary,
+        index,
+        viewer,
+        evidence: Evidence::default(),
+        trusted,
+        readable: BTreeMap::new(),
+    };
+    let draft_of = |entity: &Entity| {
+        drafts.iter().find(|draft| {
+            draft.status == super::model::DraftStatus::Pending
+                && draft.binding.module == entity.module
+                && draft.binding.qualified == entity.qualified
+                && draft.binding.kind == entity.kind
+        })
+    };
+    let bound_of = |entity: &Entity| {
+        bound.iter().find(|item| {
+            item.resolution
+                .entity
+                .is_some_and(|bound| bound.key() == entity.key())
+        })
+    };
     let mut primary = None;
     let mut enclosing = Vec::new();
     let mut also = Vec::new();
@@ -824,8 +1206,17 @@ pub(crate) fn answer(boundary: &Boundary, book: &Book, drafts: &[Draft], index: 
         Ask::Anchor(id) => match bound.iter().find(|item| item.anchor.anchor_id == *id) {
             Some(item) => primary = Some(renderer.one(Some(item), None, item.resolution.entity)),
             None => {
-                let draft = drafts.iter().find(|draft| draft.anchor_id == *id).ok_or_else(|| format!("there is no anchor or draft {id}"))?;
-                let entity = index.named(&format!("{}:{}", draft.binding.locator.path, draft.binding.qualified)).into_iter().find(|entity| entity.kind == draft.binding.kind);
+                let draft = drafts
+                    .iter()
+                    .find(|draft| draft.anchor_id == *id)
+                    .ok_or_else(|| format!("there is no anchor or draft {id}"))?;
+                let entity = index
+                    .named(&format!(
+                        "{}:{}",
+                        draft.binding.locator.path, draft.binding.qualified
+                    ))
+                    .into_iter()
+                    .find(|entity| entity.kind == draft.binding.kind);
                 primary = Some(renderer.one(None, Some(draft), entity));
             }
         },
@@ -834,11 +1225,25 @@ pub(crate) fn answer(boundary: &Boundary, book: &Book, drafts: &[Draft], index: 
             for (position, entity) in crumbs.iter().enumerate() {
                 let item = bound_of(entity);
                 let pending = draft_of(entity);
-                if primary.is_none() && (item.is_some() || pending.is_some() || position + 1 == crumbs.len()) {
+                if primary.is_none()
+                    && (item.is_some() || pending.is_some() || position + 1 == crumbs.len())
+                {
                     // The most specific anchored entity; or, when none is anchored, the smallest
-                    let chosen = if item.is_some() || pending.is_some() { *entity } else { crumbs[0] };
+                    let chosen = if item.is_some() || pending.is_some() {
+                        *entity
+                    } else {
+                        crumbs[0]
+                    };
                     let chosen_item = bound_of(chosen);
-                    primary = Some(renderer.one(chosen_item, if chosen_item.is_none() { draft_of(chosen) } else { None }, Some(chosen)));
+                    primary = Some(renderer.one(
+                        chosen_item,
+                        if chosen_item.is_none() {
+                            draft_of(chosen)
+                        } else {
+                            None
+                        },
+                        Some(chosen),
+                    ));
                     if item.is_none() && pending.is_none() {
                         break;
                     }
@@ -855,13 +1260,24 @@ pub(crate) fn answer(boundary: &Boundary, book: &Book, drafts: &[Draft], index: 
             }
         }
         Ask::Proposed(path, text) => {
-            let current = index.texts.get(path).cloned().or_else(|| std::fs::read_to_string(boundary.workspace.root.join(path)).ok()).unwrap_or_default();
+            let current = index
+                .texts
+                .get(path)
+                .cloned()
+                .or_else(|| std::fs::read_to_string(boundary.workspace.root.join(path)).ok())
+                .unwrap_or_default();
             let Some((first, last)) = changed_lines(&current, text) else {
                 return Err(format!("the proposed content of {path} does not change it"));
             };
             let mut touched = bound
                 .iter()
-                .filter(|item| item.resolution.entity.is_some_and(|entity| entity.path == *path && entity.start_line <= last && entity.end_line >= first))
+                .filter(|item| {
+                    item.resolution.entity.is_some_and(|entity| {
+                        entity.path == *path
+                            && entity.start_line <= last
+                            && entity.end_line >= first
+                    })
+                })
                 .collect::<Vec<_>>();
             touched.sort_by_key(|item| item.resolution.entity.map_or(usize::MAX, Entity::height));
             let mut items = touched.into_iter();
@@ -885,15 +1301,35 @@ pub(crate) fn answer(boundary: &Boundary, book: &Book, drafts: &[Draft], index: 
     primary["evidence"] = json!(renderer.evidence.list());
     let mut text = card(&primary, true);
     for outer in &enclosing {
-        text.push_str(&format!("\nWithin {} ({}, {}): {}", outer["qualified"].as_str().unwrap_or_default(), outer["anchor_id"].as_str().unwrap_or_default(), outer["mode"].as_str().unwrap_or_default(), outer["meaning"].as_str().unwrap_or_default()));
+        text.push_str(&format!(
+            "\nWithin {} ({}, {}): {}",
+            outer["qualified"].as_str().unwrap_or_default(),
+            outer["anchor_id"].as_str().unwrap_or_default(),
+            outer["mode"].as_str().unwrap_or_default(),
+            outer["meaning"].as_str().unwrap_or_default()
+        ));
     }
     for other in &also {
-        text.push_str(&format!("\nAlso affected: {}", card(other, false).lines().next().unwrap_or_default()));
+        text.push_str(&format!(
+            "\nAlso affected: {}",
+            card(other, false).lines().next().unwrap_or_default()
+        ));
     }
     let (text, truncated) = fit(&text, budget);
     let tokens = estimate_tokens(&text);
-    let mut codes = primary["reasons"].as_array().into_iter().flatten().filter_map(|reason| reason["code"].as_str().map(str::to_string)).collect::<Vec<_>>();
-    codes.extend(primary["conflicts"].as_array().into_iter().flatten().filter_map(|conflict| conflict["code"].as_str().map(str::to_string)));
+    let mut codes = primary["reasons"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|reason| reason["code"].as_str().map(str::to_string))
+        .collect::<Vec<_>>();
+    codes.extend(
+        primary["conflicts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|conflict| conflict["code"].as_str().map(str::to_string)),
+    );
     let outcome = match (primary["binding"].as_str(), primary["review"].as_str()) {
         (_, Some("PENDING")) => "PENDING",
         (Some("NONE"), _) => "NONE",
@@ -907,7 +1343,12 @@ pub(crate) fn answer(boundary: &Boundary, book: &Book, drafts: &[Draft], index: 
     primary["text"] = json!(text);
     primary["budget"] = json!({"tokens": budget, "used": tokens, "method": "estimate: characters / 4, rounded up", "truncated": truncated});
     primary["index"] = json!({"elapsed_ms": index.elapsed_ms, "cache_hits": index.cache_hits, "cache_misses": index.cache_misses, "pending": index.pending, "files": index.files.len()});
-    Ok(Answer { data: primary, text, codes, outcome })
+    Ok(Answer {
+        data: primary,
+        text,
+        codes,
+        outcome,
+    })
 }
 
 /** Open everything a lookup needs for a repository: the boundary, the signed anchors, the drafts,
@@ -919,7 +1360,11 @@ pub(crate) fn answer(boundary: &Boundary, book: &Book, drafts: &[Draft], index: 
  * Output
     - Result<(Boundary, Book, Vec<Draft>, Index), String>
 */
-pub(crate) fn open(workspace: &Workspace, overlay: Option<&Overlay>, deadline_ms: u64) -> Result<(Boundary, Book, Vec<Draft>, Index), String> {
+pub(crate) fn open(
+    workspace: &Workspace,
+    overlay: Option<&Overlay>,
+    deadline_ms: u64,
+) -> Result<(Boundary, Book, Vec<Draft>, Index), String> {
     let boundary = Boundary::load(workspace.clone())?;
     verified(workspace, &boundary.state)?;
     let book = Book::of(&boundary.state)?;
@@ -983,7 +1428,16 @@ pub(crate) struct HookGuidance {
     - Option<HookGuidance>, None when no anchor applies
 */
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn hook_guidance(workspace: &Workspace, state: &State, runtime: &Path, session: &str, mode: &str, touched: &BTreeSet<String>, denied: bool, budget: usize) -> Option<HookGuidance> {
+pub(crate) fn hook_guidance(
+    workspace: &Workspace,
+    state: &State,
+    runtime: &Path,
+    session: &str,
+    mode: &str,
+    touched: &BTreeSet<String>,
+    denied: bool,
+    budget: usize,
+) -> Option<HookGuidance> {
     let book = Book::of(state).ok()?;
     if book.anchors.is_empty() {
         return None;
@@ -992,14 +1446,23 @@ pub(crate) fn hook_guidance(workspace: &Workspace, state: &State, runtime: &Path
         .ordered()
         .into_iter()
         .filter(|anchor| anchor.retired.is_none())
-        .filter(|anchor| anchor.current().is_some_and(|version| touched.contains(&version.binding.locator.path)))
+        .filter(|anchor| {
+            anchor
+                .current()
+                .is_some_and(|version| touched.contains(&version.binding.locator.path))
+        })
         .collect::<Vec<_>>();
     if relevant.is_empty() {
         return None;
     }
     // A store that fails verification serves nothing (the guard already denies changes then)
     if let Err(error) = verified(workspace, state) {
-        return Some(HookGuidance { text: None, denial: None, live: Vec::new(), notes: json!({"refused": error}) });
+        return Some(HookGuidance {
+            text: None,
+            denial: None,
+            live: Vec::new(),
+            notes: json!({"refused": error}),
+        });
     }
     let boundary = Boundary::load(workspace.clone()).ok()?;
     let cache = index::cache_directory(workspace);
@@ -1012,9 +1475,20 @@ pub(crate) fn hook_guidance(workspace: &Workspace, state: &State, runtime: &Path
         agent_name: None,
         mode: mode.into(),
     };
-    let delivered_file = runtime.join("anchor-delivered").join(format!("{}.json", &crate::trust::crypto::digest("anchor/session/v1", &[session.as_bytes()])[..24]));
-    let mut delivered: BTreeMap<String, String> = std::fs::read(&delivered_file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
-    let policy = state.registry.manifest.as_ref().map(|manifest| manifest.head.clone()).unwrap_or_default();
+    let delivered_file = runtime.join("anchor-delivered").join(format!(
+        "{}.json",
+        &crate::trust::crypto::digest("anchor/session/v1", &[session.as_bytes()])[..24]
+    ));
+    let mut delivered: BTreeMap<String, String> = std::fs::read(&delivered_file)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    let policy = state
+        .registry
+        .manifest
+        .as_ref()
+        .map(|manifest| manifest.head.clone())
+        .unwrap_or_default();
     let per_anchor = (budget / relevant.len().max(1)).max(60);
     let mut texts = Vec::new();
     let mut live = Vec::new();
@@ -1022,9 +1496,26 @@ pub(crate) fn hook_guidance(workspace: &Workspace, state: &State, runtime: &Path
     let mut sent = Vec::new();
     let mut reused = Vec::new();
     for anchor in relevant {
-        let Ok(answer) = super::context::answer(&boundary, &book, &[], &index, &Ask::Anchor(anchor.anchor_id.clone()), &viewer, per_anchor) else { continue };
+        let Ok(answer) = super::context::answer(
+            &boundary,
+            &book,
+            &[],
+            &index,
+            &Ask::Anchor(anchor.anchor_id.clone()),
+            &viewer,
+            per_anchor,
+        ) else {
+            continue;
+        };
         let data = &answer.data;
-        let fingerprint = format!("v{}:{}:{}:{}:{}", data["version"], &policy[..policy.len().min(16)], data["review"], data["binding"], data["access"]["edit"]);
+        let fingerprint = format!(
+            "v{}:{}:{}:{}:{}",
+            data["version"],
+            &policy[..policy.len().min(16)],
+            data["review"],
+            data["binding"],
+            data["access"]["edit"]
+        );
         // A denied call shows no context: only the minimal reason for the anchors it may not
         // change, and the allowed next action
         if denied {
@@ -1035,10 +1526,17 @@ pub(crate) fn hook_guidance(workspace: &Workspace, state: &State, runtime: &Path
                 "{} ({}) is {} here ({}). Next: read it with 'crane-request anchor {}'{}.",
                 data["anchor_id"].as_str().unwrap_or_default(),
                 data["header"].as_str().unwrap_or_default(),
-                if data["access"]["decision"] == "REQUIRE_APPROVAL" { "changeable only with a person's approval" } else { "read only" },
+                if data["access"]["decision"] == "REQUIRE_APPROVAL" {
+                    "changeable only with a person's approval"
+                } else {
+                    "read only"
+                },
                 data["access"]["rule_id"].as_str().unwrap_or("rule"),
                 data["anchor_id"].as_str().unwrap_or_default(),
-                data["owner"].as_str().map(|owner| format!(", or ask {owner}")).unwrap_or_default()
+                data["owner"]
+                    .as_str()
+                    .map(|owner| format!(", or ask {owner}"))
+                    .unwrap_or_default()
             ));
             continue;
         }
@@ -1085,7 +1583,11 @@ pub(crate) fn hook_guidance(workspace: &Workspace, state: &State, runtime: &Path
     - usize
 */
 pub(crate) fn configured_budget() -> usize {
-    std::env::var("CRANE_ANCHOR_BUDGET").ok().and_then(|value| value.parse().ok()).filter(|value| *value >= 40).unwrap_or(DEFAULT_BUDGET)
+    std::env::var("CRANE_ANCHOR_BUDGET")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .filter(|value| *value >= 40)
+        .unwrap_or(DEFAULT_BUDGET)
 }
 
 /** The status the review queue shows of every anchor and draft: current, stale, ambiguous,
@@ -1100,7 +1602,12 @@ pub(crate) fn configured_budget() -> usize {
 */
 pub(crate) fn queue(book: &Book, drafts: &[Draft], index: &Index) -> Vec<Value> {
     let mut rows = Vec::new();
-    let side = |kind: &EntityKind, qualified: &str, signature: &str, path: &str, (line, end_line): (usize, usize), fingerprint: &str| {
+    let side = |kind: &EntityKind,
+                qualified: &str,
+                signature: &str,
+                path: &str,
+                (line, end_line): (usize, usize),
+                fingerprint: &str| {
         json!({"kind": kind, "qualified": qualified, "signature": signature, "path": path, "line": line, "end_line": end_line, "fingerprint": &fingerprint[..12.min(fingerprint.len())]})
     };
     for item in bind_all(book, index) {
@@ -1111,8 +1618,31 @@ pub(crate) fn queue(book: &Book, drafts: &[Draft], index: &Index) -> Vec<Value> 
             (_, ReviewState::Stale) => "stale",
             _ => "current",
         };
-        let candidate = item.resolution.entity.map(|entity| side(&entity.kind, &entity.qualified, &entity.signature, &entity.path, (entity.start_line, entity.end_line), &entity.syntax_fingerprint));
-        let candidates = item.resolution.candidates.iter().map(|entity| side(&entity.kind, &entity.qualified, &entity.signature, &entity.path, (entity.start_line, entity.end_line), &entity.syntax_fingerprint)).collect::<Vec<_>>();
+        let candidate = item.resolution.entity.map(|entity| {
+            side(
+                &entity.kind,
+                &entity.qualified,
+                &entity.signature,
+                &entity.path,
+                (entity.start_line, entity.end_line),
+                &entity.syntax_fingerprint,
+            )
+        });
+        let candidates = item
+            .resolution
+            .candidates
+            .iter()
+            .map(|entity| {
+                side(
+                    &entity.kind,
+                    &entity.qualified,
+                    &entity.signature,
+                    &entity.path,
+                    (entity.start_line, entity.end_line),
+                    &entity.syntax_fingerprint,
+                )
+            })
+            .collect::<Vec<_>>();
         rows.push(json!({
             "anchor_id": item.anchor.anchor_id, "version": item.version.version, "title": item.version.intent.title,
             "status": status, "binding": item.resolution.binding, "review": item.resolution.review,
@@ -1128,7 +1658,9 @@ pub(crate) fn queue(book: &Book, drafts: &[Draft], index: &Index) -> Vec<Value> 
     // A pending draft of an existing anchor is flagged on its anchor's row; every other draft
     // (new anchors, and drafts sent back or rejected) gets its own row
     for draft in drafts {
-        if book.anchors.contains_key(&draft.anchor_id) && draft.status == super::model::DraftStatus::Pending {
+        if book.anchors.contains_key(&draft.anchor_id)
+            && draft.status == super::model::DraftStatus::Pending
+        {
             continue;
         }
         let binding = &draft.binding;

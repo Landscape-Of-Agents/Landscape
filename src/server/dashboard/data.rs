@@ -221,16 +221,31 @@ pub(crate) fn load(read: &ReadOnly, repository: &str) -> Result<Context, String>
 */
 pub(crate) fn anchors(context: &Context) -> Result<Value, (u16, String)> {
     let Some(status) = context.latest_status() else {
-        return Err((404, "no member has reported the repository yet; anchors are sent with the next upload".into()));
+        return Err((
+            404,
+            "no member has reported the repository yet; anchors are sent with the next upload"
+                .into(),
+        ));
     };
     let mut view = status["anchors"].clone();
     if view.is_null() {
-        return Err((404, "the reporting machine runs a Crane without anchors; update Crane on that machine".into()));
+        return Err((
+            404,
+            "the reporting machine runs a Crane without anchors; update Crane on that machine"
+                .into(),
+        ));
     }
     if view.get("error").is_some() {
-        return Err((500, format!("the reporting machine could not read its anchors: {}", view["error"])));
+        return Err((
+            500,
+            format!(
+                "the reporting machine could not read its anchors: {}",
+                view["error"]
+            ),
+        ));
     }
-    view["reported_by"] = context.member(status["installation"].as_str().map(String::from).as_ref());
+    view["reported_by"] =
+        context.member(status["installation"].as_str().map(String::from).as_ref());
     view["reported_at"] = status["collected_at"].clone();
     Ok(view)
 }

@@ -846,7 +846,7 @@ The extension never reads the trust directory, keys, or secrets; it only runs `c
 
 | Trigger | What runs |
 |---|---|
-| Push / PR | `ci.yml`: fmt, check, clippy ×2, MongoDB tests, tests, debug + release build, smoke test, extension compile/test/package |
+| Push / PR | `ci.yml`, one check each: formatting, lint (CLI), lint (DataSea), Rust tests, DataSea tests (MongoDB), release build, smoke test, anchors demo, extension tests, extension package, and a combined CI result |
 | PR events | `pr-notify.yml`: Slack and Jira comment |
 | Tag | `release.yml`: binaries for Windows, Linux, macOS; `.vsix` |
 | Landing changes | Render static site rebuild |

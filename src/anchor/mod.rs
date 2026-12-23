@@ -45,10 +45,21 @@ pub(crate) fn agentscript(title: &str, kind: &str, qualified: &str, intent: &Int
         .filter(|word| !word.is_empty())
         .map(|word| {
             let mut characters = word.chars();
-            characters.next().map_or_else(String::new, |first| first.to_uppercase().chain(characters).collect())
+            characters.next().map_or_else(String::new, |first| {
+                first.to_uppercase().chain(characters).collect()
+            })
         })
         .collect::<String>();
-    let name = if name.is_empty() || name.chars().next().is_some_and(|first| first.is_ascii_digit()) { format!("Anchor{name}") } else { name };
+    let name = if name.is_empty()
+        || name
+            .chars()
+            .next()
+            .is_some_and(|first| first.is_ascii_digit())
+    {
+        format!("Anchor{name}")
+    } else {
+        name
+    };
     let quote = |text: &str| serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
     let mut lines = vec![format!("anchor {name} on {kind} {} {{", quote(qualified))];
     lines.push(format!("  meaning {}", quote(&intent.meaning)));
@@ -65,7 +76,15 @@ pub(crate) fn agentscript(title: &str, kind: &str, qualified: &str, intent: &Int
         lines.push(format!("  test {}", quote(test)));
     }
     if intent.mode != Mode::Guidance {
-        lines.push(format!("  {}{}", intent.mode.name(), intent.change_type.as_deref().map(|kind| format!(" change_type {kind}")).unwrap_or_default()));
+        lines.push(format!(
+            "  {}{}",
+            intent.mode.name(),
+            intent
+                .change_type
+                .as_deref()
+                .map(|kind| format!(" change_type {kind}"))
+                .unwrap_or_default()
+        ));
     }
     lines.push("}".into());
     lines.join("\n")
@@ -82,7 +101,12 @@ pub(crate) fn agentscript(title: &str, kind: &str, qualified: &str, intent: &Int
  * Output
     - Result<String, String> the answer, or why it is refused
 */
-pub(crate) fn agent_request(workspace: &crate::governance::workspace::Workspace, session: &str, mode: &str, rest: &[String]) -> Result<String, String> {
+pub(crate) fn agent_request(
+    workspace: &crate::governance::workspace::Workspace,
+    session: &str,
+    mode: &str,
+    rest: &[String],
+) -> Result<String, String> {
     let words = rest.iter().map(String::as_str).collect::<Vec<_>>();
     match words.as_slice() {
         ["suggest", target, "--meaning", meaning] => {

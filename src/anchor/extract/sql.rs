@@ -105,9 +105,7 @@ pub(crate) fn looks_like_sql(text: &str) -> bool {
 pub(crate) fn shape(text: &str, dynamic: bool) -> SqlShape {
     let clean = without_literals(text);
     let words = clean
-        .split(|character: char| {
-            character.is_whitespace() || matches!(character, ',' | ';' | ')')
-        })
+        .split(|character: char| character.is_whitespace() || matches!(character, ',' | ';' | ')'))
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>();
     let operation = words
@@ -126,7 +124,10 @@ pub(crate) fn shape(text: &str, dynamic: bool) -> SqlShape {
         };
         let next = next.trim_start_matches('(');
         if next.contains("${") || next.contains("__DYNAMIC__") {
-            uncertain.push(format!("the table after {} is chosen at run time", word.to_ascii_uppercase()));
+            uncertain.push(format!(
+                "the table after {} is chosen at run time",
+                word.to_ascii_uppercase()
+            ));
             continue;
         }
         if next.is_empty() || NOT_TABLES.contains(&next.to_ascii_uppercase().as_str()) {
@@ -159,7 +160,9 @@ pub(crate) fn shape(text: &str, dynamic: bool) -> SqlShape {
                 positional += 1;
                 parameters.push(format!("?#{positional}"));
             }
-            ':' if chars.get(index + 1).is_some_and(|next| next.is_alphabetic())
+            ':' if chars
+                .get(index + 1)
+                .is_some_and(|next| next.is_alphabetic())
                 && !(index > 0 && chars[index - 1] == ':') =>
             {
                 let mut end = index + 1;
@@ -174,9 +177,15 @@ pub(crate) fn shape(text: &str, dynamic: bool) -> SqlShape {
         }
         index += 1;
     }
-    let dialect = if parameters.iter().any(|parameter| parameter.starts_with('$')) {
+    let dialect = if parameters
+        .iter()
+        .any(|parameter| parameter.starts_with('$'))
+    {
         "postgresql"
-    } else if parameters.iter().any(|parameter| parameter.starts_with(':')) {
+    } else if parameters
+        .iter()
+        .any(|parameter| parameter.starts_with(':'))
+    {
         "named"
     } else {
         "generic"
@@ -282,7 +291,10 @@ pub(crate) fn fingerprint(text: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
         .to_ascii_uppercase();
-    digest("anchor/sql/v1", &[normalized.trim_end_matches(';').as_bytes()])
+    digest(
+        "anchor/sql/v1",
+        &[normalized.trim_end_matches(';').as_bytes()],
+    )
 }
 
 /** The adapter for standalone .sql files
@@ -334,7 +346,9 @@ impl Adapter for Sql {
         while index < bytes.len() {
             let byte = bytes[index];
             if !in_string && byte == b'-' && bytes.get(index + 1) == Some(&b'-') {
-                let end = text[index..].find('\n').map_or(text.len(), |offset| index + offset);
+                let end = text[index..]
+                    .find('\n')
+                    .map_or(text.len(), |offset| index + offset);
                 let comment = text[index + 2..end].trim();
                 if let Some(name) = comment.strip_prefix("name:") {
                     pending_name = name.split_whitespace().next().map(str::to_string);
@@ -351,7 +365,16 @@ impl Adapter for Sql {
             if !in_string && byte == b';' {
                 if let Some(begin) = statement_start.take() {
                     number += 1;
-                    push_statement(&mut extraction, path, text, begin, index + 1, number, pending_name.take(), &line_of);
+                    push_statement(
+                        &mut extraction,
+                        path,
+                        text,
+                        begin,
+                        index + 1,
+                        number,
+                        pending_name.take(),
+                        &line_of,
+                    );
                 }
                 start = index + 1;
             }
@@ -360,7 +383,16 @@ impl Adapter for Sql {
         if let Some(begin) = statement_start {
             if !text[begin..].trim().is_empty() {
                 number += 1;
-                push_statement(&mut extraction, path, text, begin, text.len(), number, pending_name.take(), &line_of);
+                push_statement(
+                    &mut extraction,
+                    path,
+                    text,
+                    begin,
+                    text.len(),
+                    number,
+                    pending_name.take(),
+                    &line_of,
+                );
             }
         }
         let _ = start;
@@ -471,7 +503,10 @@ mod tests {
         assert_eq!(file.entities.len(), 2);
         assert_eq!(file.entities[0].qualified, "GetTicket");
         assert_eq!(file.entities[1].qualified, "statement_2");
-        assert_eq!((file.entities[1].start_line, file.entities[1].end_line), (4, 4));
+        assert_eq!(
+            (file.entities[1].start_line, file.entities[1].end_line),
+            (4, 4)
+        );
         assert!(file.entities[1]
             .facts
             .iter()

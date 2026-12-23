@@ -106,9 +106,22 @@ pub(crate) fn reason(code: &'static str, message: impl Into<String>) -> Reason {
  * Output
     - bool the locator moved
 */
-fn compare(binding: &Binding, carry: &[Carry], entity: &Entity, index: &Index, moved_file: bool, reasons: &mut Vec<Reason>) -> bool {
+fn compare(
+    binding: &Binding,
+    carry: &[Carry],
+    entity: &Entity,
+    index: &Index,
+    moved_file: bool,
+    reasons: &mut Vec<Reason>,
+) -> bool {
     if entity.signature != binding.signature || entity.overloads != binding.overloads {
-        reasons.push(reason("SIGNATURE_CHANGED", format!("the signature changed from '{}' to '{}'", binding.signature, entity.signature)));
+        reasons.push(reason(
+            "SIGNATURE_CHANGED",
+            format!(
+                "the signature changed from '{}' to '{}'",
+                binding.signature, entity.signature
+            ),
+        ));
     }
     if entity.syntax_fingerprint != binding.syntax_fingerprint {
         reasons.push(reason("BODY_CHANGED", "the code changed since the review (its syntax fingerprint differs), so the reviewed meaning may no longer hold"));
@@ -116,25 +129,60 @@ fn compare(binding: &Binding, carry: &[Carry], entity: &Entity, index: &Index, m
         reasons.push(reason("FORMAT_NOT_CARRIED", "only the formatting changed, but the reviewer did not allow formatting changes to keep the review"));
     }
     if entity.enclosing != binding.enclosing {
-        reasons.push(reason("SCOPE_CHANGED", format!("the enclosing scope changed from {:?} to {:?}", binding.enclosing, entity.enclosing)));
+        reasons.push(reason(
+            "SCOPE_CHANGED",
+            format!(
+                "the enclosing scope changed from {:?} to {:?}",
+                binding.enclosing, entity.enclosing
+            ),
+        ));
     }
     if entity.analyzer != binding.analyzer {
-        reasons.push(reason("ANALYZER_CHANGED", format!("the entity was reviewed with {} and is read with {} now; review it again", binding.analyzer, entity.analyzer)));
+        reasons.push(reason(
+            "ANALYZER_CHANGED",
+            format!(
+                "the entity was reviewed with {} and is read with {} now; review it again",
+                binding.analyzer, entity.analyzer
+            ),
+        ));
     }
     for linked in &binding.linked {
         let found = index
             .entities
             .iter()
-            .filter(|candidate| candidate.kind == linked.kind && candidate.qualified == linked.qualified)
+            .filter(|candidate| {
+                candidate.kind == linked.kind && candidate.qualified == linked.qualified
+            })
             .collect::<Vec<_>>();
-        let same_file = found.iter().find(|candidate| candidate.path == linked.path).copied();
-        match same_file.or(if found.len() == 1 { Some(found[0]) } else { None }) {
+        let same_file = found
+            .iter()
+            .find(|candidate| candidate.path == linked.path)
+            .copied();
+        match same_file.or(if found.len() == 1 {
+            Some(found[0])
+        } else {
+            None
+        }) {
             Some(candidate) if candidate.syntax_fingerprint == linked.syntax_fingerprint => {}
-            Some(_) => reasons.push(reason("DEPENDENCY_CHANGED", format!("{} changed, and the reviewed meaning depends on it", linked.qualified))),
-            None => reasons.push(reason("DEPENDENCY_MISSING", format!("{} is no longer found, and the reviewed meaning depends on it", linked.qualified))),
+            Some(_) => reasons.push(reason(
+                "DEPENDENCY_CHANGED",
+                format!(
+                    "{} changed, and the reviewed meaning depends on it",
+                    linked.qualified
+                ),
+            )),
+            None => reasons.push(reason(
+                "DEPENDENCY_MISSING",
+                format!(
+                    "{} is no longer found, and the reviewed meaning depends on it",
+                    linked.qualified
+                ),
+            )),
         }
     }
-    let moved = entity.path != binding.locator.path || entity.start_line != binding.locator.start_line || entity.end_line != binding.locator.end_line;
+    let moved = entity.path != binding.locator.path
+        || entity.start_line != binding.locator.start_line
+        || entity.end_line != binding.locator.end_line;
     if moved && !moved_file && !carry.contains(&Carry::LineShift) {
         reasons.push(reason("LINE_SHIFT_NOT_CARRIED", "the entity moved within its file, but the reviewer did not allow line shifts to keep the review"));
     }
@@ -166,29 +214,56 @@ pub(crate) fn resolve<'a>(binding: &Binding, carry: &[Carry], index: &'a Index) 
             locator_moved: false,
         };
     }
-    let same = |entity: &&Entity| entity.kind == binding.kind && entity.qualified == binding.qualified;
-    let identical = |entity: &&Entity| same(entity) && entity.signature == binding.signature && entity.syntax_fingerprint == binding.syntax_fingerprint;
+    let same =
+        |entity: &&Entity| entity.kind == binding.kind && entity.qualified == binding.qualified;
+    let identical = |entity: &&Entity| {
+        same(entity)
+            && entity.signature == binding.signature
+            && entity.syntax_fingerprint == binding.syntax_fingerprint
+    };
     // 1. Where it was bound: same file (module), kind, qualified name, and overload
     let here = index
         .entities
         .iter()
         .filter(|entity| entity.module == binding.module && same(entity))
         .collect::<Vec<_>>();
-    let exact = here.iter().filter(|entity| entity.overload == binding.overload).copied().collect::<Vec<_>>();
+    let exact = here
+        .iter()
+        .filter(|entity| entity.overload == binding.overload)
+        .copied()
+        .collect::<Vec<_>>();
     if let [entity] = exact.as_slice() {
         let moved = compare(binding, carry, entity, index, false, &mut reasons);
         let copies = index
             .entities
             .iter()
-            .filter(|other| other.key() != entity.key() && other.syntax_fingerprint == binding.syntax_fingerprint && same(other))
+            .filter(|other| {
+                other.key() != entity.key()
+                    && other.syntax_fingerprint == binding.syntax_fingerprint
+                    && same(other)
+            })
             .collect::<Vec<_>>();
         if !copies.is_empty() {
-            reasons.push(reason("COPY_EXISTS", format!("an identical copy exists in {}; the anchor stays on the original", copies.iter().map(|copy| copy.path.as_str()).collect::<Vec<_>>().join(", "))));
+            reasons.push(reason(
+                "COPY_EXISTS",
+                format!(
+                    "an identical copy exists in {}; the anchor stays on the original",
+                    copies
+                        .iter()
+                        .map(|copy| copy.path.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            ));
         }
         let stale = reasons.iter().any(|reason| reason.code != "COPY_EXISTS");
         return Resolution {
             binding: BindingState::Resolved,
-            review: if stale { ReviewState::Stale } else { ReviewState::Current },
+            review: if stale {
+                ReviewState::Stale
+            } else {
+                ReviewState::Current
+            },
             entity: Some(entity),
             candidates: Vec::new(),
             copies,
@@ -200,12 +275,23 @@ pub(crate) fn resolve<'a>(binding: &Binding, carry: &[Carry], index: &'a Index) 
     let moved = index.entities.iter().filter(identical).collect::<Vec<_>>();
     match moved.as_slice() {
         [entity] => {
-            let locator = compare(binding, carry, entity, index, entity.module != binding.module, &mut reasons);
+            let locator = compare(
+                binding,
+                carry,
+                entity,
+                index,
+                entity.module != binding.module,
+                &mut reasons,
+            );
             reasons.insert(0, reason("VERIFIED_MOVE", format!("the identical entity is now in {} (same kind, name, signature, and syntax fingerprint)", entity.path)));
             let stale = reasons.iter().any(|reason| reason.code != "VERIFIED_MOVE");
             return Resolution {
                 binding: BindingState::Relocated,
-                review: if stale { ReviewState::Stale } else { ReviewState::Current },
+                review: if stale {
+                    ReviewState::Stale
+                } else {
+                    ReviewState::Current
+                },
                 entity: Some(entity),
                 candidates: Vec::new(),
                 copies: Vec::new(),
@@ -228,7 +314,15 @@ pub(crate) fn resolve<'a>(binding: &Binding, carry: &[Carry], index: &'a Index) 
         }
     }
     if exact.len() > 1 || (exact.is_empty() && here.len() > 1) {
-        reasons.push(reason("OVERLOAD_AMBIGUOUS", format!("{} has {} candidates in {}; a person rebinds it", binding.qualified, here.len(), binding.locator.path)));
+        reasons.push(reason(
+            "OVERLOAD_AMBIGUOUS",
+            format!(
+                "{} has {} candidates in {}; a person rebinds it",
+                binding.qualified,
+                here.len(),
+                binding.locator.path
+            ),
+        ));
         return Resolution {
             binding: BindingState::Ambiguous,
             review: ReviewState::Stale,
@@ -243,7 +337,11 @@ pub(crate) fn resolve<'a>(binding: &Binding, carry: &[Carry], index: &'a Index) 
     let mut candidates = index
         .entities
         .iter()
-        .filter(|entity| entity.kind == binding.kind && (entity.shape_fingerprint == binding.shape_fingerprint || entity.qualified == binding.qualified))
+        .filter(|entity| {
+            entity.kind == binding.kind
+                && (entity.shape_fingerprint == binding.shape_fingerprint
+                    || entity.qualified == binding.qualified)
+        })
         .collect::<Vec<_>>();
     candidates.sort_by_key(|entity| entity.key());
     let file_present = index.files.contains_key(&binding.locator.path);

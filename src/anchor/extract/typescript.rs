@@ -25,29 +25,107 @@ use crate::trust::crypto::digest;
 
 /** Words that end an identifier's role as a call target or base */
 const KEYWORDS: &[&str] = &[
-    "if", "for", "while", "switch", "catch", "return", "typeof", "instanceof", "new", "await",
-    "yield", "throw", "do", "else", "case", "function", "class", "const", "let", "var", "in",
-    "of", "delete", "void", "super", "import", "export", "from", "as", "default", "try",
-    "finally", "with", "async", "static", "get", "set", "extends", "implements", "interface",
-    "type", "enum", "public", "private", "protected", "readonly", "declare", "abstract", "true",
-    "false", "null", "undefined", "this",
+    "if",
+    "for",
+    "while",
+    "switch",
+    "catch",
+    "return",
+    "typeof",
+    "instanceof",
+    "new",
+    "await",
+    "yield",
+    "throw",
+    "do",
+    "else",
+    "case",
+    "function",
+    "class",
+    "const",
+    "let",
+    "var",
+    "in",
+    "of",
+    "delete",
+    "void",
+    "super",
+    "import",
+    "export",
+    "from",
+    "as",
+    "default",
+    "try",
+    "finally",
+    "with",
+    "async",
+    "static",
+    "get",
+    "set",
+    "extends",
+    "implements",
+    "interface",
+    "type",
+    "enum",
+    "public",
+    "private",
+    "protected",
+    "readonly",
+    "declare",
+    "abstract",
+    "true",
+    "false",
+    "null",
+    "undefined",
+    "this",
 ];
 
 /** Member modifiers skipped before a class member's name */
 const MODIFIERS: &[&str] = &[
-    "public", "private", "protected", "static", "readonly", "async", "abstract", "override",
-    "declare", "accessor", "export", "default",
+    "public",
+    "private",
+    "protected",
+    "static",
+    "readonly",
+    "async",
+    "abstract",
+    "override",
+    "declare",
+    "accessor",
+    "export",
+    "default",
 ];
 
 /** Method names whose calls are inferred to have side effects (named, not proven) */
 const EFFECTFUL: &[&str] = &[
-    "query", "execute", "exec", "insert", "update", "delete", "save", "emit", "send", "publish",
-    "write", "writeFile", "fetch", "post", "put", "patch", "remove", "destroy", "create",
-    "enqueue", "dispatch", "notify",
+    "query",
+    "execute",
+    "exec",
+    "insert",
+    "update",
+    "delete",
+    "save",
+    "emit",
+    "send",
+    "publish",
+    "write",
+    "writeFile",
+    "fetch",
+    "post",
+    "put",
+    "patch",
+    "remove",
+    "destroy",
+    "create",
+    "enqueue",
+    "dispatch",
+    "notify",
 ];
 
 /** HTTP verbs of route registrations */
-const VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "options", "head", "all"];
+const VERBS: &[&str] = &[
+    "get", "post", "put", "patch", "delete", "options", "head", "all",
+];
 
 /** The TypeScript and JavaScript adapter
  * Fields
@@ -108,11 +186,16 @@ impl Adapter for TypeScript {
         }
         let mut entities = parser.entities;
         entities.sort_by(|left, right| {
-            (left.start_byte, std::cmp::Reverse(left.end_byte), left.qualified.clone()).cmp(&(
-                right.start_byte,
-                std::cmp::Reverse(right.end_byte),
-                right.qualified.clone(),
-            ))
+            (
+                left.start_byte,
+                std::cmp::Reverse(left.end_byte),
+                left.qualified.clone(),
+            )
+                .cmp(&(
+                    right.start_byte,
+                    std::cmp::Reverse(right.end_byte),
+                    right.qualified.clone(),
+                ))
         });
         Extraction {
             entities,
@@ -264,7 +347,8 @@ impl<'a> Parser<'a> {
         - bool
     */
     fn ident(&self, index: usize) -> bool {
-        self.at(index).is_some_and(|token| token.kind == Kind::Ident)
+        self.at(index)
+            .is_some_and(|token| token.kind == Kind::Ident)
     }
 
     /** Skip a balanced generic parameter list '<...>' starting at an index
@@ -306,13 +390,67 @@ impl<'a> Parser<'a> {
     */
     fn expression_end(&self, start: usize, limit: usize, at_comma: bool) -> usize {
         const CONTINUES_AFTER: &[&str] = &[
-            "=", "=>", ",", ".", "?.", "(", "[", "{", "?", ":", "+", "-", "*", "/", "%", "&&",
-            "||", "??", "|", "&", "<", ">", "<=", ">=", "==", "===", "!=", "!==", "!", "new",
-            "return", "await", "typeof", "in", "of", "instanceof", "extends", "as",
+            "=",
+            "=>",
+            ",",
+            ".",
+            "?.",
+            "(",
+            "[",
+            "{",
+            "?",
+            ":",
+            "+",
+            "-",
+            "*",
+            "/",
+            "%",
+            "&&",
+            "||",
+            "??",
+            "|",
+            "&",
+            "<",
+            ">",
+            "<=",
+            ">=",
+            "==",
+            "===",
+            "!=",
+            "!==",
+            "!",
+            "new",
+            "return",
+            "await",
+            "typeof",
+            "in",
+            "of",
+            "instanceof",
+            "extends",
+            "as",
         ];
         const CONTINUES_BEFORE: &[&str] = &[
-            ".", "?.", "?", ":", "+", "-", "*", "/", "&&", "||", "??", "=>", ")", "]", "}", "|",
-            "&", "=", "as", "instanceof", "in",
+            ".",
+            "?.",
+            "?",
+            ":",
+            "+",
+            "-",
+            "*",
+            "/",
+            "&&",
+            "||",
+            "??",
+            "=>",
+            ")",
+            "]",
+            "}",
+            "|",
+            "&",
+            "=",
+            "as",
+            "instanceof",
+            "in",
         ];
         let mut cursor = start;
         while cursor < limit {
@@ -407,7 +545,9 @@ impl<'a> Parser<'a> {
                     "<" | "(" | "[" => depth += 1,
                     ">" | ")" | "]" => depth -= 1,
                     ">>" => depth -= 2,
-                    "{" if depth == 0 && !self.is(cursor - 1, ":") && !self.is(cursor - 1, "|") => break,
+                    "{" if depth == 0 && !self.is(cursor - 1, ":") && !self.is(cursor - 1, "|") => {
+                        break
+                    }
                     "{" => {
                         if let Some(end) = self.partner[cursor] {
                             cursor = end;
@@ -451,7 +591,11 @@ impl<'a> Parser<'a> {
             });
         }
         // A bodiless declaration (TypeScript overload or abstract/interface member)
-        let end = if self.is(cursor, ";") { cursor } else { cursor.saturating_sub(1) };
+        let end = if self.is(cursor, ";") {
+            cursor
+        } else {
+            cursor.saturating_sub(1)
+        };
         Some(Callable {
             params,
             params_text,
@@ -482,7 +626,10 @@ impl<'a> Parser<'a> {
                 cursor += 1;
             }
             cursor = self.skip_generics(cursor);
-            return self.is(cursor, "(").then(|| self.callable(cursor, false, limit)).flatten();
+            return self
+                .is(cursor, "(")
+                .then(|| self.callable(cursor, false, limit))
+                .flatten();
         }
         cursor = self.skip_generics(cursor);
         if self.is(cursor, "(") {
@@ -496,7 +643,10 @@ impl<'a> Parser<'a> {
                 let end = self.partner[body_start]?;
                 (Some((body_start, end)), end)
             } else {
-                let end = self.expression_end(body_start, limit, true).max(body_start + 1) - 1;
+                let end = self
+                    .expression_end(body_start, limit, true)
+                    .max(body_start + 1)
+                    - 1;
                 (Some((body_start, end)), end)
             };
             return Some(Callable {
@@ -537,14 +687,21 @@ impl<'a> Parser<'a> {
         params: Vec<String>,
         facts: Vec<Fact>,
     ) -> usize {
-        let qualified = container.map_or_else(|| name.to_string(), |owner| format!("{owner}.{name}"));
-        let ordinal = self.ordinals.entry(format!("{}#{qualified}", kind.name())).or_insert(0);
+        let qualified =
+            container.map_or_else(|| name.to_string(), |owner| format!("{owner}.{name}"));
+        let ordinal = self
+            .ordinals
+            .entry(format!("{}#{qualified}", kind.name()))
+            .or_insert(0);
         let overload = *ordinal;
         *ordinal += 1;
         let span = &self.tokens[first..=last.min(self.tokens.len() - 1)];
         let start_byte = span.first().map_or(0, |token| token.start);
         let end_byte = span.last().map_or(0, |token| token.end);
-        let overloads = self.pending_overloads.remove(&qualified).unwrap_or_default();
+        let overloads = self
+            .pending_overloads
+            .remove(&qualified)
+            .unwrap_or_default();
         self.entities.push(Entity {
             language: language_of(self.path),
             kind,
@@ -603,10 +760,17 @@ impl<'a> Parser<'a> {
         let signature = format!(
             "{prefix}{name}{}{}",
             callable.params_text,
-            callable.returns.as_deref().map(|returns| format!(": {returns}")).unwrap_or_default()
+            callable
+                .returns
+                .as_deref()
+                .map(|returns| format!(": {returns}"))
+                .unwrap_or_default()
         );
         let Some((body_start, body_end)) = callable.body else {
-            self.pending_overloads.entry(qualified).or_default().push(signature);
+            self.pending_overloads
+                .entry(qualified)
+                .or_default()
+                .push(signature);
             return;
         };
         let mut facts = Vec::new();
@@ -694,14 +858,17 @@ impl<'a> Parser<'a> {
                 break;
             }
             let next = match token.text.as_str() {
-                "function" if token.kind == Kind::Ident => self.function_declaration(first, cursor, limit, container),
+                "function" if token.kind == Kind::Ident => {
+                    self.function_declaration(first, cursor, limit, container)
+                }
                 "class" if token.kind == Kind::Ident => self.class(first, cursor, None, container),
                 "interface" if token.kind == Kind::Ident && self.ident(cursor + 1) => {
                     self.interface(first, cursor, container)
                 }
-                "type" if token.kind == Kind::Ident
-                    && self.ident(cursor + 1)
-                    && self.is(self.skip_generics(cursor + 2), "=") =>
+                "type"
+                    if token.kind == Kind::Ident
+                        && self.ident(cursor + 1)
+                        && self.is(self.skip_generics(cursor + 2), "=") =>
                 {
                     self.type_alias(first, cursor, limit, container)
                 }
@@ -729,7 +896,13 @@ impl<'a> Parser<'a> {
      * Output
         - usize index after the declaration
     */
-    fn function_declaration(&mut self, first: usize, keyword: usize, limit: usize, container: &Container) -> usize {
+    fn function_declaration(
+        &mut self,
+        first: usize,
+        keyword: usize,
+        limit: usize,
+        container: &Container,
+    ) -> usize {
         let mut cursor = keyword + 1;
         if self.is(cursor, "*") {
             cursor += 1;
@@ -745,7 +918,14 @@ impl<'a> Parser<'a> {
         match self.callable(cursor, false, limit) {
             Some(callable) => {
                 let end = callable.end;
-                self.function(EntityKind::Function, name_index, first, container, callable, "");
+                self.function(
+                    EntityKind::Function,
+                    name_index,
+                    first,
+                    container,
+                    callable,
+                    "",
+                );
                 end + 1
             }
             None => keyword + 1,
@@ -761,7 +941,13 @@ impl<'a> Parser<'a> {
      * Output
         - usize index after the class
     */
-    fn class(&mut self, first: usize, keyword: usize, given: Option<(String, usize)>, container: &Container) -> usize {
+    fn class(
+        &mut self,
+        first: usize,
+        keyword: usize,
+        given: Option<(String, usize)>,
+        container: &Container,
+    ) -> usize {
         let mut cursor = keyword + 1;
         let (name, name_index) = match given {
             Some(given) => given,
@@ -881,7 +1067,14 @@ impl<'a> Parser<'a> {
                 match self.callable(cursor, false, limit) {
                     Some(callable) => {
                         let end = callable.end;
-                        self.function(EntityKind::Method, name_index, first, &container, callable, &prefix);
+                        self.function(
+                            EntityKind::Method,
+                            name_index,
+                            first,
+                            &container,
+                            callable,
+                            &prefix,
+                        );
                         cursor = end + 1;
                     }
                     None => cursor += 1,
@@ -897,19 +1090,44 @@ impl<'a> Parser<'a> {
                     value_start = Some(scan + 1);
                     break;
                 }
-                scan = self.partner[scan].filter(|close| *close > scan && *close < end).map_or(scan + 1, |close| close + 1);
+                scan = self.partner[scan]
+                    .filter(|close| *close > scan && *close < end)
+                    .map_or(scan + 1, |close| close + 1);
             }
-            if let Some(callable) = value_start.and_then(|value| self.function_value(value, limit)) {
+            if let Some(callable) = value_start.and_then(|value| self.function_value(value, limit))
+            {
                 let last = callable.end;
-                self.function(EntityKind::Method, name_index, first, &container, callable, &prefix);
+                self.function(
+                    EntityKind::Method,
+                    name_index,
+                    first,
+                    &container,
+                    callable,
+                    &prefix,
+                );
                 cursor = last + 1;
                 continue;
             }
             let last = end.saturating_sub(1).max(name_index);
             let name = token.text.trim_matches(['"', '\'']).to_string();
-            let signature = squeeze(&self.text[self.tokens[name_index].start..self.tokens[last].end]);
-            let signature = signature.split(" = ").next().unwrap_or(&signature).to_string();
-            self.push(EntityKind::Property, &name, Some(class), first, last, Some(name_index), signature, Vec::new(), Vec::new());
+            let signature =
+                squeeze(&self.text[self.tokens[name_index].start..self.tokens[last].end]);
+            let signature = signature
+                .split(" = ")
+                .next()
+                .unwrap_or(&signature)
+                .to_string();
+            self.push(
+                EntityKind::Property,
+                &name,
+                Some(class),
+                first,
+                last,
+                Some(name_index),
+                signature,
+                Vec::new(),
+                Vec::new(),
+            );
             cursor = end + 1;
         }
     }
@@ -933,8 +1151,20 @@ impl<'a> Parser<'a> {
         };
         let name = self.tokens[name_index].text.clone();
         let header = squeeze(&self.text[self.tokens[keyword].start..self.tokens[cursor].start]);
-        self.push(EntityKind::Object, &name, container.prefix(), first, close, Some(name_index), header, Vec::new(), Vec::new());
-        let qualified = container.prefix().map_or_else(|| name.clone(), |owner| format!("{owner}.{name}"));
+        self.push(
+            EntityKind::Object,
+            &name,
+            container.prefix(),
+            first,
+            close,
+            Some(name_index),
+            header,
+            Vec::new(),
+            Vec::new(),
+        );
+        let qualified = container
+            .prefix()
+            .map_or_else(|| name.clone(), |owner| format!("{owner}.{name}"));
         self.type_members(cursor + 1, close, &qualified);
         close + 1
     }
@@ -948,7 +1178,13 @@ impl<'a> Parser<'a> {
      * Output
         - usize index after it
     */
-    fn type_alias(&mut self, first: usize, keyword: usize, limit: usize, container: &Container) -> usize {
+    fn type_alias(
+        &mut self,
+        first: usize,
+        keyword: usize,
+        limit: usize,
+        container: &Container,
+    ) -> usize {
         let name_index = keyword + 1;
         let equals = self.skip_generics(keyword + 2);
         if !self.is(equals + 1, "{") {
@@ -959,8 +1195,20 @@ impl<'a> Parser<'a> {
         };
         let name = self.tokens[name_index].text.clone();
         let header = squeeze(&self.text[self.tokens[keyword].start..self.tokens[equals].end]);
-        self.push(EntityKind::Object, &name, container.prefix(), first, close, Some(name_index), header, Vec::new(), Vec::new());
-        let qualified = container.prefix().map_or_else(|| name.clone(), |owner| format!("{owner}.{name}"));
+        self.push(
+            EntityKind::Object,
+            &name,
+            container.prefix(),
+            first,
+            close,
+            Some(name_index),
+            header,
+            Vec::new(),
+            Vec::new(),
+        );
+        let qualified = container
+            .prefix()
+            .map_or_else(|| name.clone(), |owner| format!("{owner}.{name}"));
         self.type_members(equals + 2, close, &qualified);
         close + 1
     }
@@ -994,9 +1242,24 @@ impl<'a> Parser<'a> {
             }
             let end = self.expression_end(cursor, limit, true);
             let last = end.saturating_sub(1).max(name_index);
-            let signature = squeeze(&self.text[self.tokens[name_index].start..self.tokens[last].end]);
-            let kind = if self.is(cursor, "(") { EntityKind::Method } else { EntityKind::Property };
-            self.push(kind, &name, Some(owner), name_index, last, Some(name_index), signature, Vec::new(), Vec::new());
+            let signature =
+                squeeze(&self.text[self.tokens[name_index].start..self.tokens[last].end]);
+            let kind = if self.is(cursor, "(") {
+                EntityKind::Method
+            } else {
+                EntityKind::Property
+            };
+            self.push(
+                kind,
+                &name,
+                Some(owner),
+                name_index,
+                last,
+                Some(name_index),
+                signature,
+                Vec::new(),
+                Vec::new(),
+            );
             if self.is(cursor, ":") && self.is(cursor + 1, "{") {
                 if let Some(close) = self.partner[cursor + 1] {
                     self.type_members(cursor + 2, close, &format!("{owner}.{name}"));
@@ -1016,7 +1279,13 @@ impl<'a> Parser<'a> {
      * Output
         - usize index after the statement
     */
-    fn variable(&mut self, first: usize, keyword: usize, limit: usize, container: &Container) -> usize {
+    fn variable(
+        &mut self,
+        first: usize,
+        keyword: usize,
+        limit: usize,
+        container: &Container,
+    ) -> usize {
         let name_index = keyword + 1;
         let end = self.expression_end(name_index, limit, false);
         if !self.ident(name_index) {
@@ -1025,7 +1294,9 @@ impl<'a> Parser<'a> {
         let name = self.tokens[name_index].text.clone();
         let mut equals = name_index + 1;
         while equals < end && !self.is(equals, "=") {
-            equals = self.partner[equals].filter(|close| *close > equals && *close < end).map_or(equals + 1, |close| close + 1);
+            equals = self.partner[equals]
+                .filter(|close| *close > equals && *close < end)
+                .map_or(equals + 1, |close| close + 1);
         }
         if equals >= end {
             return end + 1;
@@ -1033,21 +1304,43 @@ impl<'a> Parser<'a> {
         let value = equals + 1;
         if let Some(callable) = self.function_value(value, limit) {
             let last = callable.end;
-            self.function(EntityKind::Function, name_index, first, container, callable, "");
+            self.function(
+                EntityKind::Function,
+                name_index,
+                first,
+                container,
+                callable,
+                "",
+            );
             return self.expression_end(last + 1, limit, false).max(last + 1) + 1;
         }
         if self.is(value, "class") {
             return self.class(first, value, Some((name.clone(), name_index)), container);
         }
         // express(), Router(), express.Router()
-        let call = (value..end).map(|index| self.tokens[index].text.as_str()).collect::<Vec<_>>();
-        if matches!(call.as_slice(), ["express", "(", ")"] | ["Router", "(", ")"] | ["express", ".", "Router", "(", ")"]) {
+        let call = (value..end)
+            .map(|index| self.tokens[index].text.as_str())
+            .collect::<Vec<_>>();
+        if matches!(
+            call.as_slice(),
+            ["express", "(", ")"] | ["Router", "(", ")"] | ["express", ".", "Router", "(", ")"]
+        ) {
             self.routers.insert(name);
             return end + 1;
         }
         if self.is(value, "{") && *container == Container::Module {
             if let Some(close) = self.partner[value] {
-                self.push(EntityKind::Object, &name, None, first, close, Some(name_index), format!("const {name}"), Vec::new(), Vec::new());
+                self.push(
+                    EntityKind::Object,
+                    &name,
+                    None,
+                    first,
+                    close,
+                    Some(name_index),
+                    format!("const {name}"),
+                    Vec::new(),
+                    Vec::new(),
+                );
                 self.object_members(value + 1, close, &name);
             }
         }
@@ -1078,7 +1371,10 @@ impl<'a> Parser<'a> {
             let first = cursor;
             let mut prefix = String::new();
             if (self.is(cursor, "async") || self.is(cursor, "get") || self.is(cursor, "set"))
-                && matches!(self.at(cursor + 1).map(|token| token.kind), Some(Kind::Ident | Kind::Str))
+                && matches!(
+                    self.at(cursor + 1).map(|token| token.kind),
+                    Some(Kind::Ident | Kind::Str)
+                )
             {
                 prefix = format!("{} ", self.tokens[cursor].text);
                 cursor += 1;
@@ -1098,7 +1394,14 @@ impl<'a> Parser<'a> {
                 match self.callable(cursor, false, limit) {
                     Some(callable) => {
                         let end = callable.end;
-                        self.function(EntityKind::Method, name_index, first, &container, callable, &prefix);
+                        self.function(
+                            EntityKind::Method,
+                            name_index,
+                            first,
+                            &container,
+                            callable,
+                            &prefix,
+                        );
                         cursor = end + 1;
                     }
                     None => cursor += 1,
@@ -1107,21 +1410,42 @@ impl<'a> Parser<'a> {
             }
             if !self.is(cursor, ":") {
                 // Shorthand property
-                self.push(EntityKind::Property, &name, Some(owner), name_index, name_index, Some(name_index), name.clone(), Vec::new(), Vec::new());
+                self.push(
+                    EntityKind::Property,
+                    &name,
+                    Some(owner),
+                    name_index,
+                    name_index,
+                    Some(name_index),
+                    name.clone(),
+                    Vec::new(),
+                    Vec::new(),
+                );
                 cursor += 1;
                 continue;
             }
             let value = cursor + 1;
             if let Some(callable) = self.function_value(value, limit) {
                 let end = callable.end;
-                self.function(EntityKind::Method, name_index, first, &container, callable, &prefix);
+                self.function(
+                    EntityKind::Method,
+                    name_index,
+                    first,
+                    &container,
+                    callable,
+                    &prefix,
+                );
                 cursor = self.expression_end(end + 1, limit, true).max(end + 1) + 1;
                 continue;
             }
             let end = self.expression_end(value, limit, true);
             let last = end.saturating_sub(1).max(name_index);
             let nested = self.is(value, "{").then(|| self.partner[value]).flatten();
-            let signature = if nested.is_some() { format!("{name}: {{...}}") } else { name.clone() };
+            let signature = if nested.is_some() {
+                format!("{name}: {{...}}")
+            } else {
+                name.clone()
+            };
             let mut facts = Vec::new();
             if nested.is_none() && value < end {
                 // Literal values are never kept: only what kind of value it is, or the names it
@@ -1134,7 +1458,17 @@ impl<'a> Parser<'a> {
                     note: None,
                 });
             }
-            self.push(EntityKind::Property, &name, Some(owner), name_index, last, Some(name_index), signature, Vec::new(), facts);
+            self.push(
+                EntityKind::Property,
+                &name,
+                Some(owner),
+                name_index,
+                last,
+                Some(name_index),
+                signature,
+                Vec::new(),
+                facts,
+            );
             if let Some(close) = nested {
                 self.object_members(value + 1, close, &format!("{owner}.{name}"));
             }
@@ -1182,12 +1516,21 @@ impl<'a> Parser<'a> {
     fn body_facts(&self, params: &[String], start: usize, end: usize) -> Vec<Fact> {
         let mut facts: Vec<Fact> = Vec::new();
         let mut seen = BTreeSet::new();
-        let mut add = |facts: &mut Vec<Fact>, kind: &str, value: String, line: usize, resolution: Resolution, note: Option<&str>| {
+        let mut add = |facts: &mut Vec<Fact>,
+                       kind: &str,
+                       value: String,
+                       line: usize,
+                       resolution: Resolution,
+                       note: Option<&str>| {
             if seen.insert((kind.to_string(), value.clone())) {
                 facts.push(Fact {
                     kind: kind.into(),
                     value,
-                    span: Span { path: self.path.into(), start_line: line, end_line: line },
+                    span: Span {
+                        path: self.path.into(),
+                        start_line: line,
+                        end_line: line,
+                    },
                     resolution,
                     note: note.map(str::to_string),
                 });
@@ -1233,14 +1576,26 @@ impl<'a> Parser<'a> {
             if token.is("(") {
                 if let Some(close) = self.partner[cursor] {
                     let arrow = self.is(close + 1, "=>");
-                    let function = cursor > 0 && (self.is(cursor - 1, "function") || (self.ident(cursor - 1) && cursor > 1 && self.is(cursor - 2, "function")));
+                    let function = cursor > 0
+                        && (self.is(cursor - 1, "function")
+                            || (self.ident(cursor - 1)
+                                && cursor > 1
+                                && self.is(cursor - 2, "function")));
                     let catch = cursor > 0 && self.is(cursor - 1, "catch");
                     if arrow || function || catch {
                         let body_end = if arrow {
-                            if self.is(close + 2, "{") { self.partner[close + 2].unwrap_or(end) } else { self.expression_end(close + 2, end + 1, true) }
+                            if self.is(close + 2, "{") {
+                                self.partner[close + 2].unwrap_or(end)
+                            } else {
+                                self.expression_end(close + 2, end + 1, true)
+                            }
                         } else {
                             let open = close + 1;
-                            if self.is(open, "{") { self.partner[open].unwrap_or(end) } else { end }
+                            if self.is(open, "{") {
+                                self.partner[open].unwrap_or(end)
+                            } else {
+                                end
+                            }
                         };
                         if let Some((names, _, _)) = self.params(cursor) {
                             scopes.push((body_end, names.into_iter().collect()));
@@ -1248,12 +1603,22 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
-            if self.ident(cursor) && self.is(cursor + 1, "=>") && !(cursor > 0 && self.is(cursor - 1, ".")) {
-                let body_end = if self.is(cursor + 2, "{") { self.partner[cursor + 2].unwrap_or(end) } else { self.expression_end(cursor + 2, end + 1, true) };
+            if self.ident(cursor)
+                && self.is(cursor + 1, "=>")
+                && !(cursor > 0 && self.is(cursor - 1, "."))
+            {
+                let body_end = if self.is(cursor + 2, "{") {
+                    self.partner[cursor + 2].unwrap_or(end)
+                } else {
+                    self.expression_end(cursor + 2, end + 1, true)
+                };
                 scopes.push((body_end, BTreeSet::from([token.text.clone()])));
             }
             let after_dot = cursor > 0 && (self.is(cursor - 1, ".") || self.is(cursor - 1, "?."));
-            if token.kind == Kind::Ident && !after_dot && (self.is(cursor + 1, ".") || self.is(cursor + 1, "?.")) {
+            if token.kind == Kind::Ident
+                && !after_dot
+                && (self.is(cursor + 1, ".") || self.is(cursor + 1, "?."))
+            {
                 // A member chain: base.a.b
                 let mut chain = vec![token.text.clone()];
                 let mut last = cursor;
@@ -1264,24 +1629,76 @@ impl<'a> Parser<'a> {
                 let base = token.text.as_str();
                 let is_param = params.iter().any(|param| param == base) && !shadowed(&scopes, base);
                 let is_this = base == "this";
-                let display = if is_this { chain[1..].join(".") } else { chain.join(".") };
+                let display = if is_this {
+                    chain[1..].join(".")
+                } else {
+                    chain.join(".")
+                };
                 let line = token.line;
                 if chain.len() > 1 {
                     if self.is(last + 1, "(") {
-                        add(&mut facts, "calls", display.clone(), line, Resolution::Resolved, None);
+                        add(
+                            &mut facts,
+                            "calls",
+                            display.clone(),
+                            line,
+                            Resolution::Resolved,
+                            None,
+                        );
                         let method = chain.last().map(String::as_str).unwrap_or_default();
                         if EFFECTFUL.contains(&method) {
-                            add(&mut facts, "side_effect", format!("calls {display}"), line, Resolution::Partial, Some("inferred from the callee's name, not proven"));
+                            add(
+                                &mut facts,
+                                "side_effect",
+                                format!("calls {display}"),
+                                line,
+                                Resolution::Partial,
+                                Some("inferred from the callee's name, not proven"),
+                            );
                         }
                     } else if is_param || is_this {
                         let assigned = self.at(last + 1).is_some_and(|next| {
-                            matches!(next.text.as_str(), "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "||=" | "&&=" | "??=" | "++" | "--")
-                        }) || (cursor > 0 && (self.is(cursor - 1, "++") || self.is(cursor - 1, "--")));
+                            matches!(
+                                next.text.as_str(),
+                                "=" | "+="
+                                    | "-="
+                                    | "*="
+                                    | "/="
+                                    | "%="
+                                    | "||="
+                                    | "&&="
+                                    | "??="
+                                    | "++"
+                                    | "--"
+                            )
+                        }) || (cursor > 0
+                            && (self.is(cursor - 1, "++") || self.is(cursor - 1, "--")));
                         if assigned {
-                            add(&mut facts, "writes", display.clone(), line, Resolution::Resolved, None);
-                            add(&mut facts, "side_effect", format!("writes {display}"), line, Resolution::Resolved, None);
+                            add(
+                                &mut facts,
+                                "writes",
+                                display.clone(),
+                                line,
+                                Resolution::Resolved,
+                                None,
+                            );
+                            add(
+                                &mut facts,
+                                "side_effect",
+                                format!("writes {display}"),
+                                line,
+                                Resolution::Resolved,
+                                None,
+                            );
                         } else {
-                            add(&mut facts, "reads", display, line, Resolution::Resolved, None);
+                            add(
+                                &mut facts,
+                                "reads",
+                                display,
+                                line,
+                                Resolution::Resolved,
+                                None,
+                            );
                         }
                     }
                 }
@@ -1294,7 +1711,14 @@ impl<'a> Parser<'a> {
                 && !KEYWORDS.contains(&token.text.as_str())
                 && !(cursor > 0 && self.is(cursor - 1, "function"))
             {
-                add(&mut facts, "calls", token.text.clone(), token.line, Resolution::Resolved, None);
+                add(
+                    &mut facts,
+                    "calls",
+                    token.text.clone(),
+                    token.line,
+                    Resolution::Resolved,
+                    None,
+                );
             }
             cursor += 1;
         }
@@ -1325,19 +1749,39 @@ impl<'a> Parser<'a> {
     fn routes(&mut self) {
         let mut found = Vec::new();
         for index in 0..self.tokens.len() {
-            let Some(receiver) = self.at(index).filter(|token| token.kind == Kind::Ident) else { continue };
+            let Some(receiver) = self.at(index).filter(|token| token.kind == Kind::Ident) else {
+                continue;
+            };
             let lower = receiver.text.to_ascii_lowercase();
-            let router = self.routers.contains(&receiver.text) || lower == "app" || lower.ends_with("router");
+            let router = self.routers.contains(&receiver.text)
+                || lower == "app"
+                || lower.ends_with("router");
             if !router || !self.is(index + 1, ".") || !self.is(index + 3, "(") {
                 continue;
             }
-            let verb = self.tokens.get(index + 2).map(|token| token.text.to_ascii_lowercase()).unwrap_or_default();
+            let verb = self
+                .tokens
+                .get(index + 2)
+                .map(|token| token.text.to_ascii_lowercase())
+                .unwrap_or_default();
             if !VERBS.contains(&verb.as_str()) {
                 continue;
             }
-            let Some(path_token) = self.at(index + 4).filter(|token| matches!(token.kind, Kind::Str | Kind::Template) && !token.dynamic) else { continue };
-            let Some(close) = self.partner[index + 3] else { continue };
-            found.push((index, verb, normalize_route(path_token.literal().unwrap_or_default()), close));
+            let Some(path_token) = self
+                .at(index + 4)
+                .filter(|token| matches!(token.kind, Kind::Str | Kind::Template) && !token.dynamic)
+            else {
+                continue;
+            };
+            let Some(close) = self.partner[index + 3] else {
+                continue;
+            };
+            found.push((
+                index,
+                verb,
+                normalize_route(path_token.literal().unwrap_or_default()),
+                close,
+            ));
         }
         for (index, verb, route, close) in found {
             // Arguments at depth 0 after the path
@@ -1362,14 +1806,25 @@ impl<'a> Parser<'a> {
                 note: None,
             }];
             let handler = arguments.last().and_then(|(first, end)| {
-                let words = (*first..*end).map(|at| self.tokens[at].text.as_str()).collect::<Vec<_>>();
-                let simple = words.iter().enumerate().all(|(position, word)| if position % 2 == 0 { self.ident(first + position) } else { *word == "." });
+                let words = (*first..*end)
+                    .map(|at| self.tokens[at].text.as_str())
+                    .collect::<Vec<_>>();
+                let simple = words.iter().enumerate().all(|(position, word)| {
+                    if position % 2 == 0 {
+                        self.ident(first + position)
+                    } else {
+                        *word == "."
+                    }
+                });
                 simple.then(|| words.concat())
             });
             for (first, end) in arguments.iter().take(arguments.len().saturating_sub(1)) {
                 facts.push(Fact {
                     kind: "middleware".into(),
-                    value: squeeze(&self.text[self.tokens[*first].start..self.tokens[end.saturating_sub(1).max(*first)].end]),
+                    value: squeeze(
+                        &self.text[self.tokens[*first].start
+                            ..self.tokens[end.saturating_sub(1).max(*first)].end],
+                    ),
                     span: self.span(*first, *first),
                     resolution: Resolution::Resolved,
                     note: None,
@@ -1387,7 +1842,11 @@ impl<'a> Parser<'a> {
                     if let Some((first, end)) = arguments.last() {
                         if let Some(callable) = self.function_value(*first, *end) {
                             if let Some((body_start, body_end)) = callable.body {
-                                facts.extend(self.body_facts(&callable.params, body_start, body_end));
+                                facts.extend(self.body_facts(
+                                    &callable.params,
+                                    body_start,
+                                    body_end,
+                                ));
                             }
                         }
                     }
@@ -1400,9 +1859,26 @@ impl<'a> Parser<'a> {
                     });
                 }
             }
-            let last = if self.is(close + 1, ";") { close + 1 } else { close };
-            let signature = format!("{name} -> {}", handler.clone().unwrap_or_else(|| "(inline handler)".into()));
-            let entity = self.push(EntityKind::Endpoint, &name, None, index, last, None, signature, Vec::new(), facts);
+            let last = if self.is(close + 1, ";") {
+                close + 1
+            } else {
+                close
+            };
+            let signature = format!(
+                "{name} -> {}",
+                handler.clone().unwrap_or_else(|| "(inline handler)".into())
+            );
+            let entity = self.push(
+                EntityKind::Endpoint,
+                &name,
+                None,
+                index,
+                last,
+                None,
+                signature,
+                Vec::new(),
+                facts,
+            );
             self.entities[entity].route = Some(Route {
                 verb: verb_upper,
                 route,
@@ -1456,8 +1932,14 @@ impl<'a> Parser<'a> {
                     dynamic = true;
                     cursor += 2;
                     // A member chain or call in the concatenation is one dynamic part
-                    while self.ident(cursor) && (self.is(cursor + 1, ".") || self.is(cursor + 1, "(")) {
-                        cursor = if self.is(cursor + 1, "(") { self.partner[cursor + 1].unwrap_or(cursor + 1) } else { cursor + 2 };
+                    while self.ident(cursor)
+                        && (self.is(cursor + 1, ".") || self.is(cursor + 1, "("))
+                    {
+                        cursor = if self.is(cursor + 1, "(") {
+                            self.partner[cursor + 1].unwrap_or(cursor + 1)
+                        } else {
+                            cursor + 2
+                        };
                     }
                 } else {
                     break;
@@ -1472,11 +1954,19 @@ impl<'a> Parser<'a> {
         let mut ordinals: BTreeMap<String, u32> = BTreeMap::new();
         for (first, last, text, dynamic) in found {
             let offset = self.tokens[first].start;
-            let enclosing = self.enclosing_function(offset).map(|entity| (entity.qualified.clone(), entity.key()));
+            let enclosing = self
+                .enclosing_function(offset)
+                .map(|entity| (entity.qualified.clone(), entity.key()));
             // A constant holding the statement names it
-            let constant = (first >= 2 && self.is(first - 1, "=") && self.ident(first - 2) && first >= 3
-                && matches!(self.tokens[first - 3].text.as_str(), "const" | "let" | "var"))
-                .then(|| self.tokens[first - 2].text.clone());
+            let constant = (first >= 2
+                && self.is(first - 1, "=")
+                && self.ident(first - 2)
+                && first >= 3
+                && matches!(
+                    self.tokens[first - 3].text.as_str(),
+                    "const" | "let" | "var"
+                ))
+            .then(|| self.tokens[first - 2].text.clone());
             let shape = sql::shape(&text, dynamic);
             let span = self.span(first, last);
             let (name, container) = match (&constant, &enclosing) {
@@ -1493,18 +1983,49 @@ impl<'a> Parser<'a> {
                 }
             };
             let facts = sql::facts(&shape, &span);
-            let signature = format!("{} {}({})", shape.operation, if shape.tables.is_empty() { "?".to_string() } else { shape.tables.join(", ") }, shape.parameters.join(", "));
-            let entity = self.push(EntityKind::Query, &name, container.as_deref(), first, last, None, signature, shape.parameters.clone(), facts);
+            let signature = format!(
+                "{} {}({})",
+                shape.operation,
+                if shape.tables.is_empty() {
+                    "?".to_string()
+                } else {
+                    shape.tables.join(", ")
+                },
+                shape.parameters.join(", ")
+            );
+            let entity = self.push(
+                EntityKind::Query,
+                &name,
+                container.as_deref(),
+                first,
+                last,
+                None,
+                signature,
+                shape.parameters.clone(),
+                facts,
+            );
             self.entities[entity].syntax_fingerprint = sql::fingerprint(&text);
             self.entities[entity].shape_fingerprint = sql::fingerprint(&text);
             if let Some((_, key)) = &enclosing {
-                let summary = format!("{} {}", shape.operation, if shape.dynamic && shape.tables.is_empty() { "(composed at run time)".into() } else { shape.tables.join(", ") });
+                let summary = format!(
+                    "{} {}",
+                    shape.operation,
+                    if shape.dynamic && shape.tables.is_empty() {
+                        "(composed at run time)".into()
+                    } else {
+                        shape.tables.join(", ")
+                    }
+                );
                 if let Some(owner) = self.entities.iter_mut().find(|entity| entity.key() == *key) {
                     owner.facts.push(Fact {
                         kind: "queries".into(),
                         value: summary,
                         span: span.clone(),
-                        resolution: if shape.dynamic { Resolution::Partial } else { Resolution::Resolved },
+                        resolution: if shape.dynamic {
+                            Resolution::Partial
+                        } else {
+                            Resolution::Resolved
+                        },
                         note: shape.uncertainty.clone(),
                     });
                 }
@@ -1526,14 +2047,33 @@ impl<'a> Parser<'a> {
         for index in 0..self.tokens.len() {
             describes.retain(|(close, _)| *close > index);
             let token = &self.tokens[index];
-            if token.kind != Kind::Ident || !self.is(index + 1, "(") || (index > 0 && self.is(index - 1, ".")) {
+            if token.kind != Kind::Ident
+                || !self.is(index + 1, "(")
+                || (index > 0 && self.is(index - 1, "."))
+            {
                 continue;
             }
-            let Some(title) = self.at(index + 2).filter(|token| matches!(token.kind, Kind::Str | Kind::Template)).and_then(Token::literal) else { continue };
-            let Some(close) = self.partner[index + 1] else { continue };
+            let Some(title) = self
+                .at(index + 2)
+                .filter(|token| matches!(token.kind, Kind::Str | Kind::Template))
+                .and_then(Token::literal)
+            else {
+                continue;
+            };
+            let Some(close) = self.partner[index + 1] else {
+                continue;
+            };
             match token.text.as_str() {
                 "describe" => describes.push((close, title.to_string())),
-                "it" | "test" => found.push((index, close, title.to_string(), describes.iter().map(|(_, name)| name.clone()).collect::<Vec<_>>())),
+                "it" | "test" => found.push((
+                    index,
+                    close,
+                    title.to_string(),
+                    describes
+                        .iter()
+                        .map(|(_, name)| name.clone())
+                        .collect::<Vec<_>>(),
+                )),
                 _ => {}
             }
         }
@@ -1542,7 +2082,11 @@ impl<'a> Parser<'a> {
             let mut seen = BTreeSet::new();
             for at in index + 3..close {
                 let token = &self.tokens[at];
-                if token.kind == Kind::Ident && self.is(at + 1, "(") && !KEYWORDS.contains(&token.text.as_str()) && seen.insert(token.text.clone()) {
+                if token.kind == Kind::Ident
+                    && self.is(at + 1, "(")
+                    && !KEYWORDS.contains(&token.text.as_str())
+                    && seen.insert(token.text.clone())
+                {
                     facts.push(Fact {
                         kind: "references".into(),
                         value: token.text.clone(),
@@ -1552,9 +2096,27 @@ impl<'a> Parser<'a> {
                     });
                 }
             }
-            let signature = if within.is_empty() { title.clone() } else { format!("{} > {title}", within.join(" > ")) };
-            let last = if self.is(close + 1, ";") { close + 1 } else { close };
-            self.push(EntityKind::Test, &title, None, index, last, None, signature, Vec::new(), facts);
+            let signature = if within.is_empty() {
+                title.clone()
+            } else {
+                format!("{} > {title}", within.join(" > "))
+            };
+            let last = if self.is(close + 1, ";") {
+                close + 1
+            } else {
+                close
+            };
+            self.push(
+                EntityKind::Test,
+                &title,
+                None,
+                index,
+                last,
+                None,
+                signature,
+                Vec::new(),
+                facts,
+            );
         }
     }
 }

@@ -335,8 +335,7 @@ impl State {
         let (skills, skills_digest) = read_store(workspace, SKILLS_FILE, self::skills_digest)?;
         let (bricks, bricks_digest) = read_store(workspace, BRICKS_FILE, self::bricks_digest)?;
         let (flows, flows_digest) = read_store(workspace, FLOWS_FILE, self::flows_digest)?;
-        let (anchors, anchors_digest) =
-            read_store(workspace, ANCHORS_FILE, self::anchors_digest)?;
+        let (anchors, anchors_digest) = read_store(workspace, ANCHORS_FILE, self::anchors_digest)?;
         Ok(Self {
             config: read_json(workspace, "config.json")?,
             checkpoints: read_json(workspace, "checkpoints.json")?,

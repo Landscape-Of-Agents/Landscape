@@ -12,7 +12,10 @@ use serde_json::{json, Value};
 
 use super::extract::{Entity, EntityKind};
 use super::index::Index;
-use super::model::{Binding, Book, Carry, Draft, DraftStatus, Intent, Linked, Locator, Mode, Purpose, Suggestion, Version, DRAFT_FORMAT};
+use super::model::{
+    Binding, Book, Carry, Draft, DraftStatus, Intent, Linked, Locator, Mode, Purpose, Suggestion,
+    Version, DRAFT_FORMAT,
+};
 use crate::governance::workspace::Workspace;
 use crate::platform::files::write_atomic;
 use crate::platform::io_error;
@@ -74,14 +77,22 @@ pub(crate) fn locate<'a>(index: &'a Index, at: &At) -> Result<Vec<&'a Entity>, S
                     format!("{path} is not indexed (unsupported language, ignored, or missing)")
                 })
             } else {
-                Ok(found.into_iter().filter(|entity| entity.kind != EntityKind::Test).collect())
+                Ok(found
+                    .into_iter()
+                    .filter(|entity| entity.kind != EntityKind::Test)
+                    .collect())
             }
         }
         At::Range(path, start, end) => {
             let mut found = index
                 .entities
                 .iter()
-                .filter(|entity| entity.path == *path && entity.start_line <= *start && entity.end_line >= *end && entity.kind != EntityKind::Test)
+                .filter(|entity| {
+                    entity.path == *path
+                        && entity.start_line <= *start
+                        && entity.end_line >= *end
+                        && entity.kind != EntityKind::Test
+                })
                 .collect::<Vec<_>>();
             found.sort_by_key(|entity| (entity.height(), std::cmp::Reverse(entity.start_line)));
             if found.is_empty() {
@@ -93,12 +104,21 @@ pub(crate) fn locate<'a>(index: &'a Index, at: &At) -> Result<Vec<&'a Entity>, S
         At::Symbol(symbol) => {
             let found = index.named(symbol);
             match found.as_slice() {
-                [] => Err(format!("{symbol} matches no entity in the index; give path:Symbol or path:line")),
+                [] => Err(format!(
+                    "{symbol} matches no entity in the index; give path:Symbol or path:line"
+                )),
                 [single] => {
                     let mut crumbs = index.at(&single.path, single.start_line);
-                    crumbs.retain(|entity| entity.start_line <= single.start_line && entity.end_line >= single.end_line);
-                    crumbs.sort_by_key(|entity| (entity.height(), std::cmp::Reverse(entity.start_line)));
-                    if let Some(position) = crumbs.iter().position(|entity| entity.key() == single.key()) {
+                    crumbs.retain(|entity| {
+                        entity.start_line <= single.start_line && entity.end_line >= single.end_line
+                    });
+                    crumbs.sort_by_key(|entity| {
+                        (entity.height(), std::cmp::Reverse(entity.start_line))
+                    });
+                    if let Some(position) = crumbs
+                        .iter()
+                        .position(|entity| entity.key() == single.key())
+                    {
                         crumbs.drain(..position);
                     }
                     Ok(crumbs)
@@ -106,7 +126,10 @@ pub(crate) fn locate<'a>(index: &'a Index, at: &At) -> Result<Vec<&'a Entity>, S
                 many => Err(format!(
                     "{symbol} is ambiguous ({} entities: {}); qualify it as path:{symbol}",
                     many.len(),
-                    many.iter().map(|entity| format!("{}:{}", entity.path, entity.qualified)).collect::<Vec<_>>().join(", ")
+                    many.iter()
+                        .map(|entity| format!("{}:{}", entity.path, entity.qualified))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 )),
             }
         }
@@ -125,15 +148,27 @@ pub(crate) fn linked(entity: &Entity, index: &Index) -> Vec<Linked> {
     let mut found = Vec::new();
     for fact in entity.facts.iter().filter(|fact| fact.kind == "calls") {
         let name = fact.value.rsplit('.').next().unwrap_or(&fact.value);
-        let callable = |candidate: &&Entity| matches!(candidate.kind, EntityKind::Function | EntityKind::Method) && candidate.name == name && candidate.key() != entity.key();
-        let local = index.entities.iter().filter(|candidate| candidate.module == entity.module).filter(callable).collect::<Vec<_>>();
+        let callable = |candidate: &&Entity| {
+            matches!(candidate.kind, EntityKind::Function | EntityKind::Method)
+                && candidate.name == name
+                && candidate.key() != entity.key()
+        };
+        let local = index
+            .entities
+            .iter()
+            .filter(|candidate| candidate.module == entity.module)
+            .filter(callable)
+            .collect::<Vec<_>>();
         let global = index.entities.iter().filter(callable).collect::<Vec<_>>();
         let chosen = match (local.as_slice(), global.as_slice()) {
             ([single], _) | ([], [single]) => Some(*single),
             _ => None,
         };
         if let Some(target) = chosen {
-            if !found.iter().any(|link: &Linked| link.qualified == target.qualified && link.path == target.path) {
+            if !found
+                .iter()
+                .any(|link: &Linked| link.qualified == target.qualified && link.path == target.path)
+            {
                 found.push(Linked {
                     kind: target.kind,
                     qualified: target.qualified.clone(),
@@ -295,7 +330,9 @@ pub(crate) fn all(workspace: &Workspace) -> (Vec<Draft>, Vec<String>) {
     if let Ok(entries) = fs::read_dir(folder(workspace)) {
         for entry in entries.filter_map(Result::ok) {
             let name = entry.file_name().to_string_lossy().to_string();
-            let Some(id) = name.strip_suffix(".json") else { continue };
+            let Some(id) = name.strip_suffix(".json") else {
+                continue;
+            };
             match load(workspace, id) {
                 Ok(Some(draft)) => drafts.push(draft),
                 Ok(None) => {}
@@ -363,7 +400,10 @@ pub(crate) struct NewDraft<'a> {
 */
 pub(crate) fn build(new: NewDraft, previous: Option<Draft>, now: u64) -> Draft {
     let requested_policy = (new.intent.mode != Mode::Guidance).then_some(new.intent.mode);
-    let mut suggestions = previous.as_ref().map(|draft| draft.suggestions.clone()).unwrap_or_default();
+    let mut suggestions = previous
+        .as_ref()
+        .map(|draft| draft.suggestions.clone())
+        .unwrap_or_default();
     suggestions.extend(new.suggestion);
     Draft {
         format: DRAFT_FORMAT.into(),
@@ -401,15 +441,33 @@ pub(crate) fn diff(base: Option<&Version>, draft: &Draft) -> Value {
     let mut binding = Vec::new();
     let before = base.map(|version| serde_json::to_value(&version.binding).unwrap_or(Value::Null));
     let after = serde_json::to_value(&draft.binding).unwrap_or(Value::Null);
-    for field in ["kind", "qualified", "module", "enclosing", "signature", "overload", "syntax_fingerprint", "route", "sql", "linked"] {
-        let old = before.as_ref().map(|value| value[field].clone()).unwrap_or(Value::Null);
+    for field in [
+        "kind",
+        "qualified",
+        "module",
+        "enclosing",
+        "signature",
+        "overload",
+        "syntax_fingerprint",
+        "route",
+        "sql",
+        "linked",
+    ] {
+        let old = before
+            .as_ref()
+            .map(|value| value[field].clone())
+            .unwrap_or(Value::Null);
         let new = after[field].clone();
         if old != new {
             binding.push(json!({"field": field, "before": old, "after": new}));
         }
     }
     for field in ["owner", "flow", "zone", "tests", "title"] {
-        let old = base.map(|version| serde_json::to_value(&version.intent).unwrap_or(Value::Null)[field].clone()).unwrap_or(Value::Null);
+        let old = base
+            .map(|version| {
+                serde_json::to_value(&version.intent).unwrap_or(Value::Null)[field].clone()
+            })
+            .unwrap_or(Value::Null);
         let new = serde_json::to_value(&draft.intent).unwrap_or(Value::Null)[field].clone();
         if old != new {
             binding.push(json!({"field": field, "before": old, "after": new}));
@@ -417,9 +475,15 @@ pub(crate) fn diff(base: Option<&Version>, draft: &Draft) -> Value {
     }
     let locator = &draft.binding.locator;
     let policy = match draft.requested_policy {
-        None => json!({"mode": "guidance", "consequence": "Guidance only: agents are told the meaning; what they may change does not change. Adding a note never widens edit access."}),
-        Some(Mode::Protect) => json!({"mode": "protect", "consequence": format!("Requests a preserve selection over {}:{}-{} through crane protect. It is approved separately ('crane anchor review {} approve-policy'); until then nothing changes.", locator.path, locator.start_line, locator.end_line, draft.anchor_id)}),
-        Some(Mode::Target) => json!({"mode": "target", "consequence": format!("Requests a target selection over {}:{}-{} through crane target (change type {}). Approved separately; a target never removes a protection inherited from an enclosing selection.", locator.path, locator.start_line, locator.end_line, draft.intent.change_type.clone().unwrap_or_else(|| "logical_bn".into()))}),
+        None => {
+            json!({"mode": "guidance", "consequence": "Guidance only: agents are told the meaning; what they may change does not change. Adding a note never widens edit access."})
+        }
+        Some(Mode::Protect) => {
+            json!({"mode": "protect", "consequence": format!("Requests a preserve selection over {}:{}-{} through crane protect. It is approved separately ('crane anchor review {} approve-policy'); until then nothing changes.", locator.path, locator.start_line, locator.end_line, draft.anchor_id)})
+        }
+        Some(Mode::Target) => {
+            json!({"mode": "target", "consequence": format!("Requests a target selection over {}:{}-{} through crane target (change type {}). Approved separately; a target never removes a protection inherited from an enclosing selection.", locator.path, locator.start_line, locator.end_line, draft.intent.change_type.clone().unwrap_or_else(|| "logical_bn".into()))})
+        }
         Some(Mode::Guidance) => Value::Null,
     };
     json!({"meaning": meaning, "binding": binding, "policy": policy})

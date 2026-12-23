@@ -78,8 +78,20 @@ const OPERATORS: &[&str] = &[
 
 /** Identifiers after which a '/' starts a regular expression, not a division */
 const REGEX_AFTER_WORDS: &[&str] = &[
-    "return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do",
-    "else", "yield", "await",
+    "return",
+    "typeof",
+    "instanceof",
+    "in",
+    "of",
+    "new",
+    "delete",
+    "void",
+    "throw",
+    "case",
+    "do",
+    "else",
+    "yield",
+    "await",
 ];
 
 /** Check whether a character can start an identifier
@@ -328,12 +340,20 @@ mod tests {
     */
     #[test]
     fn tokenizes_typescript() {
-        let source = "// allow edit\nconst a = `x ${b} y`; /* note */\nconst r = /a\\/b/g; a?.b === 'c';\n";
+        let source =
+            "// allow edit\nconst a = `x ${b} y`; /* note */\nconst r = /a\\/b/g; a?.b === 'c';\n";
         let tokens = tokenize(source);
-        let texts = tokens.iter().map(|token| token.text.as_str()).collect::<Vec<_>>();
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
         assert!(!texts.iter().any(|text| text.contains("allow")));
-        assert!(tokens.iter().any(|token| token.kind == Kind::Template && token.dynamic));
-        assert!(tokens.iter().any(|token| token.kind == Kind::Regex && token.text == "/a\\/b/g"));
+        assert!(tokens
+            .iter()
+            .any(|token| token.kind == Kind::Template && token.dynamic));
+        assert!(tokens
+            .iter()
+            .any(|token| token.kind == Kind::Regex && token.text == "/a\\/b/g"));
         assert!(texts.contains(&"?.") && texts.contains(&"==="));
         assert_eq!(tokens.last().unwrap().line, 3);
         let partner = partners(&tokenize("f(a[1], {b: (c)})"));

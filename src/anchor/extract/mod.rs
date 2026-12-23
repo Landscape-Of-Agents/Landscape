@@ -439,8 +439,10 @@ pub(crate) fn module_of(path: &str) -> String {
     - String
 */
 pub(crate) fn language_of(path: &str) -> String {
-    crate::selection::anchors::language_for(path)
-        .map_or_else(|| "unknown".to_string(), |language| language.name.to_string())
+    crate::selection::anchors::language_for(path).map_or_else(
+        || "unknown".to_string(),
+        |language| language.name.to_string(),
+    )
 }
 
 /** Digest exact source text, line endings normalized

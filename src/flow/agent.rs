@@ -231,7 +231,12 @@ pub(crate) fn answer(
 ) -> Result<String, String> {
     // Anchors: lookups and suggestions (anchor/mod.rs); they never approve or change policy
     if words.get(1).map(String::as_str) == Some("anchor") {
-        return crate::anchor::agent_request(workspace, &asker.session, &asker.mode, words.get(2..).unwrap_or_default());
+        return crate::anchor::agent_request(
+            workspace,
+            &asker.session,
+            &asker.mode,
+            words.get(2..).unwrap_or_default(),
+        );
     }
     let state = crate::governance::state::State::load(workspace)?;
     let book = FlowBook::of(&state)?;

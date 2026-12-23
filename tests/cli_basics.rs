@@ -55,7 +55,10 @@ fn removed_commands_are_unknown() {
     }
     // 'context' (removed in 0.4) now names the anchor lookup (docs/features/anchors.md)
     let lookup = fixture.fails(&["context"]);
-    assert!(!lookup.contains("unknown command") && lookup.contains("--at PATH:LINE"), "{lookup}");
+    assert!(
+        !lookup.contains("unknown command") && lookup.contains("--at PATH:LINE"),
+        "{lookup}"
+    );
 }
 
 /** init requires a GitHub connection, is idempotent, and creates the default policy, signed

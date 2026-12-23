@@ -1,0 +1,7 @@
+[ok] a-1 is current
+EscalationService.canEscalate(ticket, now) → boolean  [a-1 v1]
+Use createdAt for the SLA clock. Updating a ticket must never restart it.
+Reads   policy.sla.minutes · ticket.createdAt · ticket.status
+Scope  TicketEscalation / Eligibility  Access  Edit allowed for MER-184
+Owner  Merchant Support         Review  Current at REVI…
+Test   eligibility_uses_creation_time  Source  src/escalation/EscalationService.ts:7

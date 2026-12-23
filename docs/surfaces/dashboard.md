@@ -19,6 +19,7 @@ machines reported.
 | **Landing page** | What DataSea is, every section with its subsections, and how changes reach a machine | exists |
 | **Engineering** | Its subsections | exists |
 | **Engineering › Flows** | A map of every flow (by priority) and draft above the zones, each flow's trace and draft revisions (approve, retrace, rewind), typed context, priority and the routed model, tests with assumptions and mock data (required ones), designated people, subagents, assigned agents, incidents, and Bricks. Every change is a request a person applies on a machine. See [features/flow-knowledge.md](../features/flow-knowledge.md) | exists (as last reported by a member's machine) |
+| **Engineering › Anchors** | The review queue of reviewed code meaning: search, filters for current, stale, ambiguous, missing, and pending (with counts), each anchor's owner, mode, reasons, and the reviewed and current definitions side by side (kind, name, file, lines, fingerprint: no source code leaves a machine), and the command a person runs on a machine to review it. Read-only. See [features/anchors.md](../features/anchors.md) | exists (as last reported by a member's machine); not exercised against a live service in this change |
 | **Product, Sales, Marketing, Finance, Human Resources, Operations, Legal** | The section and its purpose | sections exist; no subsections yet |
 
 The metric pages (activity, agents and sessions, governance, operate, compliance, reports), the
@@ -51,7 +52,9 @@ The service keeps only what Flows and the machines need:
 - the organization catalog of Bricks.
 
 Events, ledger entries, governance changes, and alerts stay on each machine: current Crane sends
-only the repository status (the flows and Bricks Flows shows). Released Crane versions still upload
+only the repository status (the flows and Bricks Flows shows, and the anchor review queue Anchors
+shows: titles, meanings that pass the secret screen, states, reason codes, owners, and each
+definition's kind, name, file, lines, and fingerprint; never source code or signatures). Released Crane versions still upload
 those records; the service keeps only how far each arrived, so they are not sent again, and answers
 those versions' requests for quarantines, credit grants, and resident-agent decisions with empty
 lists.

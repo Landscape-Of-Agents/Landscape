@@ -79,12 +79,14 @@ const PATHS = {
   operations: "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
   legal: "M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z",
   empty: "M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6",
+  anchors: "M12 3a2 2 0 1 1 0 4a2 2 0 1 1 0-4zM12 7v14M5 13a7 7 0 0 0 14 0M8 10h8",
 };
 /** The organization's sections: id, name, icon, what it holds, and its subsections (id, name,
  * icon, what it shows, the page that draws it) */
 const SECTIONS = [
   { id: "engineering", name: "Engineering", icon: "engineering", text: "How the software works and who keeps it running: the repository's flows, the zones they cross, their context, tests, people, and the subagents that watch them.",
-    subs: [{ id: "flows", name: "Flows", icon: "flows", text: "Every flow and zone of a repository as one map, each flow's traced call graph, context, tests, people, and subagents. Every change is a request a person applies on a machine." }] },
+    subs: [{ id: "flows", name: "Flows", icon: "flows", text: "Every flow and zone of a repository as one map, each flow's traced call graph, context, tests, people, and subagents. Every change is a request a person applies on a machine." },
+      { id: "anchors", name: "Anchors", icon: "anchors", text: "What engineers wrote about specific code and whether it still holds: current, stale, ambiguous, missing, or waiting for review, with the reviewed and current definitions side by side." }] },
   { id: "product", name: "Product", icon: "product", text: "What is being built and why: goals, roadmaps, and the decisions behind them.", subs: [] },
   { id: "sales", name: "Sales", icon: "sales", text: "Who is buying and how: accounts, pipeline, and the conversations that move deals.", subs: [] },
   { id: "marketing", name: "Marketing", icon: "marketing", text: "How the organization is heard: campaigns, launches, and the channels they run on.", subs: [] },
@@ -309,5 +311,5 @@ document.getElementById("theme").addEventListener("click", () => {
 });
 document.getElementById("toggle").addEventListener("click", () => document.getElementById("app").classList.toggle("open"));
 window.addEventListener("hashchange", render);
-// flows.js loads after this script; start once every page is registered
+// flows.js and anchors.js load after this script; start once every page is registered
 document.addEventListener("DOMContentLoaded", render);

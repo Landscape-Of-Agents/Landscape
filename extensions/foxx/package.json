@@ -279,6 +279,41 @@
         "title": "Refresh Agents",
         "category": "Landscape",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "foxx.attachMeaning",
+        "title": "Attach meaning",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.anchors.review",
+        "title": "Review an anchor",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.anchors.queue",
+        "title": "Show anchors",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.anchors.refresh",
+        "title": "Refresh anchors",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.anchors.showEvidence",
+        "title": "Show anchor evidence",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.anchors.whereUsed",
+        "title": "Where used",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.anchors.previewContext",
+        "title": "Preview agent context",
+        "category": "Landscape"
       }
     ],
     "menus": {
@@ -360,6 +395,21 @@
           "group": "0_open@1"
         },
         {
+          "command": "foxx.attachMeaning",
+          "when": "isWorkspaceTrusted && foxx.ready",
+          "group": "2_meaning@1"
+        },
+        {
+          "command": "foxx.anchors.previewContext",
+          "when": "isWorkspaceTrusted && foxx.ready",
+          "group": "2_meaning@2"
+        },
+        {
+          "command": "foxx.anchors.review",
+          "when": "isWorkspaceTrusted && foxx.ready",
+          "group": "2_meaning@3"
+        },
+        {
           "command": "foxx.setup",
           "when": "isWorkspaceTrusted && !foxx.ready",
           "group": "1_setup@1"
@@ -413,6 +463,34 @@
         {
           "command": "foxx.bricks.show",
           "when": "false"
+        },
+        {
+          "command": "foxx.attachMeaning",
+          "when": "isWorkspaceTrusted && foxx.ready"
+        },
+        {
+          "command": "foxx.anchors.review",
+          "when": "isWorkspaceTrusted && foxx.ready"
+        },
+        {
+          "command": "foxx.anchors.queue",
+          "when": "isWorkspaceTrusted && foxx.ready"
+        },
+        {
+          "command": "foxx.anchors.refresh",
+          "when": "isWorkspaceTrusted && foxx.ready"
+        },
+        {
+          "command": "foxx.anchors.showEvidence",
+          "when": "isWorkspaceTrusted && foxx.ready"
+        },
+        {
+          "command": "foxx.anchors.whereUsed",
+          "when": "isWorkspaceTrusted && foxx.ready"
+        },
+        {
+          "command": "foxx.anchors.previewContext",
+          "when": "isWorkspaceTrusted && foxx.ready"
         }
       ],
       "view/item/context": [

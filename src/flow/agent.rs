@@ -34,6 +34,8 @@ crane-request watch --flow ID --purpose TEXT [--checks trace_drift,required_test
   (a subagent of the flow; one per flow from agents, it waits for a person's approval)
 crane-request unwatch WATCHER_ID
 crane-request incident --flow ID --summary TEXT [--detail TEXT]
+crane-request anchor ID|PATH:LINE|SYMBOL    (the reviewed meaning, facts, and your access there)
+crane-request anchor suggest ID|PATH:LINE|SYMBOL --meaning TEXT   (unreviewed until a person approves)
 Traces, tests, and context are drafts and proposals a person approves; watchers are read-only.";
 
 /** Who is asking
@@ -42,6 +44,7 @@ Traces, tests, and context are drafts and proposals a person approves; watchers 
     - agent: String - provider
     - agent_id: String - agent identity
     - model: Option<String> - model
+    - mode: String - the session's autonomy mode (anchor access is decided in it)
 */
 #[derive(Debug, Clone)]
 pub(crate) struct Asker {
@@ -49,6 +52,7 @@ pub(crate) struct Asker {
     pub(crate) agent: String,
     pub(crate) agent_id: String,
     pub(crate) model: Option<String>,
+    pub(crate) mode: String,
 }
 
 impl Asker {
@@ -173,7 +177,7 @@ fn options(
  * Output
     - Result<(), String>
 */
-fn no_secret(what: &str, text: &str) -> Result<(), String> {
+pub(crate) fn no_secret(what: &str, text: &str) -> Result<(), String> {
     if crate::telemetry::redact::redact(text).1 > 0 {
         return Err(format!(
             "{what} looks like it holds a secret; secrets never go into flows"
@@ -225,6 +229,10 @@ pub(crate) fn answer(
     words: &[String],
     now: u64,
 ) -> Result<String, String> {
+    // Anchors: lookups and suggestions (anchor/mod.rs); they never approve or change policy
+    if words.get(1).map(String::as_str) == Some("anchor") {
+        return crate::anchor::agent_request(workspace, &asker.session, &asker.mode, words.get(2..).unwrap_or_default());
+    }
     let state = crate::governance::state::State::load(workspace)?;
     let book = FlowBook::of(&state)?;
     let governance = crate::governance::zones::load(workspace)?;

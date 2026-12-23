@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "command": "context",
+  "request_id": "req_75e1df1fb2692bccaf2d",
+  "status": "ok",
+  "reason_codes": [],
+  "summary": "a-1 is current",
+  "refs": {
+    "anchor_id": "a-1",
+    "policy_digest": "6a220d6e0fd63710543b67d73b032dc0da39e395635067860db0ba193a8526288bbcbc61bc12b01d2b7908e9244cb27963c42d5e73605cb20f72ef63d643378f"
+  },
+  "data": {
+    "access": {
+      "basis": "the guard's decision for a change to these lines, made now (crane scope)",
+      "decision": "ALLOW",
+      "edit": true,
+      "mode": "delegated",
+      "protections": [],
+      "read": true,
+      "rule_id": null,
+      "rules": [],
+      "targets": []
+    },
+    "anchor_id": "a-1",
+    "attestation": {
+      "record_digest": "9684f7334567eadf",
+      "reviewed_at": 1798018382502,
+      "reviewer": "Dev",
+      "state": "VALID"
+    },
+    "binding": "RESOLVED",
+    "budget": {
+      "method": "estimate: characters / 4, rounded up",
+      "tokens": 300,
+      "truncated": false,
+      "used": 103
+    },
+    "candidates": [],
+    "changed_since_review": null,
+    "conflicts": [],
+    "contract": "crane-anchor/v1",
+    "copies": [],
+    "enclosing": [],
+    "entity": {
+      "end_line": 13,
+      "kind": "method",
+      "language": "typescript",
+      "path": "src/escalation/EscalationService.ts",
+      "qualified": "EscalationService.canEscalate",
+      "route": null,
+      "signature": "canEscalate(ticket: Ticket, now: number): boolean",
+      "start_line": 7
+    },
+    "evidence": [
+      {
+        "end_line": 12,
+        "path": "src/escalation/EscalationService.ts",
+        "ref": "span-1",
+        "start_line": 12
+      },
+      {
+        "end_line": 11,
+        "path": "src/escalation/EscalationService.ts",
+        "ref": "span-2",
+        "start_line": 11
+      },
+      {
+        "end_line": 8,
+        "path": "src/escalation/EscalationService.ts",
+        "ref": "span-3",
+        "start_line": 8
+      },
+      {
+        "end_line": 7,
+        "path": "src/escalation/EscalationService.ts",
+        "ref": "span-4",
+        "start_line": 7
+      },
+      {
+        "end_line": 9,
+        "path": "test/escalation.test.ts",
+        "ref": "span-5",
+        "start_line": 5
+      }
+    ],
+    "facts": [
+      {
+        "evidence_ref": "span-1",
+        "kind": "reads",
+        "origin": "extracted",
+        "resolution": "RESOLVED",
+        "revision": "995d428a045afdbd7080b3cdc775ccf3ad453cde",
+        "value": "policy.sla.minutes"
+      },
+      {
+        "evidence_ref": "span-2",
+        "kind": "reads",
+        "origin": "extracted",
+        "resolution": "RESOLVED",
+        "revision": "995d428a045afdbd7080b3cdc775ccf3ad453cde",
+        "value": "ticket.createdAt"
+      },
+      {
+        "evidence_ref": "span-3",
+        "kind": "reads",
+        "origin": "extracted",
+        "resolution": "RESOLVED",
+        "revision": "995d428a045afdbd7080b3cdc775ccf3ad453cde",
+        "value": "ticket.status"
+      },
+      {
+        "evidence_ref": "span-4",
+        "kind": "returns",
+        "origin": "extracted",
+        "resolution": "RESOLVED",
+        "revision": "995d428a045afdbd7080b3cdc775ccf3ad453cde",
+        "value": "boolean"
+      }
+    ],
+    "freshness": "FRESH",
+    "header": "EscalationService.canEscalate(ticket, now) → boolean",
+    "hidden_facts": 0,
+    "index": {
+      "cache_hits": 8,
+      "cache_misses": 0,
+      "elapsed_ms": 131,
+      "files": 8,
+      "pending": []
+    },
+    "locator_moved": false,
+    "meaning": "Use createdAt for the SLA clock. Updating a ticket must never restart it.",
+    "meaning_origin": "authored, reviewed",
+    "more": [
+      "test-1",
+      "uses-2"
+    ],
+    "obligation": null,
+    "owner": "Merchant Support",
+    "policy": {
+      "mode": "guidance",
+      "selection_id": null,
+      "state": "NONE"
+    },
+    "reasons": [],
+    "restrictions": [],
+    "review": "CURRENT",
+    "revision": "995d428a045afdbd7080b3cdc775ccf3ad453cde",
+    "scope": {
+      "flow_id": "TicketEscalation",
+      "session_id": null,
+      "task_id": "MER-184",
+      "zone_id": null
+    },
+    "subject": {
+      "agent": null,
+      "anchor_id": "a-1",
+      "flow_id": "TicketEscalation",
+      "head": "995d428a045afdbd7080b3cdc775ccf3ad453cde",
+      "policy_digest": "6a220d6e0fd63710543b67d73b032dc0da39e395635067860db0ba193a8526288bbcbc61bc12b01d2b7908e9244cb27963c42d5e73605cb20f72ef63d643378f",
+      "preview": false,
+      "registry_generation": 3,
+      "repository_id": "25e95633dbd3851fa9c2fcb27cb09788fd473229bafe781d9477854a2ead8056fde7a7caee9669fec466e7c69c5cc44e27177702ae43bbd5e0986ab9c903a508",
+      "revision": "995d428a045afdbd7080b3cdc775ccf3ad453cde",
+      "session_id": null,
+      "task_id": "MER-184",
+      "zone_id": null
+    },
+    "suggestions": [],
+    "tests": [
+      {
+        "evidence_ref": "span-5",
+        "id": "test-1",
+        "name": "eligibility_uses_creation_time",
+        "note": null,
+        "origin": "authored",
+        "resolution": "RESOLVED"
+      }
+    ],
+    "text": "EscalationService.canEscalate(ticket, now) → boolean  [a-1 v1]\nUse createdAt for the SLA clock. Updating a ticket must never restart it.\nReads   policy.sla.minutes · ticket.createdAt · ticket.status\nScope  TicketEscalation / Eligibility  Access  Edit allowed for MER-184\nOwner  Merchant Support         Review  Current at 995d…\nTest   eligibility_uses_creation_time  Source  src/escalation/EscalationService.ts:7",
+    "title": "Eligibility",
+    "uses": {
+      "hidden": 0,
+      "items": [
+        {
+          "line": 16,
+          "path": "src/escalation/EscalationService.ts"
+        },
+        {
+          "line": 8,
+          "path": "test/escalation.test.ts"
+        }
+      ],
+      "method": "name references (lexical: a different entity with the same name can appear)",
+      "more": 0
+    },
+    "version": 1
+  },
+  "created_at": 1798018383083
+}

@@ -165,6 +165,21 @@ without evidence.
 | **Incident** | What a watcher (or an agent) raises when a check starts firing. It reaches the flow's people and the parent session. |
 | **crane-request** | The command an agent runs to ask Crane about flows. The hook answers it and stops it; nothing runs. |
 
+## 6a3. Anchors
+
+| Term | Meaning |
+|---|---|
+| **Anchor** | Reviewed meaning bound to one code entity (a method, class, field, route, or SQL statement), with an opaque id (`a-1`) and immutable versions, signed in `.crane/anchors.json`. See [features/anchors.md](features/anchors.md). |
+| **Binding** | What identifies an anchor's code: module, kind, qualified name, overload, signature, a formatter-insensitive fingerprint, and (for routes and SQL) verb, route, operation, and tables. The path and lines are only a navigation hint. |
+| **Binding state** | `RESOLVED`, `RELOCATED` (an identical entity moved), `AMBIGUOUS` (several match; none is chosen), or `UNRESOLVED` (nothing matches; never reassigned by name). |
+| **Review state** | `CURRENT`, `STALE` (the code changed in a way the reviewer did not allow, with the reason code), or `PENDING` (a draft waits). |
+| **Carry rule** | What the reviewer lets change without a new review: `format`, `line_shift`, `file_move`. |
+| **Attestation** | The signed review of one anchor version: reviewer, time, approved text, evidence digest, and semantic scope. |
+| **Fact** | Something the analyzer read from the code (reads, writes, calls, side effects, routes, SQL shape), with its revision, evidence lines, and resolution (`RESOLVED`, `PARTIAL`, `UNRESOLVED`). Kept apart from authored meaning and from suggestions. |
+| **Suggestion** | Meaning an agent proposes with `crane-request anchor suggest`. Unreviewed; it guides no one and the agent can never approve it. |
+| **Lookup** | The one read-only answer the CLI, hooks, editor, and `crane-request` share (contract `crane-anchor/v1`): meaning, facts, review, and the access the guard decides at request time. |
+| **Preview** | A lookup or draft made from unsaved editor changes. Never signed, never used by CI. |
+
 ## 6b. Resident agents
 
 | Term | Meaning |

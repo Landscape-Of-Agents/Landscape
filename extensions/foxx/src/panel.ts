@@ -377,6 +377,7 @@ const ICONS = {
   zone: "M4 4h16v16H4z M4 9h16M9 9v11",
   flow: "M5 5h4v4H5zM15 15h4v4h-4zM9 7h4a2 2 0 0 1 2 2v6",
   context: "M4 5h16v11H8l-4 4z M8 9h8M8 12h5",
+  anchor: "M12 3a2 2 0 1 1 0 4a2 2 0 1 1 0-4z M12 7v14 M5 13a7 7 0 0 0 14 0 M8 10h8",
   zone_attach: "M4 4h10v10H4z M14 10h6v10H10v-6 M17 13v4M15 15h4",
   policy_context: "M6 3h9l4 4v14H6z M9 12h6M9 16h4",
   policy: "M5 4h14v16H5z M9 8h6M9 12h6M9 16h3",
@@ -393,7 +394,7 @@ const ICONS = {
 };
 /** The glyph of an action. */
 const glyph = (id) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (ICONS[id] || ICONS.validate) + '"/></svg>';
-const QUICK = [["preserve", "Preserve"], ["target", "Target"], ["zone", "Zone"], ["flow", "Flow"], ["context", "Context"], ["checkpoint", "Checkpoint"]];
+const QUICK = [["anchor", "Meaning"], ["preserve", "Preserve"], ["target", "Target"], ["zone", "Zone"], ["flow", "Flow"], ["context", "Context"], ["checkpoint", "Checkpoint"]];
 const CEILING_HELP = { observe: "Agent may only read", assisted: "Every change needs approval", delegated: "Changes allowed within policies", autonomous: "No limit beyond policies" };
 const CRITICALITY_HELP = { routine: "Ordinary code", sensitive: "Mistakes are costly", critical: "Money, security, or data integrity", restricted: "Changes always need a human" };
 /** A word with its first letter in upper case. */

@@ -1,6 +1,6 @@
 // The repository status a machine reports to DataSea: what the Flows section shows (flows, zones,
-// drafts, watchers, incidents, and the Bricks and assignments on them), which the service cannot
-// see. The upload sync sends it at most every two minutes, or sooner when the registry generation
+// drafts, watchers, incidents, and the Bricks and assignments on them) and the Anchors section's
+// review queue (structure only; source stays local), which the service cannot see. The upload sync sends it at most every two minutes, or sooner when the registry generation
 // changes, and the service keeps the latest one per machine and repository. Nothing else about the
 // machine leaves it: events, the ledger, governance details, and alerts stay local.
 
@@ -14,7 +14,7 @@ use crate::platform::now_millis;
  * Input
     - workspace: &Workspace - repository
  * Output
-    - Value {collected_at, crane_version, registry_generation, flows, bricks}
+    - Value {collected_at, crane_version, registry_generation, flows, bricks, anchors}
 */
 pub(crate) fn collect(workspace: &Workspace) -> Value {
     json!({
@@ -23,5 +23,6 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
         "registry_generation": State::load(workspace).ok().as_ref().map(State::generation),
         "flows": crate::flow::report::collect(workspace),
         "bricks": crate::brick::report::collect(workspace),
+        "anchors": crate::anchor::report::collect(workspace),
     })
 }

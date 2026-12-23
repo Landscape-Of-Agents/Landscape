@@ -12,6 +12,7 @@
 // insight finds patterns across what capture kept and turns them into proposals people review.
 // resident keeps long-lived agent assignments that wake only on triggers and act through Crane.
 
+mod anchor;
 mod brick;
 mod capability;
 mod capability_lab;

@@ -229,6 +229,30 @@ files where active zones and flows restrict changes, with each file's rule. A wr
 worktree of the same repository is denied (`OTHER_WORKTREE_WRITE`), because that worktree's
 protected code cannot be checked from this session.
 
+## Anchors and live code context
+
+Reviewed meaning bound to code entities, and one read-only lookup shared by the CLI, hooks, editor,
+and `crane-request`. See [features/anchors.md](../features/anchors.md).
+
+- `anchor add --at PATH:LINE|PATH:A-B|SYMBOL --meaning TEXT [--title T] [--owner O] [--flow ID] [--zone ID] [--test NAMES] [--mode guidance|protect|target] [--change-type KIND] [--carry format,line_shift,file_move] [--scope N|KIND] [--id a-N] [--buffer FILE] [--dry-run]`:
+  drafts an anchor (or a new version of one) on the smallest entity there, showing the breadcrumb,
+  the AgentScript preview, the diff, and the policy consequence. A person only; agents are refused.
+- `anchor show ID|PATH:LINE|SYMBOL` and `context --at PLACE | --anchor ID | --proposed PATH --content-file FILE [--task ID] [--session ID] [--agent] [--mode MODE] [--budget N] [--buffer FILE]`:
+  the lookup. Exit 0 when current, 5 when `STALE` or `UNRESOLVED`, 1 when the place is not found.
+- `anchor list [--status current|stale|ambiguous|missing|pending] [--search TEXT]`: the review
+  queue. `anchor diff ID`: a draft's changes with both definitions side by side.
+- `anchor review ID approve|approve-policy|reject|request-changes --reason TEXT [--evidence DIGEST]`:
+  a person's decision. Refusals exit 3 with a stable code (`STALE_DRAFT`, `PREVIEW_NOT_SIGNABLE`,
+  `EVIDENCE_MISMATCH`, `CONFLICT`, `INHERITED_PROTECTION_WINS`, `STALE_ANCHOR`).
+- `anchor rebind ID --to PLACE --reason TEXT` (exit 4, `REBIND_NEEDS_REVIEW`: the owner approves
+  it with `anchor review ID approve`), `anchor retire ID --reason TEXT`.
+- `anchor refresh` (rebuild the extraction cache), `anchor bench --at PLACE` (cold and warm latency,
+  and context size against the whole file), `anchor preview ID` (the agent's text).
+
+Agents may run `anchor show`, `anchor list`, `anchor diff`, `anchor preview`, and `context` while
+the operator allows read-only commands; inside a session they ask with
+`crane-request anchor TARGET` instead.
+
 ## Command families
 
 The skill, runbook, selection, and control commands share one result model. Add `--format json`
@@ -1101,7 +1125,8 @@ Slack, Jira, WhatsApp, and GitHub are set with `crane integrate NAME` instead.
 | `CRANE_TRUSTED_PUBLIC_KEYS` | Trusted owner keys (hex, comma separated), for CI without the `crane init` prompt | none |
 | `CRANE_GITHUB_HOSTS` | GitHub Enterprise hosts accepted by `crane repo` | `github.com` only |
 | `CRANE_GH` | Path of the GitHub CLI | `gh` |
-| `CRANE_TASK_ID`, `CRANE_TASK_NAME` | Link agent sessions to a tracker task (Jira alerts use the ID) | none |
+| `CRANE_TASK_ID`, `CRANE_TASK_NAME` | Link agent sessions to a tracker task (Jira alerts use the ID; anchor lookups scope access to it) | none |
+| `CRANE_ANCHOR_BUDGET` | Token budget of the anchor context a hook injects (at least 40; estimated as characters / 4) | 300 |
 | `CRANE_SESSION_ID` | Session id when the agent reports none | generated |
 | `CRANE_ENVIRONMENT` | Environment label on events | `local` (`ci` when `CI` is set) |
 | `CRANE_ALERTS_DRY_RUN` | `1` records alerts without delivering them | `0` |

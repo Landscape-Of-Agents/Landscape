@@ -24,6 +24,7 @@ import { Bricks } from "./bricksView";
 import { AGENTS_PAGE, AGENTS_PANEL, agentsHost, AgentsTree } from "./agentsPanel";
 import { BRICKS_PAGE, BRICKS_PANEL, bricksHost, BricksLauncher } from "./bricksPanel";
 import { Dialogs, PanelDeps, Workbench } from "./workbench";
+import { Anchors } from "./anchors";
 
 /** A registry record as stored in .crane/registry.json (only the fields Landscape shows). */
 interface RegistryRecord {
@@ -832,6 +833,10 @@ async function runAction(action: string, values: Record<string, string | boolean
     case "connect":
       await step("open", action === "graph" ? "Open the governance graph" : "Open the graph to connect zones", () => Promise.resolve(vscode.commands.executeCommand("foxx.openGraph", action === "connect" ? "connect" : undefined)));
       return { ok: true, message: action === "graph" ? "The governance graph is open beside the editor." : "Click zones in the graph, in execution order, then Create flow." };
+    case "anchor": {
+      await step("open", "Continue in the Attach meaning prompts", () => Promise.resolve(vscode.commands.executeCommand("foxx.attachMeaning")));
+      return { ok: true, message: "Answer the prompts; the draft and what it changes are shown before it is saved." };
+    }
     case "brick_create":
     case "brick_attach":
     case "brick_preview":
@@ -1713,6 +1718,8 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   bricks.register(context);
   void bricks.load();
+  // Semantic anchors: Attach meaning, labels and hovers on anchored code, reviews
+  new Anchors({ crane: (args) => crane(args), root, output, record }).register(context);
   // The Bricks and Resident Agents panels: a graph of the Zones and Flows with what hangs on them
   const panelDeps: PanelDeps = {
     crane: (args, input) => crane(args, input),

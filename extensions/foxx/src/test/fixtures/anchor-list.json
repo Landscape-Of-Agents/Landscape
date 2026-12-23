@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "command": "anchor.list",
+  "request_id": "req_b38025257b7bb9a484e7",
+  "status": "ok",
+  "reason_codes": [],
+  "summary": "1 anchor(s) and draft(s) shown at worktree:30e4d197948270622f45ec75",
+  "refs": {},
+  "data": {
+    "contract": "crane-anchor/v1",
+    "counts": {
+      "stale": 1
+    },
+    "revision": "worktree:30e4d197948270622f45ec75",
+    "rows": [
+      {
+        "anchor_id": "a-1",
+        "binding": "RESOLVED",
+        "candidates": [],
+        "flow": "TicketEscalation",
+        "mode": "guidance",
+        "now": {
+          "end_line": 13,
+          "fingerprint": "5c6c1cc01aea",
+          "kind": "method",
+          "line": 7,
+          "path": "src/escalation/EscalationService.ts",
+          "qualified": "EscalationService.canEscalate",
+          "signature": "canEscalate(ticket: Ticket, now: number): boolean"
+        },
+        "owner": "Merchant Support",
+        "pending_draft": false,
+        "reasons": [
+          {
+            "code": "BODY_CHANGED",
+            "message": "the code changed since the review (its syntax fingerprint differs), so the reviewed meaning may no longer hold"
+          }
+        ],
+        "review": "STALE",
+        "reviewed": {
+          "end_line": 13,
+          "fingerprint": "3ec440b67c6d",
+          "kind": "method",
+          "line": 7,
+          "path": "src/escalation/EscalationService.ts",
+          "qualified": "EscalationService.canEscalate",
+          "signature": "canEscalate(ticket: Ticket, now: number): boolean"
+        },
+        "reviewed_at": 1798018382502,
+        "reviewer": "Dev",
+        "status": "stale",
+        "title": "Eligibility",
+        "version": 1,
+        "zone": null
+      }
+    ]
+  },
+  "created_at": 1798018383878
+}

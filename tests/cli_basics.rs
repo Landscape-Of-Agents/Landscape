@@ -30,7 +30,8 @@ fn version_and_help() {
     }
 }
 
-/** Commands outside the command set no longer exist
+/** Commands outside the command set no longer exist (and the reused name 'context' is the anchor
+ * lookup)
  * Input
     - None
  * Output
@@ -46,13 +47,15 @@ fn removed_commands_are_unknown() {
         vec!["zones"],
         vec!["deliver", "run", "x"],
         vec!["observe"],
-        vec!["context"],
         vec!["test-all"],
         vec!["autonomy", "status"],
     ] {
         let output = fixture.fails(&removed);
         assert!(output.contains("unknown command"), "{removed:?}: {output}");
     }
+    // 'context' (removed in 0.4) now names the anchor lookup (docs/features/anchors.md)
+    let lookup = fixture.fails(&["context"]);
+    assert!(!lookup.contains("unknown command") && lookup.contains("--at PATH:LINE"), "{lookup}");
 }
 
 /** init requires a GitHub connection, is idempotent, and creates the default policy, signed

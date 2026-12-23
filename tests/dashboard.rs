@@ -221,7 +221,7 @@ fn sign_in_scopes_personal_and_organization_accounts() {
     let page = get(&format!("{base}/"), None);
     assert_eq!(page.status, 200);
     assert!(
-        page.body.contains("/app.js") && page.body.contains("/flows.js"),
+        page.body.contains("/app.js") && page.body.contains("/flows.js") && page.body.contains("/anchors.js"),
         "{}",
         page.body
     );
@@ -235,6 +235,7 @@ fn sign_in_scopes_personal_and_organization_accounts() {
     );
     assert_eq!(get(&format!("{base}/app.js"), None).status, 200);
     assert_eq!(get(&format!("{base}/flows.js"), None).status, 200);
+    assert_eq!(get(&format!("{base}/anchors.js"), None).status, 200);
     for retired in ["/charts.js", "/glossary.js", "/pages.js", "/govern.js"] {
         assert_eq!(
             get(&format!("{base}{retired}"), None).status,
@@ -343,6 +344,16 @@ fn sign_in_scopes_personal_and_organization_accounts() {
         "a personal account cannot see the organization"
     );
     assert_eq!(flows(&mallory, &world.widgets), 403);
+    // The Anchors section is scoped the same way; a machine that sent no anchor queue is named
+    let anchors = |cookie: &str, id: &str| get(&format!("{base}/api/anchors?repository={id}"), Some(cookie));
+    assert_eq!(anchors(&carol, &world.widgets).status, 403);
+    assert_eq!(anchors(&mallory, &world.widgets).status, 403);
+    let answered = anchors(&alice, &world.widgets);
+    assert!(
+        answered.status == 200 || (answered.status == 404 && answered.json()["error"].as_str().unwrap_or_default().contains("anchors")),
+        "{}",
+        answered.body
+    );
     assert_eq!(
         flows(&alice, &world.notes),
         403,

@@ -201,6 +201,37 @@ impl Hook {
                 ));
             }
         }
+        // Reviewed anchors bound to the touched files: their meaning, once per session while it is
+        // unchanged; a denied call gets only the minimal reason and the allowed next action
+        let call_denied = matches!(
+            decided.verdict.decision,
+            Decision::Deny | Decision::Quarantine
+        );
+        let anchors = crate::anchor::context::hook_guidance(
+            &self.workspace,
+            &self.state,
+            &self.stores.directory,
+            &session.foxx_session_id,
+            &session.autonomy_mode,
+            &touched,
+            call_denied,
+            crate::anchor::context::configured_budget(),
+        );
+        let mut anchor_text = None;
+        let mut anchor_notes = None;
+        if let Some(anchors) = anchors {
+            anchor_notes = Some(anchors.notes);
+            if let Some(denial) = anchors.denial {
+                decided.verdict.reasons.push(denial);
+            }
+            for entry in anchors.live {
+                let entity = entry["entity"].as_str().unwrap_or("anchor").to_string();
+                let text = entry["text"].as_str().unwrap_or_default().to_string();
+                context_candidates.push((entity, text));
+                live_contexts.push(entry);
+            }
+            anchor_text = anchors.text;
+        }
         // What the flow knowledge says about the touched flows, and incidents a watcher raised for
         // this session since its last call
         let flow_ids = entities
@@ -223,6 +254,7 @@ impl Hook {
             flow_guidance,
             incident_notice,
             bricks.map(|bricks| bricks.text),
+            anchor_text,
             (!selection_guidance.is_empty()).then(|| {
                 format!(
                     "Crane selection guidance (guidance only, never authorization):\n{}",
@@ -451,6 +483,10 @@ impl Hook {
                 event.payload["guidance_bytes"] = json!(text.len());
             }
         }
+        // Which anchors were sent or referenced, the token estimate, and the index timing
+        if let Some(notes) = anchor_notes {
+            event.payload["anchors"] = notes;
+        }
         // The strictest zone or flow limits among the files this call touches
         let touched_limits = touched
             .iter()
@@ -570,6 +606,7 @@ impl Hook {
                 .model
                 .clone()
                 .or_else(|| session.model.clone()),
+            mode: session.autonomy_mode.clone(),
         };
         let verb = request
             .as_ref()

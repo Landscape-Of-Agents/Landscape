@@ -4,6 +4,7 @@
 
 mod agent;
 mod alert;
+mod anchor;
 mod approval;
 mod args;
 mod audit;
@@ -133,6 +134,8 @@ fn dispatch(arguments: &[String]) -> Result<(), String> {
         ["runbook", ..] => runbook::runbook(&rest(1)),
         ["brick", ..] => brick::brick(&rest(1)),
         ["flow", ..] => flow::flow(&rest(1)),
+        ["anchor", ..] => anchor::anchor(&rest(1)),
+        ["context", ..] => anchor::context_command(&rest(1)),
         ["secret", ..] => secret::secret(&rest(1)),
         ["resident", ..] => resident::resident(&rest(1)),
         ["permission", ..] => permission::permission(&rest(1)),
@@ -208,6 +211,16 @@ Tasks and sessions
 Zones and flows (.crane/governance.yaml)
   crane governance sign
   crane governance graph [--json]   (zones, flows, and selections as an acyclic graph)
+
+Anchors (reviewed meaning of code entities, bound by identity; source files stay clean)
+  crane anchor add --at PATH:LINE|PATH:A-B|SYMBOL --meaning TEXT [--title T] [--owner O] [--flow ID]
+                   [--zone ID] [--test NAME] [--mode guidance|protect|target] [--carry RULES] [--dry-run]
+  crane anchor show ID|PATH:LINE|SYMBOL [--task ID] [--session ID] [--agent] [--budget N] [--json]
+  crane anchor list [--status current|stale|ambiguous|missing|pending] [--search TEXT]
+  crane anchor diff ID | preview ID | refresh | bench --at PATH:LINE
+  crane anchor review ID approve|approve-policy|reject|request-changes --reason TEXT [--evidence D]
+  crane anchor rebind ID --to PATH:LINE|SYMBOL --reason TEXT | retire ID --reason TEXT
+  crane context --at PATH:LINE|SYMBOL | --anchor ID | --proposed PATH --content-file FILE [--format json]
 
 Scope (the effective boundary, decided by the same guard the hooks use; read-only)
   crane scope inspect [PATH ...] [--json]   (the boundary, its enforcement, and what is unresolved)

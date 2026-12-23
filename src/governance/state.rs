@@ -42,6 +42,8 @@ const MANIFEST_DOMAIN: &str = "registry/manifest/v1";
       there is no store, so manifests without one keep their heads
     - flows_digest: String - digest of .crane/flows.json (the signed flow knowledge: traces,
       context, priority, people, tests, watcher limits, models); empty while there is none
+    - anchors_digest: String - digest of .crane/anchors.json (the reviewed semantic anchors);
+      empty while there is none, so manifests signed before anchors keep their heads
     - updated_at: u64 - Unix seconds
     - updated_by: String - actor
     - head: String - SHA-512 of this manifest without head and signature
@@ -67,6 +69,8 @@ pub(crate) struct Manifest {
     pub(crate) bricks_digest: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) flows_digest: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) anchors_digest: String,
     pub(crate) updated_at: u64,
     pub(crate) updated_by: String,
     pub(crate) head: String,
@@ -116,6 +120,8 @@ pub(crate) struct RegistryFile {
     - bricks_digest: String - its digest ("" when absent, "unreadable" when malformed)
     - flows: Option<Value> - .crane/flows.json (the signed flow knowledge), None when absent
     - flows_digest: String - its digest ("" when absent, "unreadable" when malformed)
+    - anchors: Option<Value> - .crane/anchors.json (the reviewed semantic anchors), None when absent
+    - anchors_digest: String - its digest ("" when absent, "unreadable" when malformed)
 */
 #[derive(Debug, Clone, Default)]
 pub(crate) struct State {
@@ -132,6 +138,8 @@ pub(crate) struct State {
     pub(crate) bricks_digest: String,
     pub(crate) flows: Option<Value>,
     pub(crate) flows_digest: String,
+    pub(crate) anchors: Option<Value>,
+    pub(crate) anchors_digest: String,
 }
 
 /** File of the shared skill store inside .crane */
@@ -151,6 +159,22 @@ pub(crate) const FLOWS_FILE: &str = "flows.json";
 
 /** Finding code of a .crane/flows.json that differs from the signed manifest */
 pub(crate) const FLOWS_CHANGED: &str = "flows_store_changed";
+
+/** File of the reviewed semantic anchors inside .crane */
+pub(crate) const ANCHORS_FILE: &str = "anchors.json";
+
+/** Finding code of a .crane/anchors.json that differs from the signed manifest */
+pub(crate) const ANCHORS_CHANGED: &str = "anchors_store_changed";
+
+/** Digest the reviewed semantic anchors
+ * Input
+    - anchors: Option<&Value> - the store
+ * Output
+    - String, "" when there is no store
+*/
+pub(crate) fn anchors_digest(anchors: Option<&Value>) -> String {
+    anchors.map_or_else(String::new, |value| digest_json("anchors/store/v1", value))
+}
 
 /** Digest the signed flow knowledge
  * Input
@@ -311,6 +335,8 @@ impl State {
         let (skills, skills_digest) = read_store(workspace, SKILLS_FILE, self::skills_digest)?;
         let (bricks, bricks_digest) = read_store(workspace, BRICKS_FILE, self::bricks_digest)?;
         let (flows, flows_digest) = read_store(workspace, FLOWS_FILE, self::flows_digest)?;
+        let (anchors, anchors_digest) =
+            read_store(workspace, ANCHORS_FILE, self::anchors_digest)?;
         Ok(Self {
             config: read_json(workspace, "config.json")?,
             checkpoints: read_json(workspace, "checkpoints.json")?,
@@ -325,6 +351,8 @@ impl State {
             bricks_digest,
             flows,
             flows_digest,
+            anchors,
+            anchors_digest,
         })
     }
 
@@ -565,6 +593,19 @@ pub(crate) fn integrity(workspace: &Workspace, state: &State, trust: &TrustStore
             format!(".crane/{FLOWS_FILE} (the flow knowledge) changed since it was signed; restore it with 'git checkout .crane/{FLOWS_FILE}'"),
         ));
     }
+    if manifest.anchors_digest.is_empty() {
+        if state.anchors.is_some() {
+            findings.push(critical(
+                ANCHORS_CHANGED,
+                format!(".crane/{ANCHORS_FILE} (the reviewed anchors) is not covered by the signed manifest; it is written only by 'crane anchor review|rebind|retire', so restore it with 'git checkout .crane/{ANCHORS_FILE}' or remove it"),
+            ));
+        }
+    } else if manifest.anchors_digest != state.anchors_digest {
+        findings.push(critical(
+            ANCHORS_CHANGED,
+            format!(".crane/{ANCHORS_FILE} (the reviewed anchors) changed since it was signed; restore it with 'git checkout .crane/{ANCHORS_FILE}'"),
+        ));
+    }
     let mut seen = std::collections::BTreeSet::new();
     for record in &state.registry.selections {
         if !seen.insert(record.id.as_str()) {
@@ -777,6 +818,7 @@ pub(crate) fn commit(
         skills_digest: skills_digest(state.skills.as_ref()),
         bricks_digest: bricks_digest(state.bricks.as_ref()),
         flows_digest: flows_digest(state.flows.as_ref()),
+        anchors_digest: anchors_digest(state.anchors.as_ref()),
         updated_at: now_unix(),
         updated_by: who,
         head: String::new(),
@@ -807,6 +849,10 @@ pub(crate) fn commit(
     if let Some(flows) = &state.flows {
         let text = pretty(flows.clone()).map_err(io_error)?;
         write_atomic(&workspace.file(FLOWS_FILE), text.as_bytes())?;
+    }
+    if let Some(anchors) = &state.anchors {
+        let text = pretty(anchors.clone()).map_err(io_error)?;
+        write_atomic(&workspace.file(ANCHORS_FILE), text.as_bytes())?;
     }
     write_atomic(
         &workspace.file("map"),

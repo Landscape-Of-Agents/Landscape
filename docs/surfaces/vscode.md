@@ -20,6 +20,24 @@ trusted workspace.
    CodeLens results.
 5. **Connect agents**: "Install Agent Hooks" for Claude Code, Codex, Copilot CLI, or Gemini CLI, then
    commit `.crane`.
+6. **Attach meaning**: select code and choose **Landscape → Attach meaning** (the editor's context
+   menu, the command palette, or "Meaning" in the Landscape panel).
+   - **Choose the entity.** The smallest entity is chosen, and a breadcrumb offers wider ones. The
+     exact lines are highlighted while you choose.
+   - **Answer one question:** "What should someone changing this know?" The title is inferred.
+   - **Choose a mode.** Guidance is the default. Protect and Target use the existing rules, after
+     their own policy approval.
+   - **More details** (optional): owner, tests, Flow and Zone. Tests are prefilled only with tests
+     the analyzer found calling the code, and the facts it cites are shown for reference.
+   - **Save.** The draft, its diff, and the policy consequence are shown before it is saved.
+     Source files are never changed.
+
+   Anchored code gets a label after its first line, with its status in words. Its hover shows the
+   meaning, scope, review state, and effective access, with links to **Show evidence**, **Where
+   used**, and **Preview agent context** (the exact text a session would receive, with its budget).
+   "Landscape: Review an anchor" opens the reviewed and current definitions side by side and records
+   your decision. Approving meaning and approving its policy are separate choices. Unsaved changes
+   are looked up as a preview, which cannot be approved.
 
 ## Bricks and controls
 

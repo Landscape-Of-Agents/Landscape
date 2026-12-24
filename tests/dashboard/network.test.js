@@ -1,6 +1,6 @@
 "use strict";
 // Tests of the DataSea Agents pages' pure functions (src/server/dashboard/network.js), run with
-// 'node --test tests/dashboard'. The review preset fixture is the topology 'crane network init
+// 'node --test tests/dashboard/*.test.js'. The review preset fixture is the topology 'crane network init
 // --preset review --task MER-184 --tenant demo --suite "npm test" --write "src/**" --revisions 2'
 // drafted (tests/fixtures/network/dashboard/review-preset.json), so the page is checked against
 // what Crane writes, not against a hand-made copy.

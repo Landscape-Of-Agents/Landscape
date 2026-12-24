@@ -448,7 +448,7 @@ jobs:
         with:
           node-version: 22
       - name: Test the DataSea Agents page functions
-        run: node --test tests/dashboard
+        run: node --test tests/dashboard/*.test.js
       - uses: actions/download-artifact@v4
         with:
           name: crane-ci

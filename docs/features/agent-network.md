@@ -522,7 +522,7 @@ deployment, no policy activation on a real repository, no cloud write, and no pu
 | VS Code editor helpers (the commands each edit runs, the live drawing) and the panel's script | `extensions/foxx/src/test/networkEditor.test.ts`, `webviews.test.ts` | extension `npm test` |
 | Multi-process journeys (broker restart, delivery, security, graph, migration, TLS from a second clone, Flow context, wake) | `tests/network.rs` | CI "Feature: Agent network" only |
 | The demo | `scripts/demo-network.sh` | CI "Feature: Agent network" |
-| DataSea page functions | `tests/dashboard/network.test.js` (`node --test tests/dashboard`) | CI "Feature: Agent network" |
+| DataSea page functions | `tests/dashboard/network.test.js` (`node --test tests/dashboard/*.test.js`) | CI "Feature: Agent network" |
 | DataSea pages in headless Chrome (graph and table, search, drawer, keyboard moves, revoke confirmation, Inbox, Runs, the live snapshot of a run in progress, the wizard, repository scoping, no script errors) | `tests/dashboard/network.browser.js` | CI "Feature: Agent network", against the demo's report and the checked-in one |
 | The `/api/network` route and its scoping | `tests/dashboard.rs` | CI "Feature: DataSea service" (needs MongoDB) |
 | VS Code: request inspection, inspect the diff, request changes, in a real Extension Host | `extensions/foxx/src/e2e/network.e2e.ts` via `scripts/editor-e2e-network.sh` | locally only (needs VS Code) |

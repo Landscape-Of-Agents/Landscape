@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "command": "inbox",
+  "request_id": "req_0bc711ceda546fabbacc",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "editor: 1 open, 1 newly delivered (via local store)",
+  "refs": {},
+  "data": {
+    "node": "editor",
+    "operator": "enabled",
+    "delivered": [
+      {
+        "message_id": "m-2",
+        "sequence": 2,
+        "thread_id": "thread-1",
+        "run": "run-1",
+        "causation_id": "m-1",
+        "task_id": "MER-184",
+        "from": "reviewer",
+        "to": "editor",
+        "kind": "inspection.result",
+        "subject": {
+          "revision": "302f853",
+          "artifact_ref": "patch-1",
+          "digest": "fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558"
+        },
+        "payload": {
+          "verdict": "changes_requested",
+          "reviewed_digest": "fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558",
+          "findings": [
+            {
+              "summary": "Show the SLA deadline computed from createdAt"
+            }
+          ]
+        },
+        "policy_version": "net-5d390ab6f1fe",
+        "sent_at": 1798036778263,
+        "expires_at": 1798040378263,
+        "remaining_hops": 22,
+        "state": "DELIVERED",
+        "work": null,
+        "attempts": 1,
+        "redelivery": false,
+        "lease": null,
+        "reason": "DELIVERED",
+        "result": null,
+        "result_of": "m-1",
+        "system": false
+      }
+    ],
+    "open": [
+      {
+        "message_id": "m-2",
+        "sequence": 2,
+        "thread_id": "thread-1",
+        "run": "run-1",
+        "causation_id": "m-1",
+        "task_id": "MER-184",
+        "from": "reviewer",
+        "to": "editor",
+        "kind": "inspection.result",
+        "subject": {
+          "revision": "302f853",
+          "artifact_ref": "patch-1",
+          "digest": "fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558"
+        },
+        "payload": {
+          "verdict": "changes_requested",
+          "reviewed_digest": "fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558",
+          "findings": [
+            {
+              "summary": "Show the SLA deadline computed from createdAt"
+            }
+          ]
+        },
+        "policy_version": "net-5d390ab6f1fe",
+        "sent_at": 1798036778263,
+        "expires_at": 1798040378263,
+        "remaining_hops": 22,
+        "state": "DELIVERED",
+        "work": null,
+        "attempts": 1,
+        "redelivery": false,
+        "lease": null,
+        "reason": "DELIVERED",
+        "result": null,
+        "result_of": "m-1",
+        "system": false
+      }
+    ],
+    "backpressure": false,
+    "in_flight": 0,
+    "cursor": 2
+  },
+  "created_at": 1798036778361
+}

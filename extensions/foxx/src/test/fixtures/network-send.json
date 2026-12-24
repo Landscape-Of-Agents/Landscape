@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "command": "message.send",
+  "request_id": "req_4ce429346981d69c85ab",
+  "status": "ok",
+  "reason_codes": [
+    "EDGE_PERMITS"
+  ],
+  "summary": "Sent m-1 inspection.request editor -> reviewer [WAITING_FOR_AGENT] run run-1",
+  "refs": {},
+  "data": {
+    "duplicate": false,
+    "message": {
+      "schema_version": 1,
+      "message_id": "m-1",
+      "sequence": 1,
+      "thread_id": "thread-1",
+      "correlation_id": "run-1",
+      "tenant_id": "demo",
+      "repository_id": "60906283dc918325ab7548d96e108ec954d9dccc57e9bb374e6410adf1ce8d5fb8db42ce9a186af3313242c5d0e13019d7f0d1d18a04e461f73ce1fed9596311",
+      "task_id": "MER-184",
+      "from": "editor",
+      "to": "reviewer",
+      "kind": "inspection.request",
+      "subject": {
+        "revision": "302f853",
+        "artifact_ref": "patch-1",
+        "digest": "fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558"
+      },
+      "payload": {
+        "question": "Does the UI preserve the escalation eligibility rule?",
+        "due_at": 1798040377
+      },
+      "policy_version": "net-5d390ab6f1fe",
+      "ttl_seconds": 900,
+      "remaining_hops": 23,
+      "idempotency_key": "k1",
+      "content_digest": "e22f3aa6de092b56bca796a6b0a1ac3a6c1f71c62ebb188db35dcf3691fd0bc9a211a5d5e1cf40c607fb359a7497b185a23162d767677c9c5609c1088e9ec03f",
+      "sent_at": 1798036777637
+    },
+    "state": "WAITING_FOR_AGENT",
+    "decision_id": "d-4",
+    "edge": "e-inspect",
+    "reasons": [
+      "EDGE_PERMITS"
+    ],
+    "superseded": [],
+    "notes": []
+  },
+  "created_at": 1798036777646
+}

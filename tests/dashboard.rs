@@ -223,7 +223,8 @@ fn sign_in_scopes_personal_and_organization_accounts() {
     assert!(
         page.body.contains("/app.js")
             && page.body.contains("/flows.js")
-            && page.body.contains("/anchors.js"),
+            && page.body.contains("/anchors.js")
+            && page.body.contains("/network.js"),
         "{}",
         page.body
     );
@@ -238,6 +239,7 @@ fn sign_in_scopes_personal_and_organization_accounts() {
     assert_eq!(get(&format!("{base}/app.js"), None).status, 200);
     assert_eq!(get(&format!("{base}/flows.js"), None).status, 200);
     assert_eq!(get(&format!("{base}/anchors.js"), None).status, 200);
+    assert_eq!(get(&format!("{base}/network.js"), None).status, 200);
     for retired in ["/charts.js", "/glossary.js", "/pages.js", "/govern.js"] {
         assert_eq!(
             get(&format!("{base}{retired}"), None).status,
@@ -362,6 +364,28 @@ fn sign_in_scopes_personal_and_organization_accounts() {
         "{}",
         answered.body
     );
+    // The Agents section is scoped the same way; payloads never reach it
+    let network =
+        |cookie: &str, id: &str| get(&format!("{base}/api/network?repository={id}"), Some(cookie));
+    assert_eq!(network(&carol, &world.widgets).status, 403);
+    assert_eq!(network(&mallory, &world.widgets).status, 403);
+    assert_eq!(network(&alice, "nope").status, 400);
+    let answered = network(&alice, &world.widgets);
+    assert!(
+        answered.status == 200
+            || (answered.status == 404
+                && answered.json()["error"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .contains("agent network")),
+        "{}",
+        answered.body
+    );
+    if answered.status == 200 {
+        let body = answered.json();
+        assert!(body["enabled"].is_boolean(), "{body}");
+        assert!(!answered.body.contains("\"payload\""), "{}", answered.body);
+    }
     assert_eq!(
         flows(&alice, &world.notes),
         403,

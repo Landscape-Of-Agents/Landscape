@@ -253,6 +253,54 @@ Agents may run `anchor show`, `anchor list`, `anchor diff`, `anchor preview`, an
 the operator allows read-only commands; inside a session they ask with
 `crane-request anchor TARGET` instead.
 
+## Agent network
+
+Coding agents working together under a signed topology: each agent runs behind a Crane wrapper,
+an edge permits only its declared messages, and a message never grants tool access. See
+[features/agent-network.md](../features/agent-network.md).
+
+- `network init --preset review [--task ID] [--tenant T] [--write GLOBS] [--suite CMD] [--revisions N] [--editor P] [--reviewer P] [--tester P] [--owner O] [--force]`:
+  drafts the editor → reviewer → tester workflow in `.crane/drafts/network.json`. Nothing is
+  signed.
+- `network init --preset pipeline|ring|fanout|blank --nodes A,B,C [--provider P] [--laps N]`, and
+  `network node add|set|remove NODE ...`, `edge add|set|remove EDGE --from A --to B [--kinds K]
+  [--bound N --counts VERDICT|*] [--delivery auto|hold] [--with-results]`, `join add|remove JOIN`,
+  `limits [--max-hops N] [--deadline S] [--completes-on A,B|any]`: build any bounded graph, one
+  piece at a time; each edit prints the draft's findings.
+- `network show [--draft]`, `validate [--draft]` (stable codes; cycles name their exact path),
+  `diff` (the permissions activation adds or removes), `simulate --from N --to N --kind K [--draft]`
+  (exit 0 allowed, 3 denied, 4 approval required), `capabilities`, `dead-letters`, `report` (the
+  network section of this machine's upload, as DataSea receives it).
+- `network approve --confirm POLICY_VERSION --reason TEXT` and `network disable --reason TEXT`: an
+  admin signs the topology, or removes it (the rollback). Agents are refused.
+- `network broker [--listen ADDR] [--port-file FILE] [--tls-cert PEM --tls-key PEM]`: the broker,
+  over HTTP on loopback or HTTPS with a certificate (a non-loopback address without one is refused,
+  `REMOTE_REQUIRES_TLS`); `network layout [--set JSON]`: the unsigned graph layout.
+- `agent list | capabilities | credential NODE [--reinstate] [--out FILE] | wrap NODE [--wake
+  [--poll S] [--cooldown S] [--max-wakes N]] -- PROGRAM [ARGS]` (with `--wake` the wrapper stays
+  connected and starts PROGRAM when messages wait for the node), and the
+  admin controls `agent pause|resume|drain NODE --reason TEXT`, `agent revoke NODE --reason TEXT
+  [--yes]` (without `--yes`: the revocation scope, exit 4 `REVOCATION_SCOPE`), `agent reroute NODE
+  --to NODE --reason TEXT`.
+- As a node (`--as NODE`, with the credential issued on this machine): `message send | ack | accept
+  | reply | artifact | context | effect | heartbeat | status`, and `inbox --as NODE [--wait S]`. The
+  operator view is `inbox NODE`.
+- `run list | inspect RUN [--node NODE] | pause|resume|cancel RUN --reason TEXT`: the handoff, gates,
+  loops, and the decision behind each step. `run live [RUN]` is where each run is now (nodes
+  holding work, what waits, held edges, what each wrapper runs); `run watch [RUN] [--interval S]`
+  redraws it.
+- Models: `agent run NODE [--model M] [--print] [--wake ...]` starts the node's provider CLI
+  through its adapter; `agent switch NODE --model M|--default [--provider P] --reason TEXT`;
+  `agent adapters | usage [NODE] | recommend [NODE]` (a recommendation only; nothing switches by
+  itself).
+- Delivery (admin, with a reason): `message hold|release|drop|retry ID`, `message redirect ID --to
+  NODE`, `message held`, `message explain ID`, `network edges`, `network edge hold|release EDGE`.
+
+Every command takes `--broker URL` (or `CRANE_NETWORK_BROKER`) to go through a broker; without it,
+the store is used directly. Agents may run the read-only views while the operator allows read-only
+commands, and inside a session they use `crane-request inbox | accept | artifact | send | reply |
+...` instead.
+
 ## Command families
 
 The skill, runbook, selection, and control commands share one result model. Add `--format json`
@@ -1126,6 +1174,11 @@ Slack, Jira, WhatsApp, and GitHub are set with `crane integrate NAME` instead.
 | `CRANE_GITHUB_HOSTS` | GitHub Enterprise hosts accepted by `crane repo` | `github.com` only |
 | `CRANE_GH` | Path of the GitHub CLI | `gh` |
 | `CRANE_TASK_ID`, `CRANE_TASK_NAME` | Link agent sessions to a tracker task (Jira alerts use the ID; anchor lookups scope access to it) | none |
+| `CRANE_NETWORK_NODE` | The agent network node a session is bound to (set by `crane agent wrap`); its hooks enforce that node's signed policy | none |
+| `CRANE_NETWORK_BROKER` | Agent network broker URL; `local` or unset uses the store directly | unset |
+| `CRANE_NETWORK_CA` | PEM file of the CA a remote HTTPS broker's certificate chains to; the only CA trusted for it | unset (HTTPS brokers cannot be reached) |
+| `CRANE_NETWORK_WAKE` | Set by `crane agent wrap --wake` for the program it starts: how many messages wait | unset |
+| `CRANE_NETWORK_TOKEN`, `CRANE_NETWORK_TOKEN_FILE` | A node's credential, or the file holding it | the file `crane agent credential NODE` wrote in the trust directory |
 | `CRANE_ANCHOR_BUDGET` | Token budget of the anchor context a hook injects (at least 40; estimated as characters / 4) | 300 |
 | `CRANE_SESSION_ID` | Session id when the agent reports none | generated |
 | `CRANE_ENVIRONMENT` | Environment label on events | `local` (`ci` when `CI` is set) |

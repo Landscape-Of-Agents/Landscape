@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "command": "inbox",
+  "request_id": "req_d2963b922a7446258350",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "reviewer: 1 open, 1 newly delivered (via local store)",
+  "refs": {},
+  "data": {
+    "node": "reviewer",
+    "operator": "enabled",
+    "delivered": [
+      {
+        "message_id": "m-1",
+        "sequence": 1,
+        "thread_id": "thread-1",
+        "run": "run-1",
+        "causation_id": null,
+        "task_id": "MER-184",
+        "from": "editor",
+        "to": "reviewer",
+        "kind": "inspection.request",
+        "subject": {
+          "revision": "302f853",
+          "artifact_ref": "patch-1",
+          "digest": "fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558"
+        },
+        "payload": {
+          "question": "Does the UI preserve the escalation eligibility rule?",
+          "due_at": 1798040377
+        },
+        "policy_version": "net-5d390ab6f1fe",
+        "sent_at": 1798036777637,
+        "expires_at": 1798037677637,
+        "remaining_hops": 23,
+        "state": "DELIVERED",
+        "work": "QUEUED",
+        "attempts": 1,
+        "redelivery": false,
+        "lease": null,
+        "reason": "DELIVERED",
+        "result": null,
+        "result_of": null,
+        "system": false
+      }
+    ],
+    "open": [
+      {
+        "message_id": "m-1",
+        "sequence": 1,
+        "thread_id": "thread-1",
+        "run": "run-1",
+        "causation_id": null,
+        "task_id": "MER-184",
+        "from": "editor",
+        "to": "reviewer",
+        "kind": "inspection.request",
+        "subject": {
+          "revision": "302f853",
+          "artifact_ref": "patch-1",
+          "digest": "fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558"
+        },
+        "payload": {
+          "question": "Does the UI preserve the escalation eligibility rule?",
+          "due_at": 1798040377
+        },
+        "policy_version": "net-5d390ab6f1fe",
+        "sent_at": 1798036777637,
+        "expires_at": 1798037677637,
+        "remaining_hops": 23,
+        "state": "DELIVERED",
+        "work": "QUEUED",
+        "attempts": 1,
+        "redelivery": false,
+        "lease": null,
+        "reason": "DELIVERED",
+        "result": null,
+        "result_of": null,
+        "system": false
+      }
+    ],
+    "backpressure": false,
+    "in_flight": 0,
+    "cursor": 1
+  },
+  "created_at": 1798036777742
+}

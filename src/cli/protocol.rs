@@ -24,7 +24,7 @@ use crate::telemetry::model::Decision;
 pub(crate) const RESPONSE_SCHEMA_VERSION: u32 = 1;
 
 /** Marker at the start of an error that carries an exit code */
-const EXIT_PREFIX: &str = "CRANE_EXIT:";
+pub(crate) const EXIT_PREFIX: &str = "CRANE_EXIT:";
 
 /** Keys every family command accepts besides its own */
 pub(crate) const COMMON_KEYS: &[&str] = &["format", "request-id"];

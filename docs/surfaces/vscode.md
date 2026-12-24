@@ -39,6 +39,27 @@ trusted workspace.
    your decision. Approving meaning and approving its policy are separate choices. Unsaved changes
    are looked up as a preview, which cannot be approved.
 
+## Agent network
+
+When the repository has an agent network ([features/agent-network.md](../features/agent-network.md)),
+**Landscape → Agent Network** shows the agent this window acts as (setting `foxx.networkNode`;
+**Choose the Agent This Window Acts As**), its inbox with each state in words, and each message's
+thread.
+- **Request Inspection** (editor context menu or Source Control): the committed patch of the file,
+  a recipient, the question, and a due time. A preview shows the recipient, scope, patch digest,
+  due time, question, and what the recipient may not do before anything is sent.
+- On a request for you: **Inspect Diff** (takes the lease, reads the patch through the broker, and
+  checks its digest; read-only), **Request Changes**, and **Return Finding** (a pass first fetches
+  the Flow context, so the evidence is real).
+- The view refreshes every 20 seconds while visible and never within 4 seconds of typing; new
+  messages only update its badge.
+- **Open Agent Network Editor** (the view's title button): build the draft as a graph (shapes,
+  nodes, edges with bounds and delivery, limits), with the findings after every edit, Simulate and
+  Diff; watch runs live (`crane run live` every 2 seconds while visible); release, redirect, or
+  drop held messages; and switch models or apply a recommendation. Approving and delivery controls
+  need the admin key, so the editor types them in a terminal where an admin runs them; it signs
+  nothing itself.
+
 ## Bricks and controls
 
 - **Bricks view** (Landscape sidebar): drafts and active versions by type, Stacks, attachments per

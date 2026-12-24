@@ -1,0 +1,1482 @@
+{
+  "schema_version": 1,
+  "command": "network.report",
+  "request_id": "req_ba80fdb88ca6d900482f",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "the agent network section of this machine's upload (what DataSea shows)",
+  "refs": {},
+  "data": {
+    "agents": [
+      {
+        "agent": null,
+        "capabilities": {
+          "cancel": "lease_revoke",
+          "inspect": true,
+          "poll": "long_poll",
+          "provider": "local",
+          "resume": "automatic",
+          "send": true,
+          "tested": "process",
+          "wake": true,
+          "wake_with": "the wrapped program"
+        },
+        "commands": [],
+        "credential": true,
+        "current_task": "MER-184",
+        "delegation_ceiling": [],
+        "epoch": 1,
+        "held": 0,
+        "id": "editor",
+        "last_contact": 1798096063240,
+        "operations": [
+          "message.send",
+          "artifact.read",
+          "flow.context.read",
+          "inspection.request",
+          "work.request",
+          "work.accept",
+          "work.report",
+          "checkout.write"
+        ],
+        "operator": "enabled",
+        "operator_reason": "CREDENTIAL_ISSUED",
+        "owner": "Demo",
+        "parent": null,
+        "pending": 2,
+        "presence": "idle",
+        "provider": "local",
+        "queue_depth": 3,
+        "read_scopes": [
+          "**"
+        ],
+        "role": "editor",
+        "stale_heartbeat": false,
+        "subscribes": [
+          "inspection.result",
+          "completion",
+          "failure",
+          "progress",
+          "context"
+        ],
+        "waiting_for_agent": 0,
+        "wakeable": false,
+        "work": "queued",
+        "working_revision": null,
+        "write_scopes": [
+          "src/**"
+        ]
+      },
+      {
+        "agent": null,
+        "capabilities": {
+          "cancel": "lease_revoke",
+          "inspect": true,
+          "poll": "long_poll",
+          "provider": "local",
+          "resume": "automatic",
+          "send": true,
+          "tested": "process",
+          "wake": true,
+          "wake_with": "the wrapped program"
+        },
+        "commands": [],
+        "credential": true,
+        "current_task": "MER-184",
+        "delegation_ceiling": [],
+        "epoch": 1,
+        "held": 0,
+        "id": "reviewer",
+        "last_contact": 1798096062935,
+        "operations": [
+          "artifact.read",
+          "flow.context.read",
+          "work.accept",
+          "work.report",
+          "inspection.result"
+        ],
+        "operator": "paused",
+        "operator_reason": "PAUSED: demo: hold the reviewer",
+        "owner": "Demo",
+        "parent": null,
+        "pending": 0,
+        "presence": "idle",
+        "provider": "local",
+        "queue_depth": 0,
+        "read_scopes": [
+          "**"
+        ],
+        "role": "reviewer",
+        "stale_heartbeat": false,
+        "subscribes": [
+          "inspection.request",
+          "context",
+          "change.summary",
+          "cancellation"
+        ],
+        "waiting_for_agent": 0,
+        "wakeable": false,
+        "work": "idle",
+        "working_revision": null,
+        "write_scopes": []
+      },
+      {
+        "agent": null,
+        "capabilities": {
+          "cancel": "lease_revoke",
+          "inspect": true,
+          "poll": "long_poll",
+          "provider": "local",
+          "resume": "automatic",
+          "send": true,
+          "tested": "process",
+          "wake": true,
+          "wake_with": "the wrapped program"
+        },
+        "commands": [
+          "crane test ."
+        ],
+        "credential": true,
+        "current_task": "MER-184",
+        "delegation_ceiling": [],
+        "epoch": 1,
+        "held": 0,
+        "id": "tester",
+        "last_contact": 1798096063999,
+        "operations": [
+          "artifact.read",
+          "work.accept",
+          "work.report",
+          "suite.run"
+        ],
+        "operator": "enabled",
+        "operator_reason": "CREDENTIAL_ISSUED",
+        "owner": "Demo",
+        "parent": null,
+        "pending": 0,
+        "presence": "idle",
+        "provider": "local",
+        "queue_depth": 1,
+        "read_scopes": [
+          "**"
+        ],
+        "role": "tester",
+        "stale_heartbeat": false,
+        "subscribes": [
+          "work.request",
+          "change.summary",
+          "dependency.ready",
+          "cancellation"
+        ],
+        "waiting_for_agent": 0,
+        "wakeable": false,
+        "work": "queued",
+        "working_revision": null,
+        "write_scopes": []
+      }
+    ],
+    "approved_at": 1798096058,
+    "capabilities": [
+      {
+        "cancel": "deny_next_call",
+        "inspect": true,
+        "poll": "hook",
+        "provider": "claude",
+        "resume": "wake_wrapper",
+        "send": true,
+        "tested": "hook_payload",
+        "wake": true,
+        "wake_with": "claude -p PROMPT"
+      },
+      {
+        "cancel": "deny_next_call",
+        "inspect": true,
+        "poll": "hook",
+        "provider": "codex",
+        "resume": "wake_wrapper",
+        "send": true,
+        "tested": "hook_payload",
+        "wake": true,
+        "wake_with": "codex exec PROMPT"
+      },
+      {
+        "cancel": "deny_next_call",
+        "inspect": true,
+        "poll": "hook",
+        "provider": "copilot",
+        "resume": "wake_wrapper",
+        "send": true,
+        "tested": "hook_payload",
+        "wake": true,
+        "wake_with": "copilot -p PROMPT"
+      },
+      {
+        "cancel": "deny_next_call",
+        "inspect": true,
+        "poll": "hook",
+        "provider": "gemini",
+        "resume": "wake_wrapper",
+        "send": true,
+        "tested": "hook_payload",
+        "wake": true,
+        "wake_with": "gemini -p PROMPT"
+      },
+      {
+        "cancel": "lease_revoke",
+        "inspect": true,
+        "poll": "long_poll",
+        "provider": "local",
+        "resume": "automatic",
+        "send": true,
+        "tested": "process",
+        "wake": true,
+        "wake_with": "the wrapped program"
+      }
+    ],
+    "chain_ok": true,
+    "contract": "crane-network/v1",
+    "dead_letters": [],
+    "draft": {
+      "changes": [],
+      "findings": [],
+      "pending": false,
+      "policy_version": "net-4d7e360efa99",
+      "topology": {
+        "edges": [
+          {
+            "from": "editor",
+            "id": "e-inspect",
+            "intent": "Ask the reviewer to inspect the exact patch",
+            "kinds": [
+              "inspection.request",
+              "change.summary",
+              "context"
+            ],
+            "prerequisite": false,
+            "to": "reviewer"
+          },
+          {
+            "bound": {
+              "counts_verdict": "changes_requested",
+              "deadline_seconds": 3600,
+              "exit": "stop_run",
+              "max_iterations": 2,
+              "progress": "new_revision"
+            },
+            "from": "reviewer",
+            "id": "e-revise",
+            "intent": "Return the finding; a change request sends the patch back for one revision",
+            "kinds": [
+              "inspection.result"
+            ],
+            "prerequisite": false,
+            "to": "editor"
+          },
+          {
+            "from": "editor",
+            "id": "e-test",
+            "intent": "Hand the approved revision to the tester",
+            "kinds": [
+              "work.request",
+              "change.summary"
+            ],
+            "prerequisite": false,
+            "to": "tester"
+          },
+          {
+            "bound": {
+              "counts_verdict": "fail",
+              "deadline_seconds": 3600,
+              "exit": "stop_run",
+              "max_iterations": 2,
+              "progress": "new_revision"
+            },
+            "from": "tester",
+            "id": "e-report",
+            "intent": "Report the suite's outcome; a failure sends the work back for a fix",
+            "kinds": [
+              "completion",
+              "failure",
+              "progress"
+            ],
+            "prerequisite": false,
+            "to": "editor"
+          }
+        ],
+        "fleets": [],
+        "format": "crane-network-topology/v1",
+        "joins": [
+          {
+            "from": [
+              "reviewer"
+            ],
+            "id": "j-reviewed",
+            "mode": "all",
+            "node": "tester",
+            "verdict": "pass"
+          }
+        ],
+        "limits": {
+          "deadline_seconds": 14400,
+          "max_hops": 24,
+          "max_messages_per_thread": 16,
+          "max_spend_units": 0
+        },
+        "nodes": [
+          {
+            "activation": "hold",
+            "approval_required": [],
+            "budgets": {
+              "max_messages": 20,
+              "max_runtime_seconds": 900,
+              "max_spend_units": 0
+            },
+            "commands": [],
+            "delegation_ceiling": [],
+            "id": "editor",
+            "operations": [
+              "message.send",
+              "artifact.read",
+              "flow.context.read",
+              "inspection.request",
+              "work.request",
+              "work.accept",
+              "work.report",
+              "checkout.write"
+            ],
+            "owner": "Demo",
+            "provider": "local",
+            "read_scopes": [
+              "**"
+            ],
+            "result_evidence": [],
+            "role": "editor",
+            "subscribes": [
+              "inspection.result",
+              "completion",
+              "failure",
+              "progress",
+              "context"
+            ],
+            "write_scopes": [
+              "src/**"
+            ]
+          },
+          {
+            "activation": "hold",
+            "approval_required": [],
+            "budgets": {
+              "max_messages": 20,
+              "max_runtime_seconds": 900,
+              "max_spend_units": 0
+            },
+            "commands": [],
+            "delegation_ceiling": [],
+            "id": "reviewer",
+            "operations": [
+              "artifact.read",
+              "flow.context.read",
+              "work.accept",
+              "work.report",
+              "inspection.result"
+            ],
+            "owner": "Demo",
+            "provider": "local",
+            "read_scopes": [
+              "**"
+            ],
+            "result_evidence": [
+              "flow_context"
+            ],
+            "role": "reviewer",
+            "subscribes": [
+              "inspection.request",
+              "context",
+              "change.summary",
+              "cancellation"
+            ],
+            "write_scopes": []
+          },
+          {
+            "activation": "hold",
+            "approval_required": [],
+            "budgets": {
+              "max_messages": 20,
+              "max_runtime_seconds": 900,
+              "max_spend_units": 0
+            },
+            "commands": [
+              "crane test ."
+            ],
+            "delegation_ceiling": [],
+            "id": "tester",
+            "operations": [
+              "artifact.read",
+              "work.accept",
+              "work.report",
+              "suite.run"
+            ],
+            "owner": "Demo",
+            "provider": "local",
+            "read_scopes": [
+              "**"
+            ],
+            "result_evidence": [
+              "suite"
+            ],
+            "role": "tester",
+            "subscribes": [
+              "work.request",
+              "change.summary",
+              "dependency.ready",
+              "cancellation"
+            ],
+            "write_scopes": []
+          }
+        ],
+        "repository_id": "59a66cbf6d2951e9700ea4151985baa9b57b9c8f30862d6dab498025ca0d5bd4d529027388218802a8eaeb0ffc81cf87c5d4d9e05da98319b516e571cbe5a3f9",
+        "task_id": "MER-184",
+        "tenant_id": "demo"
+      }
+    },
+    "enabled": true,
+    "generated_at": 1798096065100,
+    "inbox": [
+      {
+        "attempts": 1,
+        "expires_at": 1798099661128,
+        "from": "reviewer",
+        "kind": "inspection.result",
+        "message_id": "m-2",
+        "run": "run-1",
+        "sent_at": 1798096061128,
+        "state": "DELIVERED",
+        "task_id": "MER-184",
+        "to": "editor"
+      },
+      {
+        "attempts": 0,
+        "expires_at": 1798099662935,
+        "from": "reviewer",
+        "kind": "inspection.result",
+        "message_id": "m-4",
+        "run": "run-1",
+        "sent_at": 1798096062935,
+        "state": "QUEUED",
+        "task_id": "MER-184",
+        "to": "editor"
+      },
+      {
+        "attempts": 1,
+        "expires_at": 1798099662935,
+        "from": "crane",
+        "kind": "dependency.ready",
+        "message_id": "m-5",
+        "run": "run-1",
+        "sent_at": 1798096062935,
+        "state": "DELIVERED",
+        "task_id": "MER-184",
+        "to": "tester"
+      },
+      {
+        "attempts": 0,
+        "expires_at": 1798099663999,
+        "from": "tester",
+        "kind": "completion",
+        "message_id": "m-7",
+        "run": "run-1",
+        "sent_at": 1798096063999,
+        "state": "QUEUED",
+        "task_id": "MER-184",
+        "to": "editor"
+      }
+    ],
+    "layout": {},
+    "live": {
+      "at": 1798096065100,
+      "edges": [
+        {
+          "delivery": "auto",
+          "from": "editor",
+          "held": false,
+          "id": "e-inspect",
+          "in_flight": 0,
+          "to": "reviewer"
+        },
+        {
+          "delivery": "auto",
+          "from": "reviewer",
+          "held": false,
+          "id": "e-revise",
+          "in_flight": 0,
+          "to": "editor"
+        },
+        {
+          "delivery": "auto",
+          "from": "editor",
+          "held": false,
+          "id": "e-test",
+          "in_flight": 0,
+          "to": "tester"
+        },
+        {
+          "delivery": "auto",
+          "from": "tester",
+          "held": false,
+          "id": "e-report",
+          "in_flight": 0,
+          "to": "editor"
+        }
+      ],
+      "held": 0,
+      "nodes": [
+        {
+          "held": 0,
+          "id": "editor",
+          "last_contact": 1798096063240,
+          "operator": "enabled",
+          "presence": "idle",
+          "provider": "local",
+          "queued": 3,
+          "role": "editor",
+          "running": false,
+          "running_since": null,
+          "wakeable": false,
+          "working": 0
+        },
+        {
+          "held": 0,
+          "id": "reviewer",
+          "last_contact": 1798096062935,
+          "operator": "paused",
+          "presence": "idle",
+          "provider": "local",
+          "queued": 0,
+          "role": "reviewer",
+          "running": false,
+          "running_since": null,
+          "wakeable": false,
+          "working": 0
+        },
+        {
+          "held": 0,
+          "id": "tester",
+          "last_contact": 1798096063999,
+          "operator": "enabled",
+          "presence": "idle",
+          "provider": "local",
+          "queued": 1,
+          "role": "tester",
+          "running": false,
+          "running_since": null,
+          "wakeable": false,
+          "working": 0
+        }
+      ],
+      "runs": [
+        {
+          "active": [],
+          "at": [
+            "editor",
+            "tester"
+          ],
+          "deadline_at": 1798110459508,
+          "elapsed_ms": 5592,
+          "events": [
+            {
+              "at": 1798096063999,
+              "from": "editor",
+              "kind": "work.request",
+              "message_id": "m-6",
+              "reason": "ANSWERED by m-7",
+              "state": "Completed",
+              "to": "tester"
+            },
+            {
+              "at": 1798096063999,
+              "from": "tester",
+              "kind": "completion",
+              "message_id": "m-7",
+              "reason": "PERSISTED",
+              "state": "Queued",
+              "to": "editor"
+            },
+            {
+              "at": 1798096063499,
+              "from": "editor",
+              "kind": "work.request",
+              "message_id": "m-6",
+              "reason": "LEASED generation 3",
+              "state": "Accepted",
+              "to": "tester"
+            },
+            {
+              "at": 1798096063343,
+              "from": "crane",
+              "kind": "dependency.ready",
+              "message_id": "m-5",
+              "reason": "DELIVERED",
+              "state": "Delivered",
+              "to": "tester"
+            },
+            {
+              "at": 1798096063343,
+              "from": "editor",
+              "kind": "work.request",
+              "message_id": "m-6",
+              "reason": "DELIVERED",
+              "state": "Delivered",
+              "to": "tester"
+            },
+            {
+              "at": 1798096063081,
+              "from": "editor",
+              "kind": "work.request",
+              "message_id": "m-6",
+              "reason": "WAITING_FOR_AGENT",
+              "state": "WaitingForAgent",
+              "to": "tester"
+            },
+            {
+              "at": 1798096062935,
+              "from": "editor",
+              "kind": "inspection.request",
+              "message_id": "m-3",
+              "reason": "ANSWERED by m-4",
+              "state": "Completed",
+              "to": "reviewer"
+            },
+            {
+              "at": 1798096062935,
+              "from": "reviewer",
+              "kind": "inspection.result",
+              "message_id": "m-4",
+              "reason": "PERSISTED",
+              "state": "Queued",
+              "to": "editor"
+            },
+            {
+              "at": 1798096062935,
+              "from": "crane",
+              "kind": "dependency.ready",
+              "message_id": "m-5",
+              "reason": "GATE_SATISFIED",
+              "state": "Queued",
+              "to": "tester"
+            },
+            {
+              "at": 1798096062337,
+              "from": "editor",
+              "kind": "inspection.request",
+              "message_id": "m-3",
+              "reason": "LEASED generation 2",
+              "state": "Accepted",
+              "to": "reviewer"
+            },
+            {
+              "at": 1798096062238,
+              "from": "editor",
+              "kind": "inspection.request",
+              "message_id": "m-3",
+              "reason": "DELIVERED",
+              "state": "Delivered",
+              "to": "reviewer"
+            },
+            {
+              "at": 1798096061852,
+              "from": "editor",
+              "kind": "inspection.request",
+              "message_id": "m-3",
+              "reason": "PERSISTED",
+              "state": "Queued",
+              "to": "reviewer"
+            }
+          ],
+          "hops_used": 6,
+          "id": "run-1",
+          "loops": {
+            "e-revise": 1
+          },
+          "max_hops": 24,
+          "reason": "COMPLETED by tester (m-7)",
+          "revision": "c9a0ee8",
+          "started_at": 1798096059508,
+          "state": "COMPLETED",
+          "task_id": "MER-184",
+          "waiting": [
+            {
+              "edge": null,
+              "from": "reviewer",
+              "kind": "inspection.result",
+              "message_id": "m-2",
+              "since": 1798096061281,
+              "state": "DELIVERED",
+              "text": null,
+              "to": "editor"
+            },
+            {
+              "edge": null,
+              "from": "reviewer",
+              "kind": "inspection.result",
+              "message_id": "m-4",
+              "since": 1798096062935,
+              "state": "QUEUED",
+              "text": null,
+              "to": "editor"
+            },
+            {
+              "edge": null,
+              "from": "crane",
+              "kind": "dependency.ready",
+              "message_id": "m-5",
+              "since": 1798096063343,
+              "state": "DELIVERED",
+              "text": null,
+              "to": "tester"
+            },
+            {
+              "edge": null,
+              "from": "tester",
+              "kind": "completion",
+              "message_id": "m-7",
+              "since": 1798096063999,
+              "state": "QUEUED",
+              "text": null,
+              "to": "editor"
+            }
+          ]
+        }
+      ]
+    },
+    "policy_version": "net-4d7e360efa99",
+    "recommendations": [
+      {
+        "action": "not_applicable",
+        "apply": null,
+        "confidence": "low",
+        "current": {
+          "model": null,
+          "observed": null
+        },
+        "estimate": null,
+        "node": "editor",
+        "observed": {},
+        "problems": 2,
+        "provider": "local",
+        "quality": {
+          "completed": 1,
+          "denials": 2,
+          "failed": 0,
+          "failures": 0,
+          "finished": 1,
+          "lease_lost": 0,
+          "revisions": 1,
+          "runs": 1
+        },
+        "recommended": null,
+        "why": [
+          "a local node runs the program a person gives it; there is no model to choose"
+        ]
+      },
+      {
+        "action": "not_applicable",
+        "apply": null,
+        "confidence": "low",
+        "current": {
+          "model": null,
+          "observed": null
+        },
+        "estimate": null,
+        "node": "reviewer",
+        "observed": {},
+        "problems": 3,
+        "provider": "local",
+        "quality": {
+          "completed": 1,
+          "denials": 3,
+          "failed": 0,
+          "failures": 0,
+          "finished": 1,
+          "lease_lost": 0,
+          "revisions": 0,
+          "runs": 1
+        },
+        "recommended": null,
+        "why": [
+          "a local node runs the program a person gives it; there is no model to choose"
+        ]
+      },
+      {
+        "action": "not_applicable",
+        "apply": null,
+        "confidence": "low",
+        "current": {
+          "model": null,
+          "observed": null
+        },
+        "estimate": null,
+        "node": "tester",
+        "observed": {},
+        "problems": 0,
+        "provider": "local",
+        "quality": {
+          "completed": 1,
+          "denials": 0,
+          "failed": 0,
+          "failures": 0,
+          "finished": 1,
+          "lease_lost": 0,
+          "revisions": 0,
+          "runs": 1
+        },
+        "recommended": null,
+        "why": [
+          "a local node runs the program a person gives it; there is no model to choose"
+        ]
+      }
+    ],
+    "runs": [
+      {
+        "deadline_at": 1798110459508,
+        "decisions": [
+          {
+            "assessment": null,
+            "at": 1798096059508,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "edge 'e-inspect' (Ask the reviewer to inspect the exact patch) permits inspection.request from 'editor' to 'reviewer'",
+            "id": "d-4",
+            "node": "editor",
+            "operation": "send",
+            "reasons": [
+              "EDGE_PERMITS"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096059996,
+            "decision": "DENY",
+            "execution": null,
+            "explanation": "'tester' waits for join 'j-reviewed' (pass all for revision d7698c1); missing: reviewer",
+            "id": "d-5",
+            "node": "editor",
+            "operation": "send",
+            "reasons": [
+              "DEPENDENCY_NOT_READY"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096060307,
+            "decision": "ALLOW",
+            "execution": null,
+            "explanation": "'reviewer' leased m-1 (generation 1)",
+            "id": "d-6",
+            "node": "reviewer",
+            "operation": "accept",
+            "reasons": [
+              "LEASE_GRANTED"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096060399,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "'reviewer' read patch-1: it is a reader of the artifact and holds artifact.read",
+            "id": "d-7",
+            "node": "reviewer",
+            "operation": "artifact.read",
+            "reasons": [
+              "READ_SCOPE_PERMITS"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096060761,
+            "decision": "DENY",
+            "execution": null,
+            "explanation": "node 'reviewer' (reviewer) may read but not edit the checkout: its signed role has no checkout.write. Next: return a finding ('crane-request reply ID ...') instead.",
+            "id": "d-8",
+            "node": "reviewer",
+            "operation": "tool.write",
+            "reasons": [
+              "NETWORK_ROLE_READ_ONLY"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096060982,
+            "decision": "DENY",
+            "execution": null,
+            "explanation": "the result must name the digest it reviewed (reviewed_digest); the patch you were asked to inspect has digest fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558",
+            "id": "d-9",
+            "node": "reviewer",
+            "operation": "reply",
+            "reasons": [
+              "RESULT_DIGEST_MISSING"
+            ]
+          },
+          {
+            "assessment": "COMPLIANT",
+            "at": 1798096061128,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "result of m-1: changes_requested",
+            "id": "d-10",
+            "node": "reviewer",
+            "operation": "reply",
+            "reasons": [
+              "EDGE_PERMITS"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096061440,
+            "decision": "DENY",
+            "execution": null,
+            "explanation": "the reviewer asked for changes to revision d7698c1; resubmit a new revision with a new patch",
+            "id": "d-11",
+            "node": "editor",
+            "operation": "send",
+            "reasons": [
+              "LOOP_NO_PROGRESS"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096061852,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "edge 'e-inspect' (Ask the reviewer to inspect the exact patch) permits inspection.request from 'editor' to 'reviewer'",
+            "id": "d-12",
+            "node": "editor",
+            "operation": "send",
+            "reasons": [
+              "EDGE_PERMITS"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096062337,
+            "decision": "ALLOW",
+            "execution": null,
+            "explanation": "'reviewer' leased m-3 (generation 2)",
+            "id": "d-13",
+            "node": "reviewer",
+            "operation": "accept",
+            "reasons": [
+              "LEASE_GRANTED"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096062419,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "'reviewer' read patch-2: it is a reader of the artifact and holds artifact.read",
+            "id": "d-14",
+            "node": "reviewer",
+            "operation": "artifact.read",
+            "reasons": [
+              "READ_SCOPE_PERMITS"
+            ]
+          },
+          {
+            "assessment": "UNRESOLVED",
+            "at": 1798096062513,
+            "decision": "DENY",
+            "execution": null,
+            "explanation": "a passing result needs 'flow_context' evidence",
+            "id": "d-15",
+            "node": "reviewer",
+            "operation": "reply",
+            "reasons": [
+              "RESULT_EVIDENCE_MISSING"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096062669,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "'reviewer' fetched Flow context for m-3 (flow_context:TicketEscalation)",
+            "id": "d-16",
+            "node": "reviewer",
+            "operation": "flow.context.read",
+            "reasons": [
+              "OPERATION_PERMITS"
+            ]
+          },
+          {
+            "assessment": "COMPLIANT",
+            "at": 1798096062935,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "result of m-3: pass",
+            "id": "d-17",
+            "node": "reviewer",
+            "operation": "reply",
+            "reasons": [
+              "EDGE_PERMITS"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096063081,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "edge 'e-test' (Hand the approved revision to the tester) permits work.request from 'editor' to 'tester'",
+            "id": "d-18",
+            "node": "editor",
+            "operation": "send",
+            "reasons": [
+              "EDGE_PERMITS"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096063499,
+            "decision": "ALLOW",
+            "execution": null,
+            "explanation": "'tester' leased m-6 (generation 3)",
+            "id": "d-19",
+            "node": "tester",
+            "operation": "accept",
+            "reasons": [
+              "LEASE_GRANTED"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096063601,
+            "decision": "ALLOW",
+            "execution": null,
+            "explanation": "effect 'suite' of m-6: Intended",
+            "id": "d-20",
+            "node": "tester",
+            "operation": "effect.begin",
+            "reasons": [
+              "EFFECT_INTENDED"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096063916,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "effect 'suite' of m-6: Done",
+            "id": "d-21",
+            "node": "tester",
+            "operation": "effect.done",
+            "reasons": [
+              "EFFECT_DONE"
+            ]
+          },
+          {
+            "assessment": "COMPLIANT",
+            "at": 1798096063999,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "result of m-6: pass",
+            "id": "d-22",
+            "node": "tester",
+            "operation": "reply",
+            "reasons": [
+              "EDGE_PERMITS"
+            ]
+          }
+        ],
+        "gates": [
+          {
+            "counted": [
+              "reviewer"
+            ],
+            "duplicates": [],
+            "join": "j-reviewed",
+            "left": [],
+            "missing": [],
+            "mode": "all",
+            "needed": 1,
+            "node": "tester",
+            "revision": "c9a0ee8",
+            "satisfied": true,
+            "unsatisfiable": false,
+            "verdict": "pass"
+          }
+        ],
+        "handoff": [
+          {
+            "attempts": 1,
+            "digest": "fc5a178ebdaebc0b",
+            "from": "editor",
+            "kind": "inspection.request",
+            "message_id": "m-1",
+            "reason": "ANSWERED by m-2",
+            "revision": "d7698c1",
+            "sent_at": 1798096059508,
+            "state": "COMPLETED",
+            "system": false,
+            "to": "reviewer",
+            "verdict": null,
+            "work": "CHANGES_REQUESTED"
+          },
+          {
+            "attempts": 1,
+            "digest": "fc5a178ebdaebc0b",
+            "from": "reviewer",
+            "kind": "inspection.result",
+            "message_id": "m-2",
+            "reason": "DELIVERED",
+            "revision": "d7698c1",
+            "sent_at": 1798096061128,
+            "state": "DELIVERED",
+            "system": false,
+            "to": "editor",
+            "verdict": "changes_requested",
+            "work": null
+          },
+          {
+            "attempts": 1,
+            "digest": "45e8ca6853690efe",
+            "from": "editor",
+            "kind": "inspection.request",
+            "message_id": "m-3",
+            "reason": "ANSWERED by m-4",
+            "revision": "c9a0ee8",
+            "sent_at": 1798096061852,
+            "state": "COMPLETED",
+            "system": false,
+            "to": "reviewer",
+            "verdict": null,
+            "work": "SUCCEEDED"
+          },
+          {
+            "attempts": 0,
+            "digest": "45e8ca6853690efe",
+            "from": "reviewer",
+            "kind": "inspection.result",
+            "message_id": "m-4",
+            "reason": "PERSISTED",
+            "revision": "c9a0ee8",
+            "sent_at": 1798096062935,
+            "state": "QUEUED",
+            "system": false,
+            "to": "editor",
+            "verdict": "pass",
+            "work": null
+          },
+          {
+            "attempts": 1,
+            "digest": "45e8ca6853690efe",
+            "from": "crane",
+            "kind": "dependency.ready",
+            "message_id": "m-5",
+            "reason": "DELIVERED",
+            "revision": "c9a0ee8",
+            "sent_at": 1798096062935,
+            "state": "DELIVERED",
+            "system": true,
+            "to": "tester",
+            "verdict": null,
+            "work": null
+          },
+          {
+            "attempts": 1,
+            "digest": "45e8ca6853690efe",
+            "from": "editor",
+            "kind": "work.request",
+            "message_id": "m-6",
+            "reason": "ANSWERED by m-7",
+            "revision": "c9a0ee8",
+            "sent_at": 1798096063081,
+            "state": "COMPLETED",
+            "system": false,
+            "to": "tester",
+            "verdict": null,
+            "work": "SUCCEEDED"
+          },
+          {
+            "attempts": 0,
+            "digest": "45e8ca6853690efe",
+            "from": "tester",
+            "kind": "completion",
+            "message_id": "m-7",
+            "reason": "PERSISTED",
+            "revision": "c9a0ee8",
+            "sent_at": 1798096063999,
+            "state": "QUEUED",
+            "system": false,
+            "to": "editor",
+            "verdict": null,
+            "work": null
+          }
+        ],
+        "hops_used": 6,
+        "id": "run-1",
+        "loops": [
+          {
+            "counts": "changes_requested",
+            "edge": "e-revise",
+            "exit": "stop_run",
+            "from": "reviewer",
+            "max": 2,
+            "to": "editor",
+            "used": 1
+          },
+          {
+            "counts": "fail",
+            "edge": "e-report",
+            "exit": "stop_run",
+            "from": "tester",
+            "max": 2,
+            "to": "editor",
+            "used": 0
+          }
+        ],
+        "max_hops": 24,
+        "reason": "COMPLETED by tester (m-7)",
+        "revision": "c9a0ee8",
+        "started_at": 1798096059508,
+        "state": "COMPLETED",
+        "task_id": "MER-184"
+      }
+    ],
+    "topology": {
+      "edges": [
+        {
+          "from": "editor",
+          "id": "e-inspect",
+          "intent": "Ask the reviewer to inspect the exact patch",
+          "kinds": [
+            "inspection.request",
+            "change.summary",
+            "context"
+          ],
+          "prerequisite": false,
+          "to": "reviewer"
+        },
+        {
+          "bound": {
+            "counts_verdict": "changes_requested",
+            "deadline_seconds": 3600,
+            "exit": "stop_run",
+            "max_iterations": 2,
+            "progress": "new_revision"
+          },
+          "from": "reviewer",
+          "id": "e-revise",
+          "intent": "Return the finding; a change request sends the patch back for one revision",
+          "kinds": [
+            "inspection.result"
+          ],
+          "prerequisite": false,
+          "to": "editor"
+        },
+        {
+          "from": "editor",
+          "id": "e-test",
+          "intent": "Hand the approved revision to the tester",
+          "kinds": [
+            "work.request",
+            "change.summary"
+          ],
+          "prerequisite": false,
+          "to": "tester"
+        },
+        {
+          "bound": {
+            "counts_verdict": "fail",
+            "deadline_seconds": 3600,
+            "exit": "stop_run",
+            "max_iterations": 2,
+            "progress": "new_revision"
+          },
+          "from": "tester",
+          "id": "e-report",
+          "intent": "Report the suite's outcome; a failure sends the work back for a fix",
+          "kinds": [
+            "completion",
+            "failure",
+            "progress"
+          ],
+          "prerequisite": false,
+          "to": "editor"
+        }
+      ],
+      "fleets": [],
+      "format": "crane-network-topology/v1",
+      "joins": [
+        {
+          "from": [
+            "reviewer"
+          ],
+          "id": "j-reviewed",
+          "mode": "all",
+          "node": "tester",
+          "verdict": "pass"
+        }
+      ],
+      "limits": {
+        "deadline_seconds": 14400,
+        "max_hops": 24,
+        "max_messages_per_thread": 16,
+        "max_spend_units": 0
+      },
+      "nodes": [
+        {
+          "activation": "hold",
+          "approval_required": [],
+          "budgets": {
+            "max_messages": 20,
+            "max_runtime_seconds": 900,
+            "max_spend_units": 0
+          },
+          "commands": [],
+          "delegation_ceiling": [],
+          "id": "editor",
+          "operations": [
+            "message.send",
+            "artifact.read",
+            "flow.context.read",
+            "inspection.request",
+            "work.request",
+            "work.accept",
+            "work.report",
+            "checkout.write"
+          ],
+          "owner": "Demo",
+          "provider": "local",
+          "read_scopes": [
+            "**"
+          ],
+          "result_evidence": [],
+          "role": "editor",
+          "subscribes": [
+            "inspection.result",
+            "completion",
+            "failure",
+            "progress",
+            "context"
+          ],
+          "write_scopes": [
+            "src/**"
+          ]
+        },
+        {
+          "activation": "hold",
+          "approval_required": [],
+          "budgets": {
+            "max_messages": 20,
+            "max_runtime_seconds": 900,
+            "max_spend_units": 0
+          },
+          "commands": [],
+          "delegation_ceiling": [],
+          "id": "reviewer",
+          "operations": [
+            "artifact.read",
+            "flow.context.read",
+            "work.accept",
+            "work.report",
+            "inspection.result"
+          ],
+          "owner": "Demo",
+          "provider": "local",
+          "read_scopes": [
+            "**"
+          ],
+          "result_evidence": [
+            "flow_context"
+          ],
+          "role": "reviewer",
+          "subscribes": [
+            "inspection.request",
+            "context",
+            "change.summary",
+            "cancellation"
+          ],
+          "write_scopes": []
+        },
+        {
+          "activation": "hold",
+          "approval_required": [],
+          "budgets": {
+            "max_messages": 20,
+            "max_runtime_seconds": 900,
+            "max_spend_units": 0
+          },
+          "commands": [
+            "crane test ."
+          ],
+          "delegation_ceiling": [],
+          "id": "tester",
+          "operations": [
+            "artifact.read",
+            "work.accept",
+            "work.report",
+            "suite.run"
+          ],
+          "owner": "Demo",
+          "provider": "local",
+          "read_scopes": [
+            "**"
+          ],
+          "result_evidence": [
+            "suite"
+          ],
+          "role": "tester",
+          "subscribes": [
+            "work.request",
+            "change.summary",
+            "dependency.ready",
+            "cancellation"
+          ],
+          "write_scopes": []
+        }
+      ],
+      "repository_id": "59a66cbf6d2951e9700ea4151985baa9b57b9c8f30862d6dab498025ca0d5bd4d529027388218802a8eaeb0ffc81cf87c5d4d9e05da98319b516e571cbe5a3f9",
+      "task_id": "MER-184",
+      "tenant_id": "demo"
+    },
+    "usage": [
+      {
+        "cost_usd": null,
+        "input_tokens": 0,
+        "last_at": null,
+        "model": null,
+        "node": "editor",
+        "output_tokens": 0,
+        "provider": "local",
+        "seconds": 0,
+        "sessions": 0
+      },
+      {
+        "cost_usd": null,
+        "input_tokens": 0,
+        "last_at": null,
+        "model": null,
+        "node": "reviewer",
+        "output_tokens": 0,
+        "provider": "local",
+        "seconds": 0,
+        "sessions": 0
+      },
+      {
+        "cost_usd": null,
+        "input_tokens": 0,
+        "last_at": null,
+        "model": null,
+        "node": "tester",
+        "output_tokens": 0,
+        "provider": "local",
+        "seconds": 0,
+        "sessions": 0
+      }
+    ],
+    "version": 1
+  },
+  "created_at": 1798096065111
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "command": "message.accept",
+  "request_id": "req_342402e06574e5a5d473",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "Accepted m-1 under lease generation 1",
+  "refs": {},
+  "data": {
+    "message_id": "m-1",
+    "lease": {
+      "holder": "reviewer",
+      "generation": 1,
+      "epoch": 1,
+      "expires_at": 1798037677910
+    },
+    "reconcile": [],
+    "already": false
+  },
+  "created_at": 1798036777915
+}

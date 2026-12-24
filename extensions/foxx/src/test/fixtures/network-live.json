@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "command": "run.live",
+  "request_id": "req_f25344d1cdb8031d3eec",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "1 run(s) running, 1 shown, 1 message(s) held · as of 2026-12-24T07:15:09Z",
+  "refs": {},
+  "data": {
+    "at": 1798096509764,
+    "edges": [
+      {
+        "delivery": "auto",
+        "from": "plan",
+        "held": false,
+        "id": "e-plan-build",
+        "in_flight": 1,
+        "to": "build"
+      },
+      {
+        "delivery": "auto",
+        "from": "build",
+        "held": false,
+        "id": "e-build-plan-result",
+        "in_flight": 0,
+        "to": "plan"
+      },
+      {
+        "delivery": "auto",
+        "from": "build",
+        "held": true,
+        "id": "e-build-check",
+        "in_flight": 1,
+        "to": "check"
+      },
+      {
+        "delivery": "auto",
+        "from": "check",
+        "held": false,
+        "id": "e-check-build-result",
+        "in_flight": 0,
+        "to": "build"
+      }
+    ],
+    "held": 1,
+    "nodes": [
+      {
+        "held": 0,
+        "id": "plan",
+        "last_contact": 1798096509333,
+        "operator": "enabled",
+        "presence": "idle",
+        "provider": "claude",
+        "queued": 0,
+        "role": "stage",
+        "running": null,
+        "running_since": null,
+        "wakeable": false,
+        "working": 0
+      },
+      {
+        "held": 0,
+        "id": "build",
+        "last_contact": 1798096509676,
+        "operator": "enabled",
+        "presence": "online",
+        "provider": "claude",
+        "queued": 0,
+        "role": "stage",
+        "running": null,
+        "running_since": null,
+        "wakeable": false,
+        "working": 1
+      },
+      {
+        "held": 1,
+        "id": "check",
+        "last_contact": null,
+        "operator": "enabled",
+        "presence": "unknown",
+        "provider": "claude",
+        "queued": 0,
+        "role": "stage",
+        "running": null,
+        "running_since": null,
+        "wakeable": false,
+        "working": 0
+      }
+    ],
+    "runs": [
+      {
+        "active": [
+          {
+            "artifact": null,
+            "from": "plan",
+            "kind": "work.request",
+            "lease_expires_at": 1798097409500,
+            "message_id": "m-1",
+            "node": "build",
+            "revision": "e0d000f1bdb04276b5b283fe7858725818c9105d",
+            "since": 1798096509500,
+            "text": "add the SLA badge",
+            "work": "ACCEPTED"
+          }
+        ],
+        "at": [
+          "build"
+        ],
+        "deadline_at": 1798110909333,
+        "elapsed_ms": 431,
+        "events": [
+          {
+            "at": 1798096509676,
+            "from": "build",
+            "kind": "work.request",
+            "message_id": "m-2",
+            "reason": "HELD_EDGE_PAUSED",
+            "state": "Held",
+            "to": "check"
+          },
+          {
+            "at": 1798096509500,
+            "from": "plan",
+            "kind": "work.request",
+            "message_id": "m-1",
+            "reason": "LEASED generation 1",
+            "state": "Accepted",
+            "to": "build"
+          },
+          {
+            "at": 1798096509416,
+            "from": "plan",
+            "kind": "work.request",
+            "message_id": "m-1",
+            "reason": "DELIVERED",
+            "state": "Delivered",
+            "to": "build"
+          },
+          {
+            "at": 1798096509333,
+            "from": "plan",
+            "kind": "work.request",
+            "message_id": "m-1",
+            "reason": "WAITING_FOR_AGENT",
+            "state": "WaitingForAgent",
+            "to": "build"
+          }
+        ],
+        "hops_used": 2,
+        "id": "run-1",
+        "loops": {},
+        "max_hops": 24,
+        "reason": null,
+        "revision": null,
+        "started_at": 1798096509333,
+        "state": "RUNNING",
+        "task_id": "MER-200",
+        "waiting": [
+          {
+            "edge": "e-build-check",
+            "from": "build",
+            "kind": "work.request",
+            "message_id": "m-2",
+            "since": 1798096509676,
+            "state": "HELD",
+            "text": "run the tests",
+            "to": "check"
+          }
+        ]
+      }
+    ]
+  },
+  "created_at": 1798096509774
+}

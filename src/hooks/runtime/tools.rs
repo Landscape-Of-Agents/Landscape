@@ -110,6 +110,29 @@ impl Hook {
                 decided.rules.push("FLOW_MODEL_ROUTING");
             }
         }
+        // The agent network: a session bound to a node (crane agent wrap) may do only what the
+        // node's signed policy allows; a message never grants tool access, so this only tightens
+        if let Some(node) = crate::network::hook::bound_node() {
+            let relative = |raw: &str| guard.relative(raw);
+            let restriction = crate::network::hook::restrict(
+                &self.workspace,
+                &self.state,
+                &node,
+                &action,
+                &relative,
+            );
+            if let Some(restriction) = &restriction {
+                if !matches!(
+                    decided.verdict.decision,
+                    Decision::Deny | Decision::Quarantine
+                ) {
+                    decided.verdict.decision = restriction.decision;
+                }
+                decided.verdict.reasons.push(restriction.reason.clone());
+                decided.rules.push(restriction.rule);
+            }
+            crate::network::hook::record(&self.workspace, &node, &action, restriction.as_ref());
+        }
         // The call counts in the session's Brick usage (caps, failures in a row); best effort
         decided.counted.denied |= matches!(
             decided.verdict.decision,

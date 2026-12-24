@@ -22,8 +22,9 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         "hook" => hook(rest),
         "sync" => sync(),
         "link" => super::link::link(rest),
+        "list" | "capabilities" | "credential" | "pause" | "resume" | "drain" | "revoke" | "reroute" | "wrap" | "run" | "switch" | "adapters" | "usage" | "recommend" => super::network::agent(command, rest),
         other => Err(format!(
-            "unknown agent command '{other}'; use install, uninstall, hooks, or link"
+            "unknown agent command '{other}'; use install, uninstall, hooks, link, list, credential, pause, resume, drain, revoke, reroute, wrap, run, switch, adapters, usage, recommend, or capabilities"
         )),
     }
 }

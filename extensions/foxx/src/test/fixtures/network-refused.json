@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "command": "message.send",
+  "request_id": "req_b2343c7b540a8964659b",
+  "status": "denied",
+  "decision": "DENY",
+  "reason_codes": [
+    "OPERATION_NOT_ALLOWED"
+  ],
+  "summary": "OPERATION_NOT_ALLOWED: 'reviewer' (reviewer) may not 'work.request', which sending work.request needs",
+  "refs": {},
+  "data": {
+    "refusal": {
+      "code": "OPERATION_NOT_ALLOWED",
+      "message": "'reviewer' (reviewer) may not 'work.request', which sending work.request needs",
+      "next": "send a kind your node allows, or request the operation from the owner"
+    }
+  },
+  "created_at": 1798036777831
+}

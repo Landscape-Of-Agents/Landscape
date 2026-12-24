@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "command": "message.reply",
+  "request_id": "req_0502959d0f686c684bf1",
+  "status": "ok",
+  "reason_codes": [
+    "RESULT_ACCEPTED"
+  ],
+  "summary": "Returned m-2 for m-1 (changes_requested)",
+  "refs": {},
+  "data": {
+    "message_id": "m-2",
+    "answers": "m-1",
+    "verdict": "changes_requested",
+    "superseded": false,
+    "decision_id": "d-8",
+    "assessment": "COMPLIANT",
+    "announced": [],
+    "reasons": [
+      "RESULT_ACCEPTED"
+    ]
+  },
+  "created_at": 1798036778270
+}

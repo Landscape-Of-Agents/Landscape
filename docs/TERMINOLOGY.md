@@ -55,6 +55,13 @@ without evidence.
 
 | Term | Meaning |
 |---|---|
+| **Agent network** | Agents of a repository working together under a signed topology (`.crane/network.json`). Optional. |
+| **Node** | The Crane wrapper an agent runs behind: the addressable unit holding its policy, task, mailbox, and execution rights. |
+| **Edge** | A permitted connection: which kinds of message one node may send another. A message never grants tool access. |
+| **Run** | One workflow instance for a task. Every message in it shares its hop, spend, and deadline budgets. |
+| **Lease** | The right to work on a request, fenced by generation and epoch; a reply under an older lease is refused. |
+| **Join (gate)** | Holds a node until all, any, or a quorum of distinct sources return a verdict on the current revision. |
+| **Fleet** | Interchangeable nodes addressed together; the first to accept takes the work. |
 | **Hook** | The program an agent tool runs before and after each action. It hands every action to Crane. |
 | **Adapter (agent)** | Translates one agent tool's format (Claude Code, Codex, Copilot, Gemini) into one neutral action. |
 | **Guard** | The part of Crane that decides each action from the real files, never from what the agent says. |

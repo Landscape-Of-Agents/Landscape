@@ -238,6 +238,29 @@ pub(crate) fn answer(
             words.get(2..).unwrap_or_default(),
         );
     }
+    // The agent network: the node's typed tools (network/hook.rs); a message never grants authority.
+    // 'context' belongs to flows, so the network's Flow-context fetch is 'crane-request network context ID'
+    if let Some(verb) = words.get(1).map(String::as_str) {
+        if matches!(
+            verb,
+            "inbox"
+                | "send"
+                | "ack"
+                | "accept"
+                | "reply"
+                | "artifact"
+                | "effect"
+                | "status"
+                | "network"
+        ) {
+            let rest = if verb == "network" {
+                words.get(2..)
+            } else {
+                words.get(1..)
+            };
+            return crate::network::hook::agent_request(workspace, rest.unwrap_or_default());
+        }
+    }
     let state = crate::governance::state::State::load(workspace)?;
     let book = FlowBook::of(&state)?;
     let governance = crate::governance::zones::load(workspace)?;

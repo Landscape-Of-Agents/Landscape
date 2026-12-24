@@ -1,0 +1,12 @@
+diff --git a/src/ui/TicketCard.tsx b/src/ui/TicketCard.tsx
+index 074cd20..4d13695 100644
+--- a/src/ui/TicketCard.tsx
++++ b/src/ui/TicketCard.tsx
+@@ -9,6 +9,7 @@ export function TicketCard(props: { ticket: Ticket; service: EscalationService;
+     <article className="ticket-card">
+       <h2>Ticket {ticket.id}</h2>
+       <p>Opened {new Date(ticket.createdAt).toISOString()}</p>
++      <p className="sla">SLA clock starts when the ticket is created</p>
+       <button disabled={!eligible}>Escalate</button>
+     </article>
+   );

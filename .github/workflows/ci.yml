@@ -1,16 +1,36 @@
 # Continuous integration for every push and pull request. Each job is one check with one meaning,
-# so a red check says what broke without opening its log:
-#   Rust formatting            the code is laid out the way rustfmt lays it out
-#   Rust lint (CLI)            the CLI compiles with the locked dependencies and Clippy finds nothing
-#   Rust lint (DataSea)        the same with the hosted service compiled in (--features server)
-#   Rust tests                 the unit and integration tests of the CLI, hooks, and anchors
-#   DataSea tests              the ingestion service and hosted dashboard against a live MongoDB
-#   Release build              the optimized binary builds; the next two checks use it
-#   Smoke test                 the built binary connects, protects code, and fails broken policy
-#   Anchors demo (MER-184)     the semantic-anchors walkthrough, every step checked
-#   Extension tests            the VS Code extension type-checks and its unit tests pass
-#   Extension package          the extension packages into a .vsix
-#   CI result                  every check above passed; records the F33.1 outcome events
+# named so a red check says what broke without opening its log. There are two kinds:
+#
+# Testing checks: always run, whatever changed.
+#   Testing: Rust formatting         the code is laid out the way rustfmt lays it out
+#   Testing: Clippy lint (CLI)       the CLI compiles with the locked dependencies; Clippy finds nothing
+#   Testing: Clippy lint (DataSea)   the same with the hosted service compiled in (--features server)
+#   Testing: Rust unit tests         the unit tests inside the binary, and every integration test
+#                                    target belongs to exactly one feature check below
+#   Testing: Release binary build    the optimized binary builds; the smoke test and demos use it
+#   Testing: Release smoke test      the built binary connects, protects code, and fails broken policy
+#   Testing: Extension package build the VS Code extension compiles and packages into a .vsix
+#
+# Feature checks: one per feature, each running that feature's integration tests (and its demo).
+# Path filters decide which run: a feature check runs when its own code, tests, fixtures or
+# scripts change, or when shared core code changes (see the 'core' filter). Pushes to main and
+# manual runs always run every feature check. A feature check that did not need to run shows as
+# skipped, which counts as passing.
+#   Feature: Policy and scope        compiling policy, scope, zones, selections, families, teams,
+#                                    discovery, and evolution
+#   Feature: Agent hooks and capture the agent hooks, capture, capabilities, invocation, the lab,
+#                                    telemetry, and alerting
+#   Feature: CLI and integrations    CLI basics, repository and integrations, the operator switch
+#   Feature: Semantic anchors        the anchor tests and the anchors walkthrough (MER-184)
+#   Feature: Agent network           the multi-process network tests, the review-workflow demo, and
+#                                    the DataSea Agents pages (unit tests and headless Chrome)
+#   Feature: Bricks and residents    Bricks and resident agents
+#   Feature: Governed flows          Flows, their requests and watchers
+#   Feature: DataSea service         the ingestion service, hosted dashboard and operator service
+#                                    against a live MongoDB
+#   Feature: VS Code extension       the extension type-checks and its unit tests pass
+#
+# CI result summary: green only when no check failed; it records the F33.1 outcome events.
 # Test runs never upload to the hosted DataSea service.
 
 name: CI
@@ -31,8 +51,154 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # ------------------------------------------------------------------ which feature checks run
+
+  changes:
+    name: Detect changed features
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      everything: ${{ steps.scope.outputs.everything }}
+      core: ${{ steps.filter.outputs.core }}
+      policy: ${{ steps.filter.outputs.policy }}
+      hooks: ${{ steps.filter.outputs.hooks }}
+      cli: ${{ steps.filter.outputs.cli }}
+      anchors: ${{ steps.filter.outputs.anchors }}
+      network: ${{ steps.filter.outputs.network }}
+      bricks: ${{ steps.filter.outputs.bricks }}
+      flows: ${{ steps.filter.outputs.flows }}
+      datasea: ${{ steps.filter.outputs.datasea }}
+      extension: ${{ steps.filter.outputs.extension }}
+    steps:
+      - uses: actions/checkout@v4
+      # main and manual runs test every feature, so main is always fully checked
+      - name: Decide whether every feature runs
+        id: scope
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "everything=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "everything=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            # Code every feature depends on: a change here runs every Rust feature check
+            core:
+              - Cargo.toml
+              - Cargo.lock
+              - src/main.rs
+              - src/platform/**
+              - src/governance/**
+              - src/trust/**
+              - src/telemetry/**
+              - src/hooks/**
+              - src/cli/mod.rs
+              - src/cli/args.rs
+              - src/cli/protocol.rs
+              - tests/common/**
+              - tests/fixtures/anchors/merchant/**
+              - .github/workflows/ci.yml
+            policy:
+              - src/compiler/**
+              - src/scope/**
+              - src/selection/**
+              - src/discovery/**
+              - src/evolution/**
+              - src/cli/**
+              - tests/compile.rs
+              - tests/policies.rs
+              - tests/scope.rs
+              - tests/zones.rs
+              - tests/selections.rs
+              - tests/families.rs
+              - tests/teams.rs
+              - tests/discover.rs
+              - tests/evolution.rs
+              - tests/fixtures/**
+            hooks:
+              - src/capture/**
+              - src/capability/**
+              - src/capability_lab/**
+              - src/invocation/**
+              - src/insight/**
+              - src/scope/**
+              - src/cli/**
+              - tests/hooks.rs
+              - tests/capture.rs
+              - tests/capability.rs
+              - tests/invoke.rs
+              - tests/lab.rs
+              - tests/telemetry.rs
+              - tests/alerting.rs
+              - tests/fixtures/**
+            cli:
+              - src/cli/**
+              - src/integrations/**
+              - src/github/**
+              - src/runbook/**
+              - src/foxx/**
+              - tests/cli_basics.rs
+              - tests/repo_and_integrations.rs
+              - tests/operator.rs
+              - tests/fixtures/**
+            anchors:
+              - src/anchor/**
+              - src/flow/**
+              - src/scope/**
+              - src/selection/**
+              - src/cli/anchor*.rs
+              - tests/anchors.rs
+              - tests/fixtures/anchors/**
+              - scripts/demo-anchors.sh
+            network:
+              - src/network/**
+              - src/anchor/**
+              - src/flow/**
+              - src/cli/network*.rs
+              - src/cli/agent.rs
+              - src/server/dashboard/**
+              - tests/network.rs
+              - tests/dashboard/**
+              - tests/fixtures/network/**
+              - scripts/demo-network.sh
+            bricks:
+              - src/brick/**
+              - src/resident/**
+              - src/capture/**
+              - src/integrations/**
+              - src/invocation/**
+              - src/flow/**
+              - src/cli/brick*.rs
+              - src/cli/resident*.rs
+              - tests/bricks.rs
+              - tests/residents.rs
+              - tests/fixtures/**
+            flows:
+              - src/flow/**
+              - src/anchor/**
+              - src/brick/**
+              - src/network/**
+              - src/cli/flow*.rs
+              - tests/flows.rs
+              - tests/fixtures/**
+            datasea:
+              - src/server/**
+              - src/brick/**
+              - tests/ingestion.rs
+              - tests/dashboard.rs
+              - tests/operator_service.rs
+              - tests/fixtures/**
+            extension:
+              - extensions/foxx/**
+
+  # ------------------------------------------------------------------ testing checks (always run)
+
   format:
-    name: Rust formatting
+    name: "Testing: Rust formatting"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +209,7 @@ jobs:
         run: cargo fmt --all -- --check
 
   lint:
-    name: Rust lint (CLI)
+    name: "Testing: Clippy lint (CLI)"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +230,7 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
 
   lint_server:
-    name: Rust lint (DataSea)
+    name: "Testing: Clippy lint (DataSea)"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -82,8 +248,8 @@ jobs:
       - name: Run Clippy with the ingestion service and dashboard
         run: cargo clippy --locked --all-targets --features server -- -D warnings
 
-  test:
-    name: Rust tests
+  unit:
+    name: "Testing: Rust unit tests"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -94,13 +260,250 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-test-
-      - name: Run the test suite
-        run: cargo test --locked
+          key: ${{ runner.os }}-cargo-unit-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-unit-
+      # A new integration test file must be added to a feature check, or it would never run
+      - name: Every integration test belongs to a feature check
+        run: |
+          missing=0
+          for file in tests/*.rs; do
+            name="$(basename "$file" .rs)"
+            if ! grep -qE -- "--test $name( |$)" .github/workflows/ci.yml; then
+              echo "::error file=$file::tests/$name.rs is not run by any feature check in ci.yml"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Run the unit tests
+        run: cargo test --locked --bins
 
-  test_datasea:
-    name: DataSea tests (live MongoDB)
+  build:
+    name: "Testing: Release binary build"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-release-
+      - name: Build the release binary
+        run: cargo build --release --locked
+      - name: Keep the binary for the smoke test and the demos
+        uses: actions/upload-artifact@v4
+        with:
+          name: crane-ci
+          path: target/release/crane
+          retention-days: 1
+          if-no-files-found: error
+
+  smoke:
+    name: "Testing: Release smoke test"
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: bin
+      # Artifacts do not keep the executable bit
+      - name: Run the smoke test
+        run: |
+          chmod +x bin/crane
+          CRANE_BIN="$PWD/bin/crane" bash scripts/smoke_test.sh
+
+  extension_package:
+    name: "Testing: Extension package build"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extensions/foxx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Compile
+        run: npm run compile
+      - name: Package the extension
+        run: npm run package
+
+  # ------------------------------------------------------------------ feature checks (path filters)
+
+  policy:
+    name: "Feature: Policy and scope"
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.policy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - name: Run the policy and scope tests
+        run: >-
+          cargo test --locked --test compile --test policies --test scope --test zones
+          --test selections --test families --test teams --test discover --test evolution
+
+  hooks:
+    name: "Feature: Agent hooks and capture"
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.hooks == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - name: Run the hooks, capture, and telemetry tests
+        run: >-
+          cargo test --locked --test hooks --test capture --test capability --test invoke
+          --test lab --test telemetry --test alerting
+
+  cli:
+    name: "Feature: CLI and integrations"
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.cli == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - name: Run the CLI, integrations, and operator tests
+        run: cargo test --locked --test cli_basics --test repo_and_integrations --test operator
+
+  anchors:
+    name: "Feature: Semantic anchors"
+    needs: [changes, build]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.anchors == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - name: Run the anchor tests
+        run: cargo test --locked --test anchors
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: bin
+      - name: Run the anchors walkthrough (MER-184) against the release binary
+        run: |
+          chmod +x bin/crane
+          CRANE="$PWD/bin/crane" bash scripts/demo-anchors.sh
+
+  # The agent network runs a broker in its own process and drives agents over HTTP
+  network:
+    name: "Feature: Agent network"
+    needs: [changes, build]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.network == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - name: Run the agent network tests (multi-process broker)
+        run: cargo test --locked --test network -- --nocapture
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test the DataSea Agents page functions
+        run: node --test tests/dashboard
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: bin
+      - name: Run the review-workflow demo against the release binary
+        run: |
+          chmod +x bin/crane
+          CRANE="$PWD/bin/crane" REPORT="$RUNNER_TEMP/network-report.json" bash scripts/demo-network.sh
+      - name: Drive the DataSea Agents pages in headless Chrome (the demo's report)
+        run: REQUIRE_BROWSER=1 NETWORK_REPORT="$RUNNER_TEMP/network-report.json" node tests/dashboard/network.browser.js
+      - name: Drive the DataSea Agents pages in headless Chrome (the checked-in fixtures)
+        run: REQUIRE_BROWSER=1 node tests/dashboard/network.browser.js
+
+  bricks:
+    name: "Feature: Bricks and residents"
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.bricks == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - name: Run the Bricks and resident agents tests
+        run: cargo test --locked --test bricks --test residents
+
+  flows:
+    name: "Feature: Governed flows"
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.flows == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - name: Run the Flows tests
+        run: cargo test --locked --test flows
+
+  datasea:
+    name: "Feature: DataSea service"
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.datasea == 'true'
     runs-on: ubuntu-latest
     services:
       mongodb:
@@ -118,68 +521,15 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-datasea-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-datasea-
-      - name: Test the ingestion service and the hosted dashboard
+      - name: Test the ingestion service, dashboard, and operator service against MongoDB
         env:
           CRANE_TEST_MONGODB_URI: mongodb://127.0.0.1:27017
-        run: cargo test --locked --features server --test ingestion --test dashboard
+        run: cargo test --locked --features server --test ingestion --test dashboard --test operator_service
 
-  build:
-    name: Release build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-release-
-      - name: Build the release binary
-        run: cargo build --release --locked
-      - name: Keep the binary for the smoke test and the demo
-        uses: actions/upload-artifact@v4
-        with:
-          name: crane-ci
-          path: target/release/crane
-          retention-days: 1
-          if-no-files-found: error
-
-  smoke:
-    name: Smoke test
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: crane-ci
-          path: bin
-      # Artifacts do not keep the executable bit
-      - name: Run the smoke test
-        run: |
-          chmod +x bin/crane
-          CRANE_BIN="$PWD/bin/crane" bash scripts/smoke_test.sh
-
-  anchors_demo:
-    name: Anchors demo (MER-184)
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: crane-ci
-          path: bin
-      - name: Run the anchors demo
-        run: |
-          chmod +x bin/crane
-          CRANE="$PWD/bin/crane" bash scripts/demo-anchors.sh
-
-  extension_test:
-    name: Extension tests
+  extension:
+    name: "Feature: VS Code extension"
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.extension == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -194,30 +544,14 @@ jobs:
       - name: Type-check and run the unit tests
         run: npm test
 
-  extension_package:
-    name: Extension package
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: extensions/foxx
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Compile
-        run: npm run compile
-      - name: Package the extension
-        run: npm run package
+  # ------------------------------------------------------------------ the summary
 
-  # One check that is green only when every check above is, for branch protection, and the
-  # DASHBOARD.md F33.1 outcome as event lines in this log (one per job group, as before the split)
+  # Green only when no check failed (a skipped feature check counts as passing), for branch
+  # protection, and the DASHBOARD.md F33.1 outcome as event lines in this log
   result:
-    name: CI result
+    name: CI result summary
     if: ${{ !cancelled() }}
-    needs: [format, lint, lint_server, test, test_datasea, build, smoke, anchors_demo, extension_test, extension_package]
+    needs: [changes, format, lint, lint_server, unit, build, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, datasea, extension]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -227,11 +561,12 @@ jobs:
       - name: Record the outcome
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANGES: ${{ needs.changes.result }}
           FORMAT: ${{ needs.format.result }}
           LINT: ${{ needs.lint.result }} ${{ needs.lint_server.result }}
-          TESTS: ${{ needs.test.result }} ${{ needs.test_datasea.result }}
-          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors_demo.result }}
-          EXTENSION: ${{ needs.extension_test.result }} ${{ needs.extension_package.result }}
+          TESTS: ${{ needs.unit.result }} ${{ needs.policy.result }} ${{ needs.hooks.result }} ${{ needs.cli.result }} ${{ needs.bricks.result }} ${{ needs.flows.result }} ${{ needs.datasea.result }}
+          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors.result }} ${{ needs.network.result }}
+          EXTENSION: ${{ needs.extension.result }} ${{ needs.extension_package.result }}
         run: |
           failed() { [[ "$1" == *failure* || "$1" == *cancelled* ]]; }
           started="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || true)"
@@ -245,7 +580,8 @@ jobs:
               "eval.duration_ms=$duration" "other.job=$1"
           }
           core=NA
-          if failed "$FORMAT"; then core=FORMAT
+          if failed "$CHANGES"; then core=TESTS
+          elif failed "$FORMAT"; then core=FORMAT
           elif failed "$LINT"; then core=LINT
           elif failed "$TESTS"; then core=TESTS
           elif failed "$SMOKE"; then core=SMOKE_TEST
@@ -254,5 +590,5 @@ jobs:
           if failed "$EXTENSION"; then extension=EXTENSION; fi
           event CORE "$core" "CI checks"
           event EXTENSION "$extension" "Extension checks"
-          echo "format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, demo: $SMOKE | extension: $EXTENSION"
+          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, anchors, network: $SMOKE | extension: $EXTENSION"
           [ "$core" = NA ] && [ "$extension" = NA ]

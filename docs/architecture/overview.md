@@ -962,11 +962,23 @@ flowchart LR
   component, and the hosted service (the last two suites need a local MongoDB). The extension's
   editor-independent logic is tested with `node --test`, and a test checks that every webview script
   parses.
-- **CI** ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)): one check per concern, run in
-  parallel: Rust formatting, Rust lint (CLI) and Rust lint (DataSea) with Clippy warnings as errors,
-  Rust tests with uploads off, DataSea tests against MongoDB, a release build whose binary feeds the
-  smoke test and the anchors demo (MER-184), extension tests, and extension packaging. A final
-  "CI result" check is green only when all of them are, and records the F33.1 outcome events.
+- **CI** ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)): one check per concern, in
+  two groups, run in parallel with uploads off.
+  - **Testing checks**, which always run: "Testing: Rust formatting", "Testing: Clippy lint (CLI)",
+    "Testing: Clippy lint (DataSea)" (warnings are errors), "Testing: Rust unit tests" (it also
+    fails when an integration test file belongs to no feature check), "Testing: Release binary
+    build", "Testing: Release smoke test", and "Testing: Extension package build".
+  - **Feature checks**, one per feature: "Feature: Policy and scope", "Feature: Agent hooks and
+    capture", "Feature: CLI and integrations", "Feature: Semantic anchors" (with the anchors
+    walkthrough), "Feature: Agent network" (multi-process tests, the review-workflow demo, and the
+    DataSea Agents pages in headless Chrome), "Feature: Bricks and residents", "Feature: Governed
+    flows", "Feature: DataSea service" (against MongoDB), and "Feature: VS Code extension".
+  - Path filters ("Detect changed features") decide which feature checks run on a branch or pull
+    request: a feature's own code, tests, fixtures and scripts, or shared core code (Cargo files,
+    platform, governance, trust, telemetry, hooks, the CLI's shared modules, the workflow itself).
+    Pushes to `main` and manual runs always run every feature check. A skipped check counts as
+    passing.
+  - "CI result summary" is green only when no check failed, and records the F33.1 outcome events.
 - **Conventions.** Every Rust function and type has a `/** */` doc comment with Input/Output (or
   Fields/Variants). Errors are sentences a person can act on. Enforcement fails closed.
 - **Release** ([.github/workflows/release.yml](../../.github/workflows/release.yml)): tagging `vX.Y.Z`

@@ -1,0 +1,1090 @@
+{
+  "schema_version": 1,
+  "command": "network.report",
+  "request_id": "req_610b08488f9af106a6c9",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "the agent network section of this machine's upload (what DataSea shows)",
+  "refs": {},
+  "data": {
+    "agents": [
+      {
+        "agent": null,
+        "capabilities": {
+          "cancel": "deny_next_call",
+          "inspect": true,
+          "poll": "hook",
+          "provider": "claude",
+          "resume": "wake_wrapper",
+          "send": true,
+          "tested": "hook_payload",
+          "wake": true,
+          "wake_with": "claude -p PROMPT"
+        },
+        "commands": [],
+        "credential": true,
+        "current_task": "MER-200",
+        "delegation_ceiling": [],
+        "epoch": 1,
+        "held": 0,
+        "id": "plan",
+        "last_contact": 1798096078532,
+        "operations": [
+          "message.send",
+          "artifact.read",
+          "flow.context.read",
+          "work.request",
+          "work.accept",
+          "work.report"
+        ],
+        "operator": "enabled",
+        "operator_reason": "CREDENTIAL_ISSUED",
+        "owner": "Demo",
+        "parent": null,
+        "pending": 0,
+        "presence": "idle",
+        "provider": "claude",
+        "queue_depth": 0,
+        "read_scopes": [
+          "**"
+        ],
+        "role": "stage",
+        "stale_heartbeat": false,
+        "subscribes": [
+          "work.request",
+          "completion",
+          "failure",
+          "progress",
+          "context",
+          "change.summary",
+          "dependency.ready",
+          "cancellation"
+        ],
+        "waiting_for_agent": 0,
+        "wakeable": false,
+        "work": "idle",
+        "working_revision": null,
+        "write_scopes": []
+      },
+      {
+        "agent": null,
+        "capabilities": {
+          "cancel": "deny_next_call",
+          "inspect": true,
+          "poll": "hook",
+          "provider": "claude",
+          "resume": "wake_wrapper",
+          "send": true,
+          "tested": "hook_payload",
+          "wake": true,
+          "wake_with": "claude -p PROMPT"
+        },
+        "commands": [],
+        "credential": true,
+        "current_task": "MER-200",
+        "delegation_ceiling": [],
+        "epoch": 1,
+        "held": 0,
+        "id": "build",
+        "last_contact": 1798096079017,
+        "operations": [
+          "message.send",
+          "artifact.read",
+          "flow.context.read",
+          "work.request",
+          "work.accept",
+          "work.report"
+        ],
+        "operator": "enabled",
+        "operator_reason": "CREDENTIAL_ISSUED",
+        "owner": "Demo",
+        "parent": null,
+        "pending": 0,
+        "presence": "online",
+        "provider": "claude",
+        "queue_depth": 0,
+        "read_scopes": [
+          "**"
+        ],
+        "role": "stage",
+        "stale_heartbeat": false,
+        "subscribes": [
+          "work.request",
+          "completion",
+          "failure",
+          "progress",
+          "context",
+          "change.summary",
+          "dependency.ready",
+          "cancellation"
+        ],
+        "waiting_for_agent": 0,
+        "wakeable": false,
+        "work": "working",
+        "working_revision": "d5d133339509658e96c7917d2049e283a419528d",
+        "write_scopes": []
+      },
+      {
+        "agent": null,
+        "capabilities": {
+          "cancel": "deny_next_call",
+          "inspect": true,
+          "poll": "hook",
+          "provider": "claude",
+          "resume": "wake_wrapper",
+          "send": true,
+          "tested": "hook_payload",
+          "wake": true,
+          "wake_with": "claude -p PROMPT"
+        },
+        "commands": [],
+        "credential": true,
+        "current_task": "MER-200",
+        "delegation_ceiling": [],
+        "epoch": 1,
+        "held": 1,
+        "id": "check",
+        "last_contact": null,
+        "operations": [
+          "message.send",
+          "artifact.read",
+          "flow.context.read",
+          "work.request",
+          "work.accept",
+          "work.report"
+        ],
+        "operator": "enabled",
+        "operator_reason": "CREDENTIAL_ISSUED",
+        "owner": "Demo",
+        "parent": null,
+        "pending": 0,
+        "presence": "unknown",
+        "provider": "claude",
+        "queue_depth": 0,
+        "read_scopes": [
+          "**"
+        ],
+        "role": "stage",
+        "stale_heartbeat": false,
+        "subscribes": [
+          "work.request",
+          "completion",
+          "failure",
+          "progress",
+          "context",
+          "change.summary",
+          "dependency.ready",
+          "cancellation"
+        ],
+        "waiting_for_agent": 0,
+        "wakeable": false,
+        "work": "idle",
+        "working_revision": null,
+        "write_scopes": []
+      }
+    ],
+    "approved_at": 1798096077,
+    "capabilities": [
+      {
+        "cancel": "deny_next_call",
+        "inspect": true,
+        "poll": "hook",
+        "provider": "claude",
+        "resume": "wake_wrapper",
+        "send": true,
+        "tested": "hook_payload",
+        "wake": true,
+        "wake_with": "claude -p PROMPT"
+      },
+      {
+        "cancel": "deny_next_call",
+        "inspect": true,
+        "poll": "hook",
+        "provider": "codex",
+        "resume": "wake_wrapper",
+        "send": true,
+        "tested": "hook_payload",
+        "wake": true,
+        "wake_with": "codex exec PROMPT"
+      },
+      {
+        "cancel": "deny_next_call",
+        "inspect": true,
+        "poll": "hook",
+        "provider": "copilot",
+        "resume": "wake_wrapper",
+        "send": true,
+        "tested": "hook_payload",
+        "wake": true,
+        "wake_with": "copilot -p PROMPT"
+      },
+      {
+        "cancel": "deny_next_call",
+        "inspect": true,
+        "poll": "hook",
+        "provider": "gemini",
+        "resume": "wake_wrapper",
+        "send": true,
+        "tested": "hook_payload",
+        "wake": true,
+        "wake_with": "gemini -p PROMPT"
+      },
+      {
+        "cancel": "lease_revoke",
+        "inspect": true,
+        "poll": "long_poll",
+        "provider": "local",
+        "resume": "automatic",
+        "send": true,
+        "tested": "process",
+        "wake": true,
+        "wake_with": "the wrapped program"
+      }
+    ],
+    "chain_ok": true,
+    "contract": "crane-network/v1",
+    "dead_letters": [],
+    "draft": {
+      "changes": [],
+      "findings": [],
+      "pending": false,
+      "policy_version": "net-65dd175b9ad9",
+      "topology": {
+        "completes_on": [
+          "check"
+        ],
+        "edges": [
+          {
+            "from": "plan",
+            "id": "e-plan-build",
+            "intent": "plan hands work to build",
+            "kinds": [
+              "work.request",
+              "context",
+              "change.summary"
+            ],
+            "prerequisite": false,
+            "to": "build"
+          },
+          {
+            "bound": {
+              "counts_verdict": "fail",
+              "deadline_seconds": 3600,
+              "exit": "stop_run",
+              "max_iterations": 2,
+              "progress": "new_revision"
+            },
+            "from": "build",
+            "id": "e-build-plan-result",
+            "intent": "build reports the outcome to plan",
+            "kinds": [
+              "completion",
+              "failure",
+              "progress"
+            ],
+            "prerequisite": false,
+            "to": "plan"
+          },
+          {
+            "from": "build",
+            "id": "e-build-check",
+            "intent": "build hands work to check",
+            "kinds": [
+              "work.request",
+              "context",
+              "change.summary"
+            ],
+            "prerequisite": false,
+            "to": "check"
+          },
+          {
+            "bound": {
+              "counts_verdict": "fail",
+              "deadline_seconds": 3600,
+              "exit": "stop_run",
+              "max_iterations": 2,
+              "progress": "new_revision"
+            },
+            "from": "check",
+            "id": "e-check-build-result",
+            "intent": "check reports the outcome to build",
+            "kinds": [
+              "completion",
+              "failure",
+              "progress"
+            ],
+            "prerequisite": false,
+            "to": "build"
+          }
+        ],
+        "fleets": [],
+        "format": "crane-network-topology/v1",
+        "joins": [],
+        "limits": {
+          "deadline_seconds": 14400,
+          "max_hops": 24,
+          "max_messages_per_thread": 16,
+          "max_spend_units": 0
+        },
+        "nodes": [
+          {
+            "activation": "hold",
+            "approval_required": [],
+            "budgets": {
+              "max_messages": 20,
+              "max_runtime_seconds": 900,
+              "max_spend_units": 0
+            },
+            "commands": [],
+            "delegation_ceiling": [],
+            "id": "plan",
+            "operations": [
+              "message.send",
+              "artifact.read",
+              "flow.context.read",
+              "work.request",
+              "work.accept",
+              "work.report"
+            ],
+            "owner": "Demo",
+            "provider": "claude",
+            "read_scopes": [
+              "**"
+            ],
+            "result_evidence": [],
+            "role": "stage",
+            "subscribes": [
+              "work.request",
+              "completion",
+              "failure",
+              "progress",
+              "context",
+              "change.summary",
+              "dependency.ready",
+              "cancellation"
+            ],
+            "write_scopes": []
+          },
+          {
+            "activation": "hold",
+            "approval_required": [],
+            "budgets": {
+              "max_messages": 20,
+              "max_runtime_seconds": 900,
+              "max_spend_units": 0
+            },
+            "commands": [],
+            "delegation_ceiling": [],
+            "id": "build",
+            "operations": [
+              "message.send",
+              "artifact.read",
+              "flow.context.read",
+              "work.request",
+              "work.accept",
+              "work.report"
+            ],
+            "owner": "Demo",
+            "provider": "claude",
+            "read_scopes": [
+              "**"
+            ],
+            "result_evidence": [],
+            "role": "stage",
+            "subscribes": [
+              "work.request",
+              "completion",
+              "failure",
+              "progress",
+              "context",
+              "change.summary",
+              "dependency.ready",
+              "cancellation"
+            ],
+            "write_scopes": []
+          },
+          {
+            "activation": "hold",
+            "approval_required": [],
+            "budgets": {
+              "max_messages": 20,
+              "max_runtime_seconds": 900,
+              "max_spend_units": 0
+            },
+            "commands": [],
+            "delegation_ceiling": [],
+            "id": "check",
+            "operations": [
+              "message.send",
+              "artifact.read",
+              "flow.context.read",
+              "work.request",
+              "work.accept",
+              "work.report"
+            ],
+            "owner": "Demo",
+            "provider": "claude",
+            "read_scopes": [
+              "**"
+            ],
+            "result_evidence": [],
+            "role": "stage",
+            "subscribes": [
+              "work.request",
+              "completion",
+              "failure",
+              "progress",
+              "context",
+              "change.summary",
+              "dependency.ready",
+              "cancellation"
+            ],
+            "write_scopes": []
+          }
+        ],
+        "repository_id": "f0953f834a4986db606acec89da424c72a4505330573ce91180df6cb91c6f7b16fe9127f2964662562ed491ef1c8e62b2d6c76a873b3e03a1e82fcb69af9adbe",
+        "task_id": "MER-200",
+        "tenant_id": "default"
+      }
+    },
+    "enabled": true,
+    "generated_at": 1798096079166,
+    "inbox": [
+      {
+        "attempts": 1,
+        "expires_at": 1798096978532,
+        "from": "plan",
+        "kind": "work.request",
+        "message_id": "m-1",
+        "run": "run-1",
+        "sent_at": 1798096078532,
+        "state": "ACCEPTED",
+        "task_id": "MER-200",
+        "to": "build"
+      },
+      {
+        "attempts": 0,
+        "expires_at": 1798096979017,
+        "from": "build",
+        "kind": "work.request",
+        "message_id": "m-2",
+        "run": "run-1",
+        "sent_at": 1798096079017,
+        "state": "HELD",
+        "task_id": "MER-200",
+        "to": "check"
+      }
+    ],
+    "layout": {},
+    "live": {
+      "at": 1798096079166,
+      "edges": [
+        {
+          "delivery": "auto",
+          "from": "plan",
+          "held": false,
+          "id": "e-plan-build",
+          "in_flight": 1,
+          "to": "build"
+        },
+        {
+          "delivery": "auto",
+          "from": "build",
+          "held": false,
+          "id": "e-build-plan-result",
+          "in_flight": 0,
+          "to": "plan"
+        },
+        {
+          "delivery": "auto",
+          "from": "build",
+          "held": true,
+          "id": "e-build-check",
+          "in_flight": 1,
+          "to": "check"
+        },
+        {
+          "delivery": "auto",
+          "from": "check",
+          "held": false,
+          "id": "e-check-build-result",
+          "in_flight": 0,
+          "to": "build"
+        }
+      ],
+      "held": 1,
+      "nodes": [
+        {
+          "held": 0,
+          "id": "plan",
+          "last_contact": 1798096078532,
+          "operator": "enabled",
+          "presence": "idle",
+          "provider": "claude",
+          "queued": 0,
+          "role": "stage",
+          "running": false,
+          "running_since": null,
+          "wakeable": false,
+          "working": 0
+        },
+        {
+          "held": 0,
+          "id": "build",
+          "last_contact": 1798096079017,
+          "operator": "enabled",
+          "presence": "online",
+          "provider": "claude",
+          "queued": 0,
+          "role": "stage",
+          "running": false,
+          "running_since": null,
+          "wakeable": false,
+          "working": 1
+        },
+        {
+          "held": 1,
+          "id": "check",
+          "last_contact": null,
+          "operator": "enabled",
+          "presence": "unknown",
+          "provider": "claude",
+          "queued": 0,
+          "role": "stage",
+          "running": false,
+          "running_since": null,
+          "wakeable": false,
+          "working": 0
+        }
+      ],
+      "runs": [
+        {
+          "active": [
+            {
+              "artifact": null,
+              "from": "plan",
+              "kind": "work.request",
+              "lease_expires_at": 1798096978706,
+              "message_id": "m-1",
+              "node": "build",
+              "revision": "d5d133339509658e96c7917d2049e283a419528d",
+              "since": 1798096078706,
+              "text": null,
+              "work": "ACCEPTED"
+            }
+          ],
+          "at": [
+            "build"
+          ],
+          "deadline_at": 1798110478532,
+          "elapsed_ms": 634,
+          "events": [
+            {
+              "at": 1798096079017,
+              "from": "build",
+              "kind": "work.request",
+              "message_id": "m-2",
+              "reason": "HELD_EDGE_PAUSED",
+              "state": "Held",
+              "to": "check"
+            },
+            {
+              "at": 1798096078706,
+              "from": "plan",
+              "kind": "work.request",
+              "message_id": "m-1",
+              "reason": "LEASED generation 1",
+              "state": "Accepted",
+              "to": "build"
+            },
+            {
+              "at": 1798096078629,
+              "from": "plan",
+              "kind": "work.request",
+              "message_id": "m-1",
+              "reason": "DELIVERED",
+              "state": "Delivered",
+              "to": "build"
+            },
+            {
+              "at": 1798096078532,
+              "from": "plan",
+              "kind": "work.request",
+              "message_id": "m-1",
+              "reason": "WAITING_FOR_AGENT",
+              "state": "WaitingForAgent",
+              "to": "build"
+            }
+          ],
+          "hops_used": 2,
+          "id": "run-1",
+          "loops": {},
+          "max_hops": 24,
+          "reason": null,
+          "revision": null,
+          "started_at": 1798096078532,
+          "state": "RUNNING",
+          "task_id": "MER-200",
+          "waiting": [
+            {
+              "edge": "e-build-check",
+              "from": "build",
+              "kind": "work.request",
+              "message_id": "m-2",
+              "since": 1798096079017,
+              "state": "HELD",
+              "text": null,
+              "to": "check"
+            }
+          ]
+        }
+      ]
+    },
+    "policy_version": "net-65dd175b9ad9",
+    "recommendations": [
+      {
+        "action": "wait_for_first_run",
+        "apply": null,
+        "confidence": "none",
+        "current": {
+          "model": null,
+          "observed": null
+        },
+        "estimate": null,
+        "node": "plan",
+        "observed": {},
+        "problems": 0,
+        "provider": "claude",
+        "quality": {
+          "completed": 0,
+          "denials": 0,
+          "failed": 0,
+          "failures": 0,
+          "finished": 0,
+          "lease_lost": 0,
+          "revisions": 0,
+          "runs": 1
+        },
+        "recommended": null,
+        "why": [
+          "'plan' has not finished a run yet; a recommendation follows its first finished run"
+        ]
+      },
+      {
+        "action": "wait_for_first_run",
+        "apply": null,
+        "confidence": "none",
+        "current": {
+          "model": "claude-opus-5-5",
+          "observed": {
+            "cost_usd": null,
+            "failed_exits": 0,
+            "input_tokens": 42000.0,
+            "output_tokens": 6100.0,
+            "seconds": 95.0,
+            "sessions": 1
+          }
+        },
+        "estimate": null,
+        "node": "build",
+        "observed": {
+          "claude-opus-5-5": {
+            "cost_usd": null,
+            "failed_exits": 0,
+            "input_tokens": 42000.0,
+            "output_tokens": 6100.0,
+            "seconds": 95.0,
+            "sessions": 1
+          }
+        },
+        "problems": 0,
+        "provider": "claude",
+        "quality": {
+          "completed": 0,
+          "denials": 0,
+          "failed": 0,
+          "failures": 0,
+          "finished": 0,
+          "lease_lost": 0,
+          "revisions": 0,
+          "runs": 1
+        },
+        "recommended": null,
+        "why": [
+          "'build' has not finished a run yet; a recommendation follows its first finished run"
+        ]
+      },
+      {
+        "action": "wait_for_first_run",
+        "apply": null,
+        "confidence": "none",
+        "current": {
+          "model": null,
+          "observed": null
+        },
+        "estimate": null,
+        "node": "check",
+        "observed": {},
+        "problems": 0,
+        "provider": "claude",
+        "quality": {
+          "completed": 0,
+          "denials": 0,
+          "failed": 0,
+          "failures": 0,
+          "finished": 0,
+          "lease_lost": 0,
+          "revisions": 0,
+          "runs": 1
+        },
+        "recommended": null,
+        "why": [
+          "'check' has not finished a run yet; a recommendation follows its first finished run"
+        ]
+      }
+    ],
+    "runs": [
+      {
+        "deadline_at": 1798110478532,
+        "decisions": [
+          {
+            "assessment": null,
+            "at": 1798096078532,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "edge 'e-plan-build' (plan hands work to build) permits work.request from 'plan' to 'build'",
+            "id": "d-4",
+            "node": "plan",
+            "operation": "send",
+            "reasons": [
+              "EDGE_PERMITS"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096078706,
+            "decision": "ALLOW",
+            "execution": null,
+            "explanation": "'build' leased m-1 (generation 1)",
+            "id": "d-5",
+            "node": "build",
+            "operation": "accept",
+            "reasons": [
+              "LEASE_GRANTED"
+            ]
+          },
+          {
+            "assessment": null,
+            "at": 1798096079017,
+            "decision": "ALLOW",
+            "execution": "SUCCESS",
+            "explanation": "edge 'e-build-check' (build hands work to check) permits work.request from 'build' to 'check'",
+            "id": "d-7",
+            "node": "build",
+            "operation": "send",
+            "reasons": [
+              "EDGE_PERMITS"
+            ]
+          }
+        ],
+        "gates": [],
+        "handoff": [
+          {
+            "attempts": 1,
+            "digest": null,
+            "from": "plan",
+            "kind": "work.request",
+            "message_id": "m-1",
+            "reason": "LEASED generation 1",
+            "revision": "d5d133339509658e96c7917d2049e283a419528d",
+            "sent_at": 1798096078532,
+            "state": "ACCEPTED",
+            "system": false,
+            "to": "build",
+            "verdict": null,
+            "work": "ACCEPTED"
+          },
+          {
+            "attempts": 0,
+            "digest": null,
+            "from": "build",
+            "kind": "work.request",
+            "message_id": "m-2",
+            "reason": "HELD_EDGE_PAUSED: an operator holds edge 'e-build-check' (a person checks the build first); 'crane network edge release e-build-check' or 'crane message release ID' lets it go",
+            "revision": "d5d133339509658e96c7917d2049e283a419528d",
+            "sent_at": 1798096079017,
+            "state": "HELD",
+            "system": false,
+            "to": "check",
+            "verdict": null,
+            "work": "QUEUED"
+          }
+        ],
+        "hops_used": 2,
+        "id": "run-1",
+        "loops": [
+          {
+            "counts": "fail",
+            "edge": "e-build-plan-result",
+            "exit": "stop_run",
+            "from": "build",
+            "max": 2,
+            "to": "plan",
+            "used": 0
+          },
+          {
+            "counts": "fail",
+            "edge": "e-check-build-result",
+            "exit": "stop_run",
+            "from": "check",
+            "max": 2,
+            "to": "build",
+            "used": 0
+          }
+        ],
+        "max_hops": 24,
+        "reason": null,
+        "revision": null,
+        "started_at": 1798096078532,
+        "state": "RUNNING",
+        "task_id": "MER-200"
+      }
+    ],
+    "topology": {
+      "completes_on": [
+        "check"
+      ],
+      "edges": [
+        {
+          "from": "plan",
+          "id": "e-plan-build",
+          "intent": "plan hands work to build",
+          "kinds": [
+            "work.request",
+            "context",
+            "change.summary"
+          ],
+          "prerequisite": false,
+          "to": "build"
+        },
+        {
+          "bound": {
+            "counts_verdict": "fail",
+            "deadline_seconds": 3600,
+            "exit": "stop_run",
+            "max_iterations": 2,
+            "progress": "new_revision"
+          },
+          "from": "build",
+          "id": "e-build-plan-result",
+          "intent": "build reports the outcome to plan",
+          "kinds": [
+            "completion",
+            "failure",
+            "progress"
+          ],
+          "prerequisite": false,
+          "to": "plan"
+        },
+        {
+          "from": "build",
+          "id": "e-build-check",
+          "intent": "build hands work to check",
+          "kinds": [
+            "work.request",
+            "context",
+            "change.summary"
+          ],
+          "prerequisite": false,
+          "to": "check"
+        },
+        {
+          "bound": {
+            "counts_verdict": "fail",
+            "deadline_seconds": 3600,
+            "exit": "stop_run",
+            "max_iterations": 2,
+            "progress": "new_revision"
+          },
+          "from": "check",
+          "id": "e-check-build-result",
+          "intent": "check reports the outcome to build",
+          "kinds": [
+            "completion",
+            "failure",
+            "progress"
+          ],
+          "prerequisite": false,
+          "to": "build"
+        }
+      ],
+      "fleets": [],
+      "format": "crane-network-topology/v1",
+      "joins": [],
+      "limits": {
+        "deadline_seconds": 14400,
+        "max_hops": 24,
+        "max_messages_per_thread": 16,
+        "max_spend_units": 0
+      },
+      "nodes": [
+        {
+          "activation": "hold",
+          "approval_required": [],
+          "budgets": {
+            "max_messages": 20,
+            "max_runtime_seconds": 900,
+            "max_spend_units": 0
+          },
+          "commands": [],
+          "delegation_ceiling": [],
+          "id": "plan",
+          "operations": [
+            "message.send",
+            "artifact.read",
+            "flow.context.read",
+            "work.request",
+            "work.accept",
+            "work.report"
+          ],
+          "owner": "Demo",
+          "provider": "claude",
+          "read_scopes": [
+            "**"
+          ],
+          "result_evidence": [],
+          "role": "stage",
+          "subscribes": [
+            "work.request",
+            "completion",
+            "failure",
+            "progress",
+            "context",
+            "change.summary",
+            "dependency.ready",
+            "cancellation"
+          ],
+          "write_scopes": []
+        },
+        {
+          "activation": "hold",
+          "approval_required": [],
+          "budgets": {
+            "max_messages": 20,
+            "max_runtime_seconds": 900,
+            "max_spend_units": 0
+          },
+          "commands": [],
+          "delegation_ceiling": [],
+          "id": "build",
+          "operations": [
+            "message.send",
+            "artifact.read",
+            "flow.context.read",
+            "work.request",
+            "work.accept",
+            "work.report"
+          ],
+          "owner": "Demo",
+          "provider": "claude",
+          "read_scopes": [
+            "**"
+          ],
+          "result_evidence": [],
+          "role": "stage",
+          "subscribes": [
+            "work.request",
+            "completion",
+            "failure",
+            "progress",
+            "context",
+            "change.summary",
+            "dependency.ready",
+            "cancellation"
+          ],
+          "write_scopes": []
+        },
+        {
+          "activation": "hold",
+          "approval_required": [],
+          "budgets": {
+            "max_messages": 20,
+            "max_runtime_seconds": 900,
+            "max_spend_units": 0
+          },
+          "commands": [],
+          "delegation_ceiling": [],
+          "id": "check",
+          "operations": [
+            "message.send",
+            "artifact.read",
+            "flow.context.read",
+            "work.request",
+            "work.accept",
+            "work.report"
+          ],
+          "owner": "Demo",
+          "provider": "claude",
+          "read_scopes": [
+            "**"
+          ],
+          "result_evidence": [],
+          "role": "stage",
+          "subscribes": [
+            "work.request",
+            "completion",
+            "failure",
+            "progress",
+            "context",
+            "change.summary",
+            "dependency.ready",
+            "cancellation"
+          ],
+          "write_scopes": []
+        }
+      ],
+      "repository_id": "f0953f834a4986db606acec89da424c72a4505330573ce91180df6cb91c6f7b16fe9127f2964662562ed491ef1c8e62b2d6c76a873b3e03a1e82fcb69af9adbe",
+      "task_id": "MER-200",
+      "tenant_id": "default"
+    },
+    "usage": [
+      {
+        "cost_usd": null,
+        "input_tokens": 0,
+        "last_at": null,
+        "model": null,
+        "node": "plan",
+        "output_tokens": 0,
+        "provider": "claude",
+        "seconds": 0,
+        "sessions": 0
+      },
+      {
+        "cost_usd": null,
+        "input_tokens": 42000,
+        "last_at": 1798095983788,
+        "model": "claude-opus-5-5",
+        "node": "build",
+        "output_tokens": 6100,
+        "provider": "claude",
+        "seconds": 95,
+        "sessions": 1
+      },
+      {
+        "cost_usd": null,
+        "input_tokens": 0,
+        "last_at": null,
+        "model": null,
+        "node": "check",
+        "output_tokens": 0,
+        "provider": "claude",
+        "seconds": 0,
+        "sessions": 0
+      }
+    ],
+    "version": 1
+  },
+  "created_at": 1798096079173
+}

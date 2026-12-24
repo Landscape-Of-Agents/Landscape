@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "command": "agent.adapters",
+  "request_id": "req_e5a0eff13eaaf936eb7a",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "5 adapter(s), 3 node(s)",
+  "refs": {},
+  "data": {
+    "adapters": [
+      {
+        "form": "claude -p PROMPT --output-format json [--model MODEL]",
+        "program": "claude",
+        "provider": "claude",
+        "usage": "usage tokens and total_cost_usd in its JSON result",
+        "verified": false
+      },
+      {
+        "form": "codex exec --json [-m MODEL] PROMPT",
+        "program": "codex",
+        "provider": "codex",
+        "usage": "token usage of turn.completed events",
+        "verified": false
+      },
+      {
+        "form": "copilot -p PROMPT [--model MODEL]",
+        "program": "copilot",
+        "provider": "copilot",
+        "usage": "not reported (unknown)",
+        "verified": false
+      },
+      {
+        "form": "gemini -p PROMPT --output-format json [-m MODEL]",
+        "program": "gemini",
+        "provider": "gemini",
+        "usage": "stats.models.*.tokens in its JSON result",
+        "verified": false
+      },
+      {
+        "form": "the program given to 'crane agent wrap NODE -- PROGRAM'",
+        "program": "",
+        "provider": "local",
+        "usage": "what the program reports with 'crane message usage'",
+        "verified": true
+      }
+    ],
+    "nodes": [
+      {
+        "model": null,
+        "node": "plan",
+        "provider": "claude",
+        "switches": []
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "node": "build",
+        "provider": "claude",
+        "switches": [
+          {
+            "at": 1798096509191,
+            "by": "Demo",
+            "from": null,
+            "reason": "first run",
+            "to": "claude-sonnet-5-5"
+          }
+        ]
+      },
+      {
+        "model": null,
+        "node": "check",
+        "provider": "claude",
+        "switches": []
+      }
+    ]
+  },
+  "created_at": 1798096509894
+}

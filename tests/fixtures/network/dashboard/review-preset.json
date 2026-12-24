@@ -1,0 +1,197 @@
+{
+  "edges": [
+    {
+      "from": "editor",
+      "id": "e-inspect",
+      "intent": "Ask the reviewer to inspect the exact patch",
+      "kinds": [
+        "inspection.request",
+        "change.summary",
+        "context"
+      ],
+      "prerequisite": false,
+      "to": "reviewer"
+    },
+    {
+      "bound": {
+        "counts_verdict": "changes_requested",
+        "deadline_seconds": 3600,
+        "exit": "stop_run",
+        "max_iterations": 2,
+        "progress": "new_revision"
+      },
+      "from": "reviewer",
+      "id": "e-revise",
+      "intent": "Return the finding; a change request sends the patch back for one revision",
+      "kinds": [
+        "inspection.result"
+      ],
+      "prerequisite": false,
+      "to": "editor"
+    },
+    {
+      "from": "editor",
+      "id": "e-test",
+      "intent": "Hand the approved revision to the tester",
+      "kinds": [
+        "work.request",
+        "change.summary"
+      ],
+      "prerequisite": false,
+      "to": "tester"
+    },
+    {
+      "bound": {
+        "counts_verdict": "fail",
+        "deadline_seconds": 3600,
+        "exit": "stop_run",
+        "max_iterations": 2,
+        "progress": "new_revision"
+      },
+      "from": "tester",
+      "id": "e-report",
+      "intent": "Report the suite's outcome; a failure sends the work back for a fix",
+      "kinds": [
+        "completion",
+        "failure",
+        "progress"
+      ],
+      "prerequisite": false,
+      "to": "editor"
+    }
+  ],
+  "fleets": [],
+  "format": "crane-network-topology/v1",
+  "joins": [
+    {
+      "from": [
+        "reviewer"
+      ],
+      "id": "j-reviewed",
+      "mode": "all",
+      "node": "tester",
+      "verdict": "pass"
+    }
+  ],
+  "limits": {
+    "deadline_seconds": 14400,
+    "max_hops": 24,
+    "max_messages_per_thread": 16,
+    "max_spend_units": 0
+  },
+  "nodes": [
+    {
+      "activation": "hold",
+      "approval_required": [],
+      "budgets": {
+        "max_messages": 20,
+        "max_runtime_seconds": 900,
+        "max_spend_units": 0
+      },
+      "commands": [],
+      "delegation_ceiling": [],
+      "id": "editor",
+      "operations": [
+        "message.send",
+        "artifact.read",
+        "flow.context.read",
+        "inspection.request",
+        "work.request",
+        "work.accept",
+        "work.report",
+        "checkout.write"
+      ],
+      "owner": "D",
+      "provider": "local",
+      "read_scopes": [
+        "**"
+      ],
+      "result_evidence": [],
+      "role": "editor",
+      "subscribes": [
+        "inspection.result",
+        "completion",
+        "failure",
+        "progress",
+        "context"
+      ],
+      "write_scopes": [
+        "src/**"
+      ]
+    },
+    {
+      "activation": "hold",
+      "approval_required": [],
+      "budgets": {
+        "max_messages": 20,
+        "max_runtime_seconds": 900,
+        "max_spend_units": 0
+      },
+      "commands": [],
+      "delegation_ceiling": [],
+      "id": "reviewer",
+      "operations": [
+        "artifact.read",
+        "flow.context.read",
+        "work.accept",
+        "work.report",
+        "inspection.result"
+      ],
+      "owner": "D",
+      "provider": "local",
+      "read_scopes": [
+        "**"
+      ],
+      "result_evidence": [
+        "flow_context"
+      ],
+      "role": "reviewer",
+      "subscribes": [
+        "inspection.request",
+        "context",
+        "change.summary",
+        "cancellation"
+      ],
+      "write_scopes": []
+    },
+    {
+      "activation": "hold",
+      "approval_required": [],
+      "budgets": {
+        "max_messages": 20,
+        "max_runtime_seconds": 900,
+        "max_spend_units": 0
+      },
+      "commands": [
+        "npm test"
+      ],
+      "delegation_ceiling": [],
+      "id": "tester",
+      "operations": [
+        "artifact.read",
+        "work.accept",
+        "work.report",
+        "suite.run"
+      ],
+      "owner": "D",
+      "provider": "local",
+      "read_scopes": [
+        "**"
+      ],
+      "result_evidence": [
+        "suite"
+      ],
+      "role": "tester",
+      "subscribes": [
+        "work.request",
+        "change.summary",
+        "dependency.ready",
+        "cancellation"
+      ],
+      "write_scopes": []
+    }
+  ],
+  "repository_id": "90416cd345497666001e56c8911aa2a17d55be1b143f3e23b7554cf45facc36e41a32ac434d88e0c6fd34136776c3a0df6eb9516c7d9800ce91ba0698b86d5c4",
+  "task_id": "MER-184",
+  "tenant_id": "demo"
+}

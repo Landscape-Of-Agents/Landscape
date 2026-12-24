@@ -1,0 +1,12 @@
+version: 1
+context_packs:
+  - id: ticket-ui-notes
+    version: 1
+    content:
+      - The ticket card shows escalation eligibility from EscalationService.canEscalate; it never computes eligibility itself.
+flows:
+  - id: TicketEscalation
+    description: A merchant sees a ticket and escalates it when the SLA allows
+    entry_points: ["src/ui/TicketCard.tsx:TicketCard"]
+    include: ["src/ui/**", "src/escalation/**"]
+    context_packs: [ticket-ui-notes]

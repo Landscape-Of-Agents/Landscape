@@ -1724,6 +1724,9 @@ fn introduces_no_soil_or_new_infrastructure() {
         "argon2",
         "chacha20poly1305",
         "ureq",
+        // TLS for the agent network broker; both were already built as ureq's own dependencies
+        "rustls",
+        "rustls-pki-types",
         "tiny_http",
         "mongodb",
     ]

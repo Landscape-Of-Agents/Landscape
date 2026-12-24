@@ -23,8 +23,10 @@ import { FoxxSidebar, SidebarHost, SidebarState } from "./sidebar";
 import { Bricks } from "./bricksView";
 import { AGENTS_PAGE, AGENTS_PANEL, agentsHost, AgentsTree } from "./agentsPanel";
 import { BRICKS_PAGE, BRICKS_PANEL, bricksHost, BricksLauncher } from "./bricksPanel";
+import { NETWORK_PAGE, networkHost } from "./networkPanel";
 import { Dialogs, PanelDeps, Workbench } from "./workbench";
 import { Anchors } from "./anchors";
+import { Network } from "./network";
 
 /** A registry record as stored in .crane/registry.json (only the fields Landscape shows). */
 interface RegistryRecord {
@@ -1720,6 +1722,19 @@ export function activate(context: vscode.ExtensionContext): void {
   void bricks.load();
   // Semantic anchors: Attach meaning, labels and hovers on anchored code, reviews
   new Anchors({ crane: (args) => crane(args), root, output, record }).register(context);
+  // The governed agent network: the current agent's inbox, inspection requests, reviewer actions
+  new Network({
+    crane: (args) => crane(args),
+    git: (args) =>
+      new Promise((resolve) => {
+        const directory = root();
+        if (!directory) return resolve(undefined);
+        execFile("git", args, { cwd: directory, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => resolve(error ? undefined : String(stdout)));
+      }),
+    root,
+    output,
+    record,
+  }).register(context);
   // The Bricks and Resident Agents panels: a graph of the Zones and Flows with what hangs on them
   const panelDeps: PanelDeps = {
     crane: (args, input) => crane(args, input),
@@ -1737,6 +1752,18 @@ export function activate(context: vscode.ExtensionContext): void {
   register("foxx.bricks.openPanel", (target) => Workbench.show(extensionUri, BRICKS_PAGE, brickPanel, typeof target === "string" ? target : undefined));
   register("foxx.agents.openPanel", (target) => Workbench.show(extensionUri, AGENTS_PAGE, agentPanel, typeof target === "string" ? target : undefined));
   register("foxx.agents.refresh", () => agents.load());
+  // The Agent Network panel: build the draft as a graph and watch runs live. Signing (approve) and
+  // delivery controls need the admin key, so they run in a terminal the person sees.
+  let networkTerminal: vscode.Terminal | undefined;
+  const networkPanel = networkHost(panelDeps, (line) => {
+    if (!networkTerminal || networkTerminal.exitStatus) networkTerminal = vscode.window.createTerminal({ name: "Landscape · Crane admin", cwd: root() });
+    const program = executable();
+    networkTerminal.show();
+    // Typed, not run: the person reads it and presses Enter
+    const quoted = /\s/.test(program) ? (process.platform === "win32" ? `& "${program}"` : `"${program}"`) : program;
+    networkTerminal.sendText(`${quoted} ${line}`, false);
+  });
+  register("foxx.network.openPanel", () => Workbench.show(extensionUri, NETWORK_PAGE, networkPanel));
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(BricksLauncher.id, new BricksLauncher()));
   const agentsView = vscode.window.createTreeView("foxx.agents", { treeDataProvider: agents });
   // Showing the Agents view opens the Resident Agents panel beside the editor

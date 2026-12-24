@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "command": "agent.list",
+  "request_id": "req_a90df12262517dccec1d",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "3 node(s)",
+  "refs": {},
+  "data": {
+    "agents": [
+      {
+        "id": "editor",
+        "role": "editor",
+        "provider": "local",
+        "owner": "D",
+        "agent": null,
+        "presence": "idle",
+        "operator": "enabled",
+        "operator_reason": "CREDENTIAL_ISSUED",
+        "stale_heartbeat": false,
+        "work": "queued",
+        "current_task": "MER-184",
+        "queue_depth": 1,
+        "waiting_for_agent": 0,
+        "last_contact": 1798036778354,
+        "epoch": 1,
+        "credential": true,
+        "wrapper": null,
+        "parent": null,
+        "capabilities": {
+          "provider": "local",
+          "send": true,
+          "poll": "long_poll",
+          "resume": "automatic",
+          "inspect": true,
+          "cancel": "lease_revoke",
+          "wake": false,
+          "tested": "process"
+        },
+        "operations": [
+          "message.send",
+          "artifact.read",
+          "flow.context.read",
+          "inspection.request",
+          "work.request",
+          "work.accept",
+          "work.report",
+          "checkout.write"
+        ],
+        "read_scopes": [
+          "**"
+        ],
+        "write_scopes": [
+          "src/**"
+        ],
+        "commands": [],
+        "subscribes": [
+          "inspection.result",
+          "completion",
+          "failure",
+          "progress",
+          "context"
+        ],
+        "delegation_ceiling": [],
+        "lease": null,
+        "working_revision": null
+      },
+      {
+        "id": "reviewer",
+        "role": "reviewer",
+        "provider": "local",
+        "owner": "D",
+        "agent": null,
+        "presence": "idle",
+        "operator": "enabled",
+        "operator_reason": "CREDENTIAL_ISSUED",
+        "stale_heartbeat": false,
+        "work": "idle",
+        "current_task": "MER-184",
+        "queue_depth": 0,
+        "waiting_for_agent": 0,
+        "last_contact": 1798036778263,
+        "epoch": 1,
+        "credential": true,
+        "wrapper": null,
+        "parent": null,
+        "capabilities": {
+          "provider": "local",
+          "send": true,
+          "poll": "long_poll",
+          "resume": "automatic",
+          "inspect": true,
+          "cancel": "lease_revoke",
+          "wake": false,
+          "tested": "process"
+        },
+        "operations": [
+          "artifact.read",
+          "flow.context.read",
+          "work.accept",
+          "work.report",
+          "inspection.result"
+        ],
+        "read_scopes": [
+          "**"
+        ],
+        "write_scopes": [],
+        "commands": [],
+        "subscribes": [
+          "inspection.request",
+          "context",
+          "change.summary",
+          "cancellation"
+        ],
+        "delegation_ceiling": [],
+        "lease": null,
+        "working_revision": null
+      },
+      {
+        "id": "tester",
+        "role": "tester",
+        "provider": "local",
+        "owner": "D",
+        "agent": null,
+        "presence": "unknown",
+        "operator": "enabled",
+        "operator_reason": "CREDENTIAL_ISSUED",
+        "stale_heartbeat": false,
+        "work": "idle",
+        "current_task": null,
+        "queue_depth": 0,
+        "waiting_for_agent": 0,
+        "last_contact": null,
+        "epoch": 1,
+        "credential": true,
+        "wrapper": null,
+        "parent": null,
+        "capabilities": {
+          "provider": "local",
+          "send": true,
+          "poll": "long_poll",
+          "resume": "automatic",
+          "inspect": true,
+          "cancel": "lease_revoke",
+          "wake": false,
+          "tested": "process"
+        },
+        "operations": [
+          "artifact.read",
+          "work.accept",
+          "work.report",
+          "suite.run"
+        ],
+        "read_scopes": [
+          "**"
+        ],
+        "write_scopes": [],
+        "commands": [
+          "crane test ."
+        ],
+        "subscribes": [
+          "work.request",
+          "change.summary",
+          "dependency.ready",
+          "cancellation"
+        ],
+        "delegation_ceiling": [],
+        "lease": null,
+        "working_revision": null
+      }
+    ]
+  },
+  "created_at": 1798036778447
+}

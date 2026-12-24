@@ -250,6 +250,45 @@ pub(crate) fn anchors(context: &Context) -> Result<Value, (u16, String)> {
     Ok(view)
 }
 
+/** The Agents section of a repository: the agent network the latest reporting member sent
+ * (topology, presence, inbox, runs, and decisions; payloads and code never leave a machine)
+ * Input
+    - context: &Context - the repository's data
+ * Output
+    - Result<Value, (u16, String)> the view (enabled false without a network), or the status and
+      message for the page
+*/
+pub(crate) fn network(context: &Context) -> Result<Value, (u16, String)> {
+    let Some(status) = context.latest_status() else {
+        return Err((
+            404,
+            "no member has reported the repository yet; the agent network is sent with the next upload"
+                .into(),
+        ));
+    };
+    let mut view = status["network"].clone();
+    if view.is_null() {
+        return Err((
+            404,
+            "the reporting machine runs a Crane without the agent network; update Crane on that machine"
+                .into(),
+        ));
+    }
+    if view.get("error").is_some() {
+        return Err((
+            500,
+            format!(
+                "the reporting machine could not read its agent network: {}",
+                view["error"]
+            ),
+        ));
+    }
+    view["reported_by"] =
+        context.member(status["installation"].as_str().map(String::from).as_ref());
+    view["reported_at"] = status["collected_at"].clone();
+    Ok(view)
+}
+
 /** The Flows section of a repository: the flows, zones, drafts, watchers, and incidents the latest
  * reporting member sent, with its Bricks and agent assignments, and the flow and integration
  * requests made on the dashboard

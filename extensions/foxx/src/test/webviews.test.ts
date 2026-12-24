@@ -51,7 +51,8 @@ function load<T>(file: string): T {
 test("every webview script parses", () => {
   const { BRICKS_PAGE } = load<{ BRICKS_PAGE: unknown }>("bricksPanel.js");
   const { AGENTS_PAGE } = load<{ AGENTS_PAGE: unknown }>("agentsPanel.js");
-  const pages: [string, unknown[] | undefined][] = [["panel.js", undefined], ["sidebar.js", undefined], ["graphView.js", undefined], ["workbench.js", ["vscode-resource:", BRICKS_PAGE]], ["workbench.js", ["vscode-resource:", AGENTS_PAGE]]];
+  const { NETWORK_PAGE } = load<{ NETWORK_PAGE: unknown }>("networkPanel.js");
+  const pages: [string, unknown[] | undefined][] = [["panel.js", undefined], ["sidebar.js", undefined], ["graphView.js", undefined], ["workbench.js", ["vscode-resource:", BRICKS_PAGE]], ["workbench.js", ["vscode-resource:", AGENTS_PAGE]], ["workbench.js", ["vscode-resource:", NETWORK_PAGE]]];
   for (const [file, args] of pages) {
     const page = render(file, args);
     const script = page.split(/<script nonce="[^"]+">/)[1]?.split("</script>")[0];

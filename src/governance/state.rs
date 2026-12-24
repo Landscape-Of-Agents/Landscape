@@ -44,6 +44,8 @@ const MANIFEST_DOMAIN: &str = "registry/manifest/v1";
       context, priority, people, tests, watcher limits, models); empty while there is none
     - anchors_digest: String - digest of .crane/anchors.json (the reviewed semantic anchors);
       empty while there is none, so manifests signed before anchors keep their heads
+    - network_digest: String - digest of .crane/network.json (the signed agent network topology);
+      empty while there is none, so manifests signed before the network keep their heads
     - updated_at: u64 - Unix seconds
     - updated_by: String - actor
     - head: String - SHA-512 of this manifest without head and signature
@@ -71,6 +73,8 @@ pub(crate) struct Manifest {
     pub(crate) flows_digest: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) anchors_digest: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) network_digest: String,
     pub(crate) updated_at: u64,
     pub(crate) updated_by: String,
     pub(crate) head: String,
@@ -122,6 +126,8 @@ pub(crate) struct RegistryFile {
     - flows_digest: String - its digest ("" when absent, "unreadable" when malformed)
     - anchors: Option<Value> - .crane/anchors.json (the reviewed semantic anchors), None when absent
     - anchors_digest: String - its digest ("" when absent, "unreadable" when malformed)
+    - network: Option<Value> - .crane/network.json (the signed agent network), None when absent
+    - network_digest: String - its digest ("" when absent, "unreadable" when malformed)
 */
 #[derive(Debug, Clone, Default)]
 pub(crate) struct State {
@@ -140,6 +146,8 @@ pub(crate) struct State {
     pub(crate) flows_digest: String,
     pub(crate) anchors: Option<Value>,
     pub(crate) anchors_digest: String,
+    pub(crate) network: Option<Value>,
+    pub(crate) network_digest: String,
 }
 
 /** File of the shared skill store inside .crane */
@@ -165,6 +173,22 @@ pub(crate) const ANCHORS_FILE: &str = "anchors.json";
 
 /** Finding code of a .crane/anchors.json that differs from the signed manifest */
 pub(crate) const ANCHORS_CHANGED: &str = "anchors_store_changed";
+
+/** File of the signed agent network topology inside .crane */
+pub(crate) const NETWORK_FILE: &str = "network.json";
+
+/** Finding code of a .crane/network.json that differs from the signed manifest */
+pub(crate) const NETWORK_CHANGED: &str = "network_store_changed";
+
+/** Digest the signed agent network topology
+ * Input
+    - network: Option<&Value> - the store
+ * Output
+    - String, "" when there is no store
+*/
+pub(crate) fn network_digest(network: Option<&Value>) -> String {
+    network.map_or_else(String::new, |value| digest_json("network/store/v1", value))
+}
 
 /** Digest the reviewed semantic anchors
  * Input
@@ -336,6 +360,7 @@ impl State {
         let (bricks, bricks_digest) = read_store(workspace, BRICKS_FILE, self::bricks_digest)?;
         let (flows, flows_digest) = read_store(workspace, FLOWS_FILE, self::flows_digest)?;
         let (anchors, anchors_digest) = read_store(workspace, ANCHORS_FILE, self::anchors_digest)?;
+        let (network, network_digest) = read_store(workspace, NETWORK_FILE, self::network_digest)?;
         Ok(Self {
             config: read_json(workspace, "config.json")?,
             checkpoints: read_json(workspace, "checkpoints.json")?,
@@ -352,6 +377,8 @@ impl State {
             flows_digest,
             anchors,
             anchors_digest,
+            network,
+            network_digest,
         })
     }
 
@@ -605,6 +632,19 @@ pub(crate) fn integrity(workspace: &Workspace, state: &State, trust: &TrustStore
             format!(".crane/{ANCHORS_FILE} (the reviewed anchors) changed since it was signed; restore it with 'git checkout .crane/{ANCHORS_FILE}'"),
         ));
     }
+    if manifest.network_digest.is_empty() {
+        if state.network.is_some() {
+            findings.push(critical(
+                NETWORK_CHANGED,
+                format!(".crane/{NETWORK_FILE} (the agent network) is not covered by the signed manifest; it is written only by 'crane network approve', so restore it with 'git checkout .crane/{NETWORK_FILE}' or remove it"),
+            ));
+        }
+    } else if manifest.network_digest != state.network_digest {
+        findings.push(critical(
+            NETWORK_CHANGED,
+            format!(".crane/{NETWORK_FILE} (the agent network) changed since it was signed; restore it with 'git checkout .crane/{NETWORK_FILE}'"),
+        ));
+    }
     let mut seen = std::collections::BTreeSet::new();
     for record in &state.registry.selections {
         if !seen.insert(record.id.as_str()) {
@@ -818,6 +858,7 @@ pub(crate) fn commit(
         bricks_digest: bricks_digest(state.bricks.as_ref()),
         flows_digest: flows_digest(state.flows.as_ref()),
         anchors_digest: anchors_digest(state.anchors.as_ref()),
+        network_digest: network_digest(state.network.as_ref()),
         updated_at: now_unix(),
         updated_by: who,
         head: String::new(),
@@ -852,6 +893,13 @@ pub(crate) fn commit(
     if let Some(anchors) = &state.anchors {
         let text = pretty(anchors.clone()).map_err(io_error)?;
         write_atomic(&workspace.file(ANCHORS_FILE), text.as_bytes())?;
+    }
+    if let Some(network) = &state.network {
+        let text = pretty(network.clone()).map_err(io_error)?;
+        write_atomic(&workspace.file(NETWORK_FILE), text.as_bytes())?;
+    } else if workspace.file(NETWORK_FILE).exists() {
+        // 'crane network disable': the signed state no longer has a network, so neither does .crane
+        fs::remove_file(workspace.file(NETWORK_FILE)).map_err(io_error)?;
     }
     write_atomic(
         &workspace.file("map"),

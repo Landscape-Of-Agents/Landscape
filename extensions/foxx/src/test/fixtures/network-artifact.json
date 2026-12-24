@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "command": "message.artifact",
+  "request_id": "req_45f72b0354e692f3013d",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "patch-1 (text/x-diff, digest fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558)",
+  "refs": {},
+  "data": {
+    "reference": "patch-1",
+    "digest": "fc5a178ebdaebc0be85ed6eb875b5549de9b88b6098f2fba80edc8734da6a39a5e82b32e7010aef9ec2d3974fd6026633e5a7a9d7caa459ef6cb17024c9e2558",
+    "media_type": "text/x-diff",
+    "bytes": 529,
+    "content": "diff --git a/src/ui/TicketCard.tsx b/src/ui/TicketCard.tsx\nindex 074cd20..4d13695 100644\n--- a/src/ui/TicketCard.tsx\n+++ b/src/ui/TicketCard.tsx\n@@ -9,6 +9,7 @@ export function TicketCard(props: { ticket: Ticket; service: EscalationService;\n     <article className=\"ticket-card\">\n       <h2>Ticket {ticket.id}</h2>\n       <p>Opened {new Date(ticket.createdAt).toISOString()}</p>\n+      <p className=\"sla\">SLA clock starts when the ticket is created</p>\n       <button disabled={!eligible}>Escalate</button>\n     </article>\n   );\n",
+    "redacted": 0
+  },
+  "created_at": 1798036778177
+}

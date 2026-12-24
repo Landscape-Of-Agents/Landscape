@@ -32,6 +32,7 @@ Start with the part that matches what you need. Every term is explained in one p
 | Zones and flows | [features/zones-and-flows.md](features/zones-and-flows.md) |
 | Flows as a knowledge base: traced call graphs, context, priority and models, people, tests, watchers | [features/flow-knowledge.md](features/flow-knowledge.md) |
 | Anchors: reviewed meaning bound to code entities, and the live context agents receive | [features/anchors.md](features/anchors.md) |
+| Agent network: agents behind Crane wrappers, edges that permit only declared messages, review workflows, fleets | [features/agent-network.md](features/agent-network.md) |
 | Agent hooks: deciding every action | [features/agent-hooks.md](features/agent-hooks.md) |
 | Scope: the effective boundary | [features/scope.md](features/scope.md) |
 | Skills | [features/skills.md](features/skills.md) |

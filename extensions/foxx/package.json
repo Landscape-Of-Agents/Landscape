@@ -314,6 +314,44 @@
         "command": "foxx.anchors.previewContext",
         "title": "Preview agent context",
         "category": "Landscape"
+      },
+      {
+        "command": "foxx.network.openPanel",
+        "title": "Open Agent Network Editor",
+        "category": "Landscape",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "foxx.network.refresh",
+        "title": "Refresh Agent Network",
+        "category": "Landscape",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "foxx.network.chooseAgent",
+        "title": "Choose the Agent This Window Acts As",
+        "category": "Landscape",
+        "icon": "$(account)"
+      },
+      {
+        "command": "foxx.network.requestInspection",
+        "title": "Request Inspection",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.network.inspectDiff",
+        "title": "Inspect Diff",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.network.requestChanges",
+        "title": "Request Changes",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.network.returnFinding",
+        "title": "Return Finding",
+        "category": "Landscape"
       }
     ],
     "menus": {
@@ -386,6 +424,21 @@
           "command": "foxx.agents.refresh",
           "when": "view == foxx.agents",
           "group": "navigation@1"
+        },
+        {
+          "command": "foxx.network.chooseAgent",
+          "when": "view == foxx.network",
+          "group": "navigation@1"
+        },
+        {
+          "command": "foxx.network.openPanel",
+          "when": "view == foxx.network",
+          "group": "navigation@0"
+        },
+        {
+          "command": "foxx.network.refresh",
+          "when": "view == foxx.network",
+          "group": "navigation@2"
         }
       ],
       "foxx.editor": [
@@ -438,6 +491,11 @@
           "command": "foxx.connectZonesFlow",
           "when": "isWorkspaceTrusted && foxx.ready",
           "group": "5_graph@2"
+        },
+        {
+          "command": "foxx.network.requestInspection",
+          "when": "isWorkspaceTrusted && foxx.ready",
+          "group": "3_network@1"
         }
       ],
       "editor/title": [
@@ -491,6 +549,18 @@
         {
           "command": "foxx.anchors.previewContext",
           "when": "isWorkspaceTrusted && foxx.ready"
+        },
+        {
+          "command": "foxx.network.inspectDiff",
+          "when": "view == foxx.network"
+        },
+        {
+          "command": "foxx.network.requestChanges",
+          "when": "view == foxx.network"
+        },
+        {
+          "command": "foxx.network.returnFinding",
+          "when": "view == foxx.network"
         }
       ],
       "view/item/context": [
@@ -593,6 +663,28 @@
           "command": "foxx.bricks.preview",
           "when": "view == foxx.bricks && viewItem =~ /^(attachment|target)$/",
           "group": "inline"
+        },
+        {
+          "command": "foxx.network.inspectDiff",
+          "when": "view == foxx.network && viewItem == networkRequest",
+          "group": "1_review@1"
+        },
+        {
+          "command": "foxx.network.requestChanges",
+          "when": "view == foxx.network && viewItem == networkRequest",
+          "group": "1_review@2"
+        },
+        {
+          "command": "foxx.network.returnFinding",
+          "when": "view == foxx.network && viewItem == networkRequest",
+          "group": "1_review@3"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "foxx.network.requestInspection",
+          "when": "isWorkspaceTrusted && foxx.ready",
+          "group": "navigation"
         }
       ]
     },
@@ -625,6 +717,11 @@
           "id": "foxx.bricksLauncher",
           "name": "Bricks Panel",
           "icon": "images/bricks.svg"
+        },
+        {
+          "id": "foxx.network",
+          "name": "Agent Network",
+          "icon": "images/agents.svg"
         }
       ],
       "foxx-agents": [
@@ -679,6 +776,12 @@
           "type": "string",
           "default": "",
           "markdownDescription": "The command line that runs the test agent without a window, reading its task from standard input. Leave empty to use the built-in one for Claude Code or Codex; Copilot and Gemini need one."
+        },
+        "foxx.networkNode": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "The agent network node this window acts as (for example editor or reviewer). Its credential must have been issued on this machine with 'crane agent credential NODE'. Leave empty to only watch."
         }
       }
     },

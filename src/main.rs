@@ -29,6 +29,7 @@ mod hooks;
 mod insight;
 mod integrations;
 mod invocation;
+mod network;
 mod platform;
 mod resident;
 mod runbook;

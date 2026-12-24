@@ -6,7 +6,7 @@ mod agent;
 mod alert;
 mod anchor;
 mod approval;
-mod args;
+pub(crate) mod args;
 mod audit;
 mod brick;
 mod budget;
@@ -25,6 +25,8 @@ mod invoke;
 mod isolation;
 mod lab;
 mod link;
+mod network;
+mod network_draft;
 mod operator;
 mod permission;
 mod precondition;
@@ -136,6 +138,10 @@ fn dispatch(arguments: &[String]) -> Result<(), String> {
         ["flow", ..] => flow::flow(&rest(1)),
         ["anchor", ..] => anchor::anchor(&rest(1)),
         ["context", ..] => anchor::context_command(&rest(1)),
+        ["network", ..] => network::network(&rest(1)),
+        ["message", ..] => network::message(&rest(1)),
+        ["inbox", ..] => network::inbox(&rest(1)),
+        ["run", ..] => network::run(&rest(1)),
         ["secret", ..] => secret::secret(&rest(1)),
         ["resident", ..] => resident::resident(&rest(1)),
         ["permission", ..] => permission::permission(&rest(1)),
@@ -221,6 +227,34 @@ Anchors (reviewed meaning of code entities, bound by identity; source files stay
   crane anchor review ID approve|approve-policy|reject|request-changes --reason TEXT [--evidence D]
   crane anchor rebind ID --to PATH:LINE|SYMBOL --reason TEXT | retire ID --reason TEXT
   crane context --at PATH:LINE|SYMBOL | --anchor ID | --proposed PATH --content-file FILE [--format json]
+
+Agent network (every agent behind a Crane wrapper; edges permit only their declared messages)
+  crane network init --preset review [--task ID] [--tenant T] [--write GLOBS] [--suite CMD]
+                    [--revisions N] [--editor P] [--reviewer P] [--tester P] [--owner O] [--force]
+  crane network init --preset pipeline|ring|fanout|blank --nodes A,B,C [--provider P] [--laps N]
+  crane network node add|set|remove NODE ... | edge add|set|remove EDGE ... | join add|remove JOIN ...
+  crane network limits [--max-hops N] [--deadline S] [--completes-on A,B|any]   (edit the draft)
+  crane network edges | edge hold|release EDGE --reason TEXT
+  crane network show [--draft] | validate [--draft] | diff | capabilities | dead-letters | report
+  crane network simulate --from NODE --to NODE --kind KIND [--verdict V] [--grant OPS] [--draft]
+  crane network approve --confirm POLICY_VERSION --reason TEXT   (an admin; signs the topology)
+  crane network disable --reason TEXT                            (an admin; the rollback)
+  crane network layout [--set JSON] | broker [--listen ADDR] [--port-file FILE]
+                    [--tls-cert PEM --tls-key PEM]   (TLS is required off loopback)
+  crane agent list | capabilities | credential NODE [--reinstate] | wrap NODE [--wake [--poll S] [--cooldown S] [--max-wakes N]] -- PROGRAM [ARGS]
+  crane agent pause|resume|drain NODE --reason TEXT | revoke NODE --reason TEXT [--yes]
+  crane agent reroute NODE --to NODE --reason TEXT
+  crane agent run NODE [--model M] [--print] [--wake]   (start the node's provider CLI through its adapter)
+  crane agent switch NODE --model M|--default [--provider P] --reason TEXT | adapters | usage | recommend
+  crane message send --as NODE --to NODE --kind KIND [--revision R] [--patch FILE] [--question Q]
+  crane message ack|accept|context ID --as NODE | artifact REF --as NODE | heartbeat --as NODE
+  crane message reply ID --as NODE --kind KIND --lease N [--verdict V] [--digest D] [--finding T]
+  crane message effect ID begin|done|reconcile KEY --as NODE --lease N [--happened yes|no]
+  crane inbox --as NODE [--wait S] [--all] | crane inbox NODE (operator view)
+  crane message hold|release|drop|retry ID --reason TEXT | redirect ID --to NODE --reason TEXT
+  crane message explain ID | held
+  crane run list | inspect RUN [--node NODE] | pause|resume|cancel RUN --reason TEXT
+  crane run live [RUN] | watch [RUN] [--interval S]
 
 Scope (the effective boundary, decided by the same guard the hooks use; read-only)
   crane scope inspect [PATH ...] [--json]   (the boundary, its enforcement, and what is unresolved)

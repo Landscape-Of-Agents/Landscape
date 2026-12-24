@@ -14,7 +14,7 @@ use crate::platform::now_millis;
  * Input
     - workspace: &Workspace - repository
  * Output
-    - Value {collected_at, crane_version, registry_generation, flows, bricks, anchors}
+    - Value {collected_at, crane_version, registry_generation, flows, bricks, anchors, network}
 */
 pub(crate) fn collect(workspace: &Workspace) -> Value {
     json!({
@@ -24,5 +24,6 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
         "flows": crate::flow::report::collect(workspace),
         "bricks": crate::brick::report::collect(workspace),
         "anchors": crate::anchor::report::collect(workspace),
+        "network": crate::network::report::collect(workspace),
     })
 }

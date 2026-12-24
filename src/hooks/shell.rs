@@ -63,6 +63,12 @@ pub(super) const CRANE_COMMANDS: &[&str] = &[
     "selection",
     "skill",
     "verification",
+    "anchor",
+    "context",
+    "network",
+    "message",
+    "inbox",
+    "run",
 ];
 
 /** Shell words that change files */

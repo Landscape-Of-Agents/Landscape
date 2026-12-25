@@ -149,6 +149,10 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
 .fx-pill.p1 { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
 .fx-pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
 .fx-pill.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+.fx-contract-witness { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin-top: 6px; }
+.fx-contract-steps { margin: 0; padding-left: 20px; font-size: 12px; } .fx-contract-steps code { font-family: var(--mono); }
+.fx-contract-path { max-width: 100%; height: auto; }
+.fx-static { cursor: default; align-items: start; } .fx-item-main { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; } .fx-item-side { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .fx-pill.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .fx-section { display: grid; gap: 10px; }
 .fx-section > h3 { margin: 0; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
@@ -1077,7 +1081,10 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       const monitored = watchers.some((watcher) => watcher.active) || agents.length;
       const head = h("div", { class: "fx-inspect-head" }, h("span", { class: "fx-kind" }, "Flow"), h("h2", { class: "fx-inspect-title" }, flow.id),
         flow.priority ? pill(flow.priority, tone(flow.priority)) : pill("no priority"), pill(flow.status), flow.trace ? pill("traced r" + flow.trace.revision, "ok") : pill("not traced"), draft ? pill("draft r" + draft.current, "accent") : null, monitored ? pill("monitored", "accent") : null, flow.incidents ? pill(flow.incidents + " incident(s)", "bad") : null, h("span", { class: "fx-spacer" }), traceButton());
-      const nav = chips([["overview", "Overview"], ["zones", "Zones", (flow.stages || []).length], ["context", "Context", (flow.context || []).length], ["tests", "Tests", (flow.tests || []).length], ["agents", "Agents", watchers.length + agents.length], ["people", "People", (flow.people || []).length], ["proposals", "Proposals", proposals.length], ["bricks", "Bricks", (flow.bricks || []).length]]);
+      const CL = window.FOXX_CONTRACTS_LIB;
+      const flowContracts = CL ? CL.contractsOf(data.contracts, flow.id) : [];
+      const flowRuns = CL ? CL.runsOf(data.contracts, flow.id) : [];
+      const nav = chips([["overview", "Overview"], ["zones", "Zones", (flow.stages || []).length], ["context", "Context", (flow.context || []).length], ["tests", "Tests", (flow.tests || []).length], ["contracts", "Contracts", flowContracts.length], ["runs", "Runs", flowRuns.length], ["agents", "Agents", watchers.length + agents.length], ["people", "People", (flow.people || []).length], ["proposals", "Proposals", proposals.length], ["bricks", "Bricks", (flow.bricks || []).length]]);
       let pane;
       if (state.filter === "zones") pane = list((flow.stages || []).map((stage) => { const zone = data.zones.find((row) => row.id === stage); return itemRow({ type: "zone", id: stage }, stage, zone ? zone.description || "" : "not declared", zone ? pill(zone.criticality) : null); }), "The flow lists no zones among its stages.");
       else if (state.filter === "context") pane = [h("div", { class: "fx-acts" }, contextAdd(flow)), list((flow.context || []).map((entry) => itemRow({ type: "context", id: entry.id, flow: flow.id }, entry.title, plain(entry.value).slice(0, 90), pill(entry.kind, "accent"))), "No context yet: queries, metrics, latency budgets, files, notes, and links agents should know.")];
@@ -1097,10 +1104,65 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       ];
       else if (state.filter === "proposals") pane = list(proposals.map((proposal) => itemRow({ type: "proposal", id: proposal.proposal_id }, proposalTitle(proposal), "by " + ((proposal.proposed_by || {}).agent || "an agent") + " · " + dt(proposal.proposed_at), pill(proposal.kind))), "No proposals from agents are waiting for this flow.");
       else if (state.filter === "bricks") pane = bricksList(flow.bricks || []);
+      else if (state.filter === "contracts") pane = contractsPane(flow, flowContracts);
+      else if (state.filter === "runs") pane = runsPane(flow, flowRuns);
       else pane = overviewPane(flow, watchers, agents);
       let peek = state.peek ? sharedPeek(state.peek) : null;
       if (!peek && state.filter === "overview") peek = [peekHead("At a glance", flow.id), field("Monitored by", monitorsOf("flow:" + flow.id, flow.id).join(", ") || "nobody"), field("Zones", (flow.stages || []).join(" → ")), field("Required tests", String((flow.tests || []).filter((test) => test.required).length)), field("Incidents", String(flow.incidents || 0))];
       return { head, chips: nav, pane, peek };
+    }
+
+    /** The Contracts tab: the flow's signed contracts and their rules (read-only; signed on a machine) */
+    function contractsPane(flow, contracts) {
+      const CL = window.FOXX_CONTRACTS_LIB;
+      if (!data.contracts) return note("The reporting machine runs a Crane without flow contracts; update Crane on that machine.");
+      if (!contracts.length) return note("No signed contract protects " + flow.id + ". A code owner drafts one on a machine ('crane flow contract add --file PATH', or the Flow contract panel in VS Code), reviews 'crane flow contract diff NAME', and an admin signs it with 'crane flow contract approve'.");
+      return contracts.map((contract) => h("div", { class: "fx-section" },
+        h("h3", {}, contract.name, " ", pill(contract.state === "active" ? "v" + contract.version + " active" : "retired", contract.state === "active" ? "accent" : "")),
+        h("div", { class: "fx-grid" }, field("Protects", contract.protect), field("Owner", contract.owner), field("Enforced at", contract.gate), field("Policy version", contract.policy_version), field("Signed by", contract.approved_by ? contract.approved_by + " · " + dt((contract.approved_at || 0) * 1000) : ""), field("Versions", String(contract.versions))),
+        h("div", { class: "fx-items" }, (contract.rules || []).map((rule) => h("div", { class: "fx-item fx-static" },
+          h("div", { class: "fx-item-main" }, h("strong", {}, rule.id + (rule.title ? " · " + rule.title : "")), h("code", { class: "fx-code" }, rule.text)),
+          h("div", { class: "fx-item-side" }, pill(rule.severity, rule.severity === "blocking" ? "bad" : ""), pill(String(rule.template).replace(/_/g, " ")), pill("evidence: " + (rule.evidence || []).join(", ")))))),
+        (contract.exceptions || []).length ? h("div", { class: "fx-section" }, h("h3", {}, "Exceptions in force"), h("div", { class: "fx-items" }, contract.exceptions.map((exception) => h("div", { class: "fx-item fx-static" }, h("div", { class: "fx-item-main" }, exception.id + " · " + exception.rule + " on " + exception.scope + " at " + String(exception.revision).slice(0, 12)), h("div", { class: "fx-item-side" }, pill("until " + dt(exception.until * 1000), "accent")))))) : null,
+        note("On a machine: " + CL.commandsFor(contract).join(" · "))));
+    }
+
+    /** The witness of a result as a small highlighted graph (the text path list sits beside it) */
+    function pathSvg(witness) {
+      const graph = window.FOXX_CONTRACTS_LIB.pathGraph(witness);
+      if (!graph.nodes.length) return null;
+      const width = 168, gap = 28, height = 44;
+      const total = graph.nodes.length * width + (graph.nodes.length - 1) * gap + 8;
+      const x = (index) => 4 + index * (width + gap);
+      const at = new Map(graph.nodes.map((node, index) => [node.id, index]));
+      return svgNode("svg", { class: "fx-contract-path", viewBox: "0 0 " + total + " " + (height + 8), width: Math.min(total, 860), role: "img", "aria-label": "Witness path: " + graph.nodes.map((node) => node.label).join(" to ") },
+        ...graph.edges.map((edge) => svgNode("line", { x1: x(at.get(edge.from)) + width, y1: 4 + height / 2, x2: x(at.get(edge.to)), y2: 4 + height / 2, style: { stroke: "var(--muted)", strokeWidth: "1.5" } })),
+        ...graph.nodes.map((node, index) => svgNode("g", {},
+          svgNode("title", {}, node.file + ":" + node.line),
+          svgNode("rect", { x: x(index), y: 4, rx: 8, width, height, style: { fill: "var(--panel)", stroke: node.highlight ? "var(--bad)" : "var(--line)", strokeWidth: node.highlight ? "2.5" : "1" } }),
+          svgNode("text", { x: x(index) + 10, y: 4 + 18, style: { fill: "var(--ink)", font: "12px var(--mono)" } }, String(node.label).slice(0, 22)),
+          svgNode("text", { x: x(index) + 10, y: 4 + 34, style: { fill: "var(--muted)", font: "11px var(--mono)" } }, (node.highlight ? "reached here · " : "") + String(node.file).split("/").pop() + ":" + node.line))));
+    }
+
+    /** The Runs tab: recent verification runs, each linked to its revision and contract versions */
+    function runsPane(flow, runs) {
+      const CL = window.FOXX_CONTRACTS_LIB;
+      if (!data.contracts) return note("The reporting machine runs a Crane without flow contracts; update Crane on that machine.");
+      if (!runs.length) return note("No verification run of " + flow.id + "'s contracts has been reported. A machine runs 'crane flow contract verify' (CI runs it on every pull request); its result is sent with the next upload.");
+      return runs.map((run) => h("div", { class: "fx-section" },
+        h("h3", {}, "Run of " + String(run.revision || "").slice(0, 12), " ", pill(run.stage), " ", pill(run.verdict.text, run.verdict.tone)),
+        h("div", { class: "fx-grid" }, field("Revision", run.revision), field("Contracts", (run.contracts || []).map((item) => item.name + " v" + item.version).join(", ")), field("Policy digest", String(run.policy_digest || "").slice(0, 16)), field("Base policy from", run.base || "this machine's signed store"), field("Finished", dt((run.saved_at || 0) * 1000)), field("Authorization · assessment", run.authorization + " · " + run.assessment)),
+        h("div", { class: "fx-items" }, CL.ordered(run.results).map((result) => h("div", { class: "fx-item fx-static fx-contract-result" },
+          h("div", { class: "fx-item-main" },
+            h("strong", {}, result.headline),
+            result.location ? h("div", { class: "fx-code" }, result.location) : null,
+            h("div", {}, result.message),
+            (result.witness || []).length ? h("div", { class: "fx-contract-witness" },
+              h("ol", { class: "fx-contract-steps", "aria-label": "Witness path of " + result.rule }, result.witness.map((step) => h("li", {}, h("code", {}, CL.stepLine(step))))),
+              pathSvg(result.witness)) : null,
+            result.next && result.outcome !== "SATISFIED" ? h("div", { class: "fx-note" }, "Next: " + result.next) : null),
+          h("div", { class: "fx-item-side" }, pill(CL.outcomeText(result.outcome), run.verdict.current ? CL.outcomeTone(result.outcome) : ""), pill(result.method), pill(result.severity + (result.enforced ? "" : " · not enforced here"), result.severity === "blocking" ? "bad" : ""), pill(result.contract + " v" + result.contract_version))))),
+        run.verdict.current ? null : note("Shown for history only: it is not a result for the current code.")));
     }
 
     function overviewPane(flow) {

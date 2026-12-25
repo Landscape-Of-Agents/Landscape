@@ -1,0 +1,13 @@
+version: 1
+context_packs:
+  - id: escalation-rules
+    version: 1
+    content:
+      - A ticket unlocks its next escalation level only through unlockLevel, after the owner, unresolved, SLA, and next-level checks pass for the same ticket and level.
+flows:
+  - id: TicketEscalation
+    description: A merchant escalates a ticket to its next level once the SLA allows
+    entry_points: ["src/tickets/handlers.js:requestEscalation"]
+    include: ["src/tickets/**"]
+    owner: support-platform
+    context_packs: [escalation-rules]

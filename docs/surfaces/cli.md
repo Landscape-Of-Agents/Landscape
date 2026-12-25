@@ -253,6 +253,31 @@ Agents may run `anchor show`, `anchor list`, `anchor diff`, `anchor preview`, an
 the operator allows read-only commands; inside a session they ask with
 `crane-request anchor TARGET` instead.
 
+## Flow contracts
+
+Enforceable rules on a Flow path, written in AgentScript, checked by structure, traces and tests,
+and enforced at a gate. See [features/flow-contracts.md](../features/flow-contracts.md).
+
+- `flow contract templates | list | status | show NAME [--version N | --draft] | history NAME`,
+  `symbols --scope GLOB | --contract NAME`: read.
+- `flow contract add --file PATH | --text TEXT`, `compose --json SPEC`, `fmt --file PATH [--write]`,
+  `validate [NAME] [--file | --text | --active]`: draft and check. A draft has no authority.
+- `flow contract diff NAME`, then `approve NAME --confirm POLICY_VERSION --reason TEXT`: an admin
+  signs the draft as the next version. Agents are refused.
+- `flow contract simulate [NAME] [--draft] [--tests] [--trace FILE] [--revision REV]`: a preview that
+  decides nothing.
+- `flow contract verify [NAME] [--stage pre-edit|post-edit|merge|runtime] [--base REF] [--head REF]
+  [--tests | --no-tests] [--report FILE]`: the gate. With `--base`, the base revision's signed
+  contracts apply, so a candidate cannot weaken them. Exit 0 passes or nothing to enforce, 3 a
+  blocking violation, 5 unresolved.
+- `flow contract explain [RULE] [--request-review --revision REV]`: the last result, marked stale
+  (exit 5) when the code or the policy changed.
+- `flow contract except NAME RULE --scope GLOB --revision REV --until DATE|7d --reason TEXT`,
+  `exceptions`, `exception revoke ID --reason TEXT`, `signoff NAME --revision REV --reason TEXT`,
+  `rollback NAME --to N --reason TEXT`, `retire NAME --reason TEXT`,
+  `disable --reason TEXT` (removes the signed store once nothing is active): admin actions, each a
+  new signed state.
+
 ## Agent network
 
 Coding agents working together under a signed topology: each agent runs behind a Crane wrapper,

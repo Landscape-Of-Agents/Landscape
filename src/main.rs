@@ -19,6 +19,7 @@ mod capability_lab;
 mod capture;
 mod cli;
 mod compiler;
+mod contract;
 mod discovery;
 mod evolution;
 mod flow;

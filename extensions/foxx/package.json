@@ -316,6 +316,18 @@
         "category": "Landscape"
       },
       {
+        "command": "foxx.contracts.openPanel",
+        "title": "Open Flow Contracts",
+        "category": "Landscape",
+        "icon": "$(law)"
+      },
+      {
+        "command": "foxx.contracts.refresh",
+        "title": "Refresh Flow Contract Results",
+        "category": "Landscape",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "foxx.network.openPanel",
         "title": "Open Agent Network Editor",
         "category": "Landscape",
@@ -739,6 +751,11 @@
           "type": "string",
           "default": "crane",
           "description": "Path of the Crane executable."
+        },
+        "foxx.contracts.recomputeOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "After a file inside an active flow contract's scope is saved, recompute its static rules ('crane flow contract verify --stage post-edit --no-tests') and update the contract diagnostics."
         },
         "foxx.validateOnSave": {
           "type": "boolean",

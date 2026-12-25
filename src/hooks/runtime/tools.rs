@@ -272,9 +272,14 @@ impl Hook {
                 notices.join("\n")
             )
         });
+        // Signed flow contracts covering the touched files: explained, never blocking here
+        let contract_guidance = (action.operation == Operation::Write)
+            .then(|| crate::contract::hooks::pre_edit(&self.state, &touched))
+            .flatten();
         let guidance = [
             zone_guidance,
             flow_guidance,
+            contract_guidance,
             incident_notice,
             bricks.map(|bricks| bricks.text),
             anchor_text,
@@ -840,6 +845,23 @@ impl Hook {
             },
         )?;
         let violations = violations(&report);
+        // Flow contracts covering the written files, recomputed (structural evidence only)
+        let contract_note = (action.operation == Operation::Write && failed != Some(true))
+            .then(|| {
+                let written = action
+                    .files
+                    .iter()
+                    .filter_map(|change| {
+                        repository_path(
+                            &self.workspace,
+                            self.provider.cwd.as_deref().map(std::path::Path::new),
+                            &change.path,
+                        )
+                    })
+                    .collect::<std::collections::BTreeSet<_>>();
+                crate::contract::hooks::post_edit(&self.workspace, &self.state, &written)
+            })
+            .flatten();
         let new = self.with_calls(session, |calls| {
             let new = violations
                 .keys()
@@ -969,7 +991,7 @@ impl Hook {
                     .push("violations that existed before this tool call remain".into());
             }
             self.emit(session, event, None)?;
-            let summary = if violations.is_empty() {
+            let mut summary = if violations.is_empty() {
                 String::new()
             } else {
                 format!(
@@ -977,12 +999,15 @@ impl Hook {
                     violations.len()
                 )
             };
+            if contract_note.is_some() && summary.is_empty() {
+                summary = "Crane flow contracts report findings for this edit".into();
+            }
             return self.adapter.respond_feedback(
                 HookEvent::PostToolUse,
                 &Feedback {
                     block: false,
                     summary,
-                    detail: String::new(),
+                    detail: contract_note.unwrap_or_default(),
                 },
             );
         }
@@ -1039,7 +1064,11 @@ impl Hook {
                 "violation"
             }),
         )?;
-        let detail = repair_instructions(&self.workspace, &state, &report, &new, &violations);
+        let mut detail = repair_instructions(&self.workspace, &state, &report, &new, &violations);
+        if let Some(note) = contract_note {
+            detail.push('\n');
+            detail.push_str(&note);
+        }
         self.adapter.respond_feedback(
             HookEvent::PostToolUse,
             &Feedback {

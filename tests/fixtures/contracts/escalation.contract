@@ -1,0 +1,23 @@
+# Merchant ticket escalation (MER-184): a ticket may unlock its next escalation level only when the
+# caller owns it, it is unresolved, the SLA has elapsed since creation, and the level is the next
+# one, all for the same ticket and level; an update never resets the clock and a repeated request
+# never unlocks the same level twice.
+contract EscalationEligibility on flow TicketEscalation {
+  owner "support-platform";
+  scope "src/tickets/**";
+  key ticket.id, requested_level;
+  protect unlockLevel(ticket.id, requested_level);
+  invalidate updateTicket(ticket.id, _), resolveTicket(ticket.id);
+  tests node "test";
+  rule ESC-01 "ownership" before unlockLevel require ownsTicket(ticket.id, _) == true blocking;
+  rule ESC-02 "eligibility" before unlockLevel require slaElapsed(ticket.id) == true blocking evidence static, trace remediation "Call slaElapsed(ticketId) on this route and return when it is false";
+  rule ESC-03 "unresolved" before unlockLevel require isUnresolved(ticket.id) == true blocking;
+  rule ESC-04 "next level" before unlockLevel require isNextLevel(ticket.id, requested_level) == true blocking;
+  rule ESC-05 "SLA since creation" elapsed 240m from createTicket to unlockLevel blocking;
+  rule ESC-06 "clock never resets" preserve createdAt blocking evidence static, trace;
+  rule ESC-07 "one unlock per level" once unlockLevel per ticket.id, requested_level blocking;
+  rule ESC-08 require_test "created_at_boundary" blocking;
+  rule ESC-09 require_test "resolved_ticket_cannot_escalate" blocking;
+  rule ESC-10 "no legacy writes" forbid unlockLevel from "src/legacy/**" advisory;
+  gate merge;
+}

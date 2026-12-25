@@ -26,6 +26,10 @@
 #                                    the DataSea Agents pages (unit tests and headless Chrome)
 #   Feature: Bricks and residents    Bricks and resident agents
 #   Feature: Governed flows          Flows, their requests and watchers
+#   Feature: Flow contracts          the contract tests (every bypass variant, gaps, exceptions,
+#                                    approval, rollback, hooks), the contracts demo with its stable
+#                                    PR report, and the DataSea Contracts and Runs tabs (unit tests
+#                                    and headless Chrome)
 #   Feature: DataSea service         the ingestion service, hosted dashboard and operator service
 #                                    against a live MongoDB
 #   Feature: VS Code extension       the extension type-checks and its unit tests pass
@@ -69,6 +73,7 @@ jobs:
       network: ${{ steps.filter.outputs.network }}
       bricks: ${{ steps.filter.outputs.bricks }}
       flows: ${{ steps.filter.outputs.flows }}
+      contracts: ${{ steps.filter.outputs.contracts }}
       datasea: ${{ steps.filter.outputs.datasea }}
       extension: ${{ steps.filter.outputs.extension }}
     steps:
@@ -185,6 +190,19 @@ jobs:
               - src/cli/flow*.rs
               - tests/flows.rs
               - tests/fixtures/**
+            contracts:
+              - src/contract/**
+              - src/cli/contract.rs
+              - src/cli/flow.rs
+              - src/anchor/extract/**
+              - src/server/dashboard/contracts.js
+              - src/server/dashboard/flows.js
+              - tests/contracts.rs
+              - tests/dashboard/contracts.test.js
+              - tests/dashboard/contracts.browser.js
+              - tests/dashboard/cdp.js
+              - tests/fixtures/contracts/**
+              - scripts/demo-contracts.sh
             datasea:
               - src/server/**
               - src/brick/**
@@ -500,6 +518,46 @@ jobs:
       - name: Run the Flows tests
         run: cargo test --locked --test flows
 
+  # Flow contracts: the gate runs the registered node suite in an isolated worktree, so node is
+  # required here (CRANE_REQUIRE_NODE / REQUIRE_NODE turn a missing node into a failure)
+  contracts:
+    name: "Feature: Flow contracts"
+    needs: [changes, build]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.contracts == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the flow contract tests
+        env:
+          CRANE_REQUIRE_NODE: "1"
+        run: cargo test --locked --test contracts
+      - name: Test the DataSea contract functions
+        run: node --test tests/dashboard/contracts.test.js
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: bin
+      - name: Run the contracts demo (MER-184) and compare its PR report with the stable fixture
+        run: |
+          chmod +x bin/crane
+          CRANE="$PWD/bin/crane" REQUIRE_NODE=1 FLOW_REPORT="$RUNNER_TEMP/flow-report.json" bash scripts/demo-contracts.sh
+      - name: Drive the DataSea Contracts and Runs tabs in headless Chrome (the demo's report)
+        run: REQUIRE_BROWSER=1 FLOW_REPORT="$RUNNER_TEMP/flow-report.json" node tests/dashboard/contracts.browser.js
+      - name: Drive the DataSea Contracts and Runs tabs in headless Chrome (the checked-in fixture)
+        run: REQUIRE_BROWSER=1 node tests/dashboard/contracts.browser.js
+
   datasea:
     name: "Feature: DataSea service"
     needs: changes
@@ -551,7 +609,7 @@ jobs:
   result:
     name: CI result summary
     if: ${{ !cancelled() }}
-    needs: [changes, format, lint, lint_server, unit, build, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, datasea, extension]
+    needs: [changes, format, lint, lint_server, unit, build, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, contracts, datasea, extension]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -565,7 +623,7 @@ jobs:
           FORMAT: ${{ needs.format.result }}
           LINT: ${{ needs.lint.result }} ${{ needs.lint_server.result }}
           TESTS: ${{ needs.unit.result }} ${{ needs.policy.result }} ${{ needs.hooks.result }} ${{ needs.cli.result }} ${{ needs.bricks.result }} ${{ needs.flows.result }} ${{ needs.datasea.result }}
-          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors.result }} ${{ needs.network.result }}
+          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors.result }} ${{ needs.network.result }} ${{ needs.contracts.result }}
           EXTENSION: ${{ needs.extension.result }} ${{ needs.extension_package.result }}
         run: |
           failed() { [[ "$1" == *failure* || "$1" == *cancelled* ]]; }
@@ -590,5 +648,5 @@ jobs:
           if failed "$EXTENSION"; then extension=EXTENSION; fi
           event CORE "$core" "CI checks"
           event EXTENSION "$extension" "Extension checks"
-          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, anchors, network: $SMOKE | extension: $EXTENSION"
+          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, anchors, network, contracts: $SMOKE | extension: $EXTENSION"
           [ "$core" = NA ] && [ "$extension" = NA ]

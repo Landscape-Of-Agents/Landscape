@@ -14,6 +14,7 @@ mod capability;
 mod capture;
 mod compile;
 mod constraint;
+mod contract;
 mod data;
 mod discover;
 mod evolution;

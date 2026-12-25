@@ -1,0 +1,743 @@
+{
+ "contracts": [
+  {
+   "approved_at": 1798187832,
+   "approved_by": "Demo",
+   "exceptions": [],
+   "flow": "TicketEscalation",
+   "gate": "merge",
+   "name": "EscalationEligibility",
+   "owner": "support-platform",
+   "policy_version": "cv_cb394783f1468498",
+   "protect": "unlockLevel(ticket.id, requested_level)",
+   "rules": [
+    {
+     "evidence": [
+      "static"
+     ],
+     "id": "ESC-01",
+     "severity": "blocking",
+     "template": "required_check",
+     "text": "rule ESC-01 \"ownership\" before unlockLevel require ownsTicket(ticket.id, _) == true blocking;",
+     "title": "ownership"
+    },
+    {
+     "evidence": [
+      "static",
+      "trace"
+     ],
+     "id": "ESC-02",
+     "severity": "blocking",
+     "template": "required_check",
+     "text": "rule ESC-02 \"eligibility\" before unlockLevel require slaElapsed(ticket.id) == true blocking evidence static, trace remediation \"Call slaElapsed(ticketId) on this route and return when it is false\";",
+     "title": "eligibility"
+    },
+    {
+     "evidence": [
+      "static"
+     ],
+     "id": "ESC-03",
+     "severity": "blocking",
+     "template": "required_check",
+     "text": "rule ESC-03 \"unresolved\" before unlockLevel require isUnresolved(ticket.id) == true blocking;",
+     "title": "unresolved"
+    },
+    {
+     "evidence": [
+      "static"
+     ],
+     "id": "ESC-04",
+     "severity": "blocking",
+     "template": "required_check",
+     "text": "rule ESC-04 \"next level\" before unlockLevel require isNextLevel(ticket.id, requested_level) == true blocking;",
+     "title": "next level"
+    },
+    {
+     "evidence": [
+      "trace"
+     ],
+     "id": "ESC-05",
+     "severity": "blocking",
+     "template": "allowed_transition",
+     "text": "rule ESC-05 \"SLA since creation\" elapsed 240m from createTicket to unlockLevel blocking;",
+     "title": "SLA since creation"
+    },
+    {
+     "evidence": [
+      "static",
+      "trace"
+     ],
+     "id": "ESC-06",
+     "severity": "blocking",
+     "template": "preserve_value",
+     "text": "rule ESC-06 \"clock never resets\" preserve createdAt blocking evidence static, trace;",
+     "title": "clock never resets"
+    },
+    {
+     "evidence": [
+      "trace"
+     ],
+     "id": "ESC-07",
+     "severity": "blocking",
+     "template": "allowed_transition",
+     "text": "rule ESC-07 \"one unlock per level\" once unlockLevel per ticket.id, requested_level blocking;",
+     "title": "one unlock per level"
+    },
+    {
+     "evidence": [
+      "test"
+     ],
+     "id": "ESC-08",
+     "severity": "blocking",
+     "template": "required_test",
+     "text": "rule ESC-08 require_test \"created_at_boundary\" blocking;",
+     "title": ""
+    },
+    {
+     "evidence": [
+      "test"
+     ],
+     "id": "ESC-09",
+     "severity": "blocking",
+     "template": "required_test",
+     "text": "rule ESC-09 require_test \"resolved_ticket_cannot_escalate\" blocking;",
+     "title": ""
+    },
+    {
+     "evidence": [
+      "static"
+     ],
+     "id": "ESC-10",
+     "severity": "advisory",
+     "template": "forbidden_path",
+     "text": "rule ESC-10 \"no legacy writes\" forbid unlockLevel from \"src/legacy/**\" advisory;",
+     "title": "no legacy writes"
+    }
+   ],
+   "state": "active",
+   "version": 1,
+   "versions": 1
+  }
+ ],
+ "enabled": true,
+ "head": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+ "policy_digest": "bd8bb2bafd318d9e629fb23494f24670b8384c77d14bed56aaad06bf5ee065a902817f69bd38b2c5cebf0658c2d31dddfb67c940066ede17f7fae95f62804efa",
+ "report": "crane.contracts.status/v1",
+ "runs": [
+  {
+   "assessment": "VIOLATION",
+   "authorization": "DENY",
+   "base": "main",
+   "contracts": [
+    {
+     "name": "EscalationEligibility",
+     "policy_version": "cv_cb394783f1468498",
+     "version": 1
+    }
+   ],
+   "counts": {
+    "SATISFIED": 10,
+    "VIOLATION": 2
+   },
+   "current": true,
+   "execution": "SUCCESS",
+   "flows": [
+    "TicketEscalation"
+   ],
+   "outcome": "VIOLATION",
+   "passes": false,
+   "policy_digest": "bd8bb2bafd318d9e629fb23494f24670b8384c77d14bed56aaad06bf5ee065a902817f69bd38b2c5cebf0658c2d31dddfb67c940066ede17f7fae95f62804efa",
+   "results": [
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-01 Required ownership check present",
+     "location": "",
+     "message": "every one of 3 modeled path(s) from 3 entr(ies) checks ownsTicket before unlockLevel",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-01",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-02 Required eligibility check missing",
+     "location": "fastTrackEscalation \u2192 unlockLevel(ticketId, level)",
+     "message": "fastTrackEscalation can reach unlockLevel before a successful slaElapsed check (required: slaElapsed(ticket.id) == true).",
+     "method": "static",
+     "next": "Call slaElapsed(ticketId) on this route and return when it is false",
+     "outcome": "VIOLATION",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-02",
+     "severity": "blocking",
+     "witness": [
+      {
+       "file": "src/tickets/routes.js",
+       "line": 6,
+       "note": "entry",
+       "symbol": "callback at src/tickets/routes.js:6"
+      },
+      {
+       "file": "src/tickets/routes.js",
+       "line": 6,
+       "note": "calls fastTrackEscalation(req.caller, req.params.id, req.body.level)",
+       "symbol": "callback at src/tickets/routes.js:6"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 20,
+       "note": "ownsTicket(req.params.id, req.caller) returned true",
+       "symbol": "fastTrackEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 21,
+       "note": "isUnresolved(req.params.id) returned true",
+       "symbol": "fastTrackEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 22,
+       "note": "isNextLevel(req.params.id, req.body.level) returned true",
+       "symbol": "fastTrackEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 23,
+       "note": "calls unlockLevel(ticketId, level)",
+       "symbol": "fastTrackEscalation"
+      }
+     ]
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-02 Held in every observed run",
+     "location": "",
+     "message": "held for 5 observed event(s) in 6 run(s)",
+     "method": "trace",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-02",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-03 Required unresolved check present",
+     "location": "",
+     "message": "every one of 3 modeled path(s) from 3 entr(ies) checks isUnresolved before unlockLevel",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-03",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-04 Required next level check present",
+     "location": "",
+     "message": "every one of 3 modeled path(s) from 3 entr(ies) checks isNextLevel before unlockLevel",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-04",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-05 Held in every observed run",
+     "location": "",
+     "message": "held for 5 observed event(s) in 6 run(s)",
+     "method": "trace",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-05",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-06 createdAt preserved",
+     "location": "",
+     "message": "nothing in scope assigns createdAt after creation",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-06",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-06 Held in every observed run",
+     "location": "",
+     "message": "held for 16 observed event(s) in 6 run(s)",
+     "method": "trace",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-06",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-07 Held in every observed run",
+     "location": "",
+     "message": "held for 5 observed event(s) in 6 run(s)",
+     "method": "trace",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-07",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-08 Required test passed",
+     "location": "",
+     "message": "\"created_at_boundary\" passed",
+     "method": "test",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-08",
+     "severity": "blocking",
+     "witness": [
+      {
+       "file": "test/escalation.test.js",
+       "line": 22,
+       "note": "required test",
+       "symbol": "created_at_boundary"
+      }
+     ]
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-09 Required test passed",
+     "location": "",
+     "message": "\"resolved_ticket_cannot_escalate\" passed",
+     "method": "test",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-09",
+     "severity": "blocking",
+     "witness": [
+      {
+       "file": "test/escalation.test.js",
+       "line": 45,
+       "note": "required test",
+       "symbol": "resolved_ticket_cannot_escalate"
+      }
+     ]
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": false,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-10 Forbidden path to unlockLevel",
+     "location": "legacyEscalate \u2192 unlockLevel",
+     "message": "legacyEscalate in src/legacy/escalate.js reaches unlockLevel, which must not be reached from src/legacy/**",
+     "method": "static",
+     "next": "Remove the call path from src/legacy/** to unlockLevel",
+     "outcome": "VIOLATION",
+     "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+     "rule": "ESC-10",
+     "severity": "advisory",
+     "witness": [
+      {
+       "file": "src/legacy/escalate.js",
+       "line": 6,
+       "note": "entry",
+       "symbol": "legacyEscalate"
+      },
+      {
+       "file": "src/legacy/escalate.js",
+       "line": 7,
+       "note": "calls requestEscalation(request.user, request.ticket, request.level)",
+       "symbol": "legacyEscalate"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 10,
+       "note": "ownsTicket(request.ticket, request.user) returned true",
+       "symbol": "requestEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 11,
+       "note": "isUnresolved(request.ticket) returned true",
+       "symbol": "requestEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 13,
+       "note": "slaElapsed(request.ticket) returned true",
+       "symbol": "requestEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 14,
+       "note": "isNextLevel(request.ticket, request.level) returned true",
+       "symbol": "requestEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 15,
+       "note": "calls unlockLevel(ticketId, level)",
+       "symbol": "requestEscalation"
+      }
+     ]
+    }
+   ],
+   "revision": "baf2e7aa28561dc8f74e73b81f2c448e5f2a1a16",
+   "saved_at": 1798188790,
+   "stage": "merge",
+   "worktree": false
+  },
+  {
+   "assessment": "VIOLATION",
+   "authorization": "DENY",
+   "base": "main",
+   "contracts": [
+    {
+     "name": "EscalationEligibility",
+     "policy_version": "cv_cb394783f1468498",
+     "version": 1
+    }
+   ],
+   "counts": {
+    "NOT_APPLICABLE": 1,
+    "SATISFIED": 4,
+    "UNRESOLVED": 6,
+    "VIOLATION": 1
+   },
+   "current": false,
+   "execution": "SUCCESS",
+   "flows": [
+    "TicketEscalation"
+   ],
+   "outcome": "VIOLATION",
+   "passes": false,
+   "policy_digest": "bd8bb2bafd318d9e629fb23494f24670b8384c77d14bed56aaad06bf5ee065a902817f69bd38b2c5cebf0658c2d31dddfb67c940066ede17f7fae95f62804efa",
+   "results": [
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-01 Required ownership check present",
+     "location": "",
+     "message": "every one of 2 modeled path(s) from 2 entr(ies) checks ownsTicket before unlockLevel",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-01",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-02 Required eligibility check missing",
+     "location": "fastTrackEscalation \u2192 unlockLevel(ticketId, level)",
+     "message": "fastTrackEscalation can reach unlockLevel before a successful slaElapsed check (required: slaElapsed(ticket.id) == true).",
+     "method": "static",
+     "next": "Call slaElapsed(ticketId) on this route and return when it is false",
+     "outcome": "VIOLATION",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-02",
+     "severity": "blocking",
+     "witness": [
+      {
+       "file": "src/tickets/routes.js",
+       "line": 6,
+       "note": "entry",
+       "symbol": "callback at src/tickets/routes.js:6"
+      },
+      {
+       "file": "src/tickets/routes.js",
+       "line": 6,
+       "note": "calls fastTrackEscalation(req.caller, req.params.id, req.body.level)",
+       "symbol": "callback at src/tickets/routes.js:6"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 20,
+       "note": "ownsTicket(req.params.id, req.caller) returned true",
+       "symbol": "fastTrackEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 21,
+       "note": "isUnresolved(req.params.id) returned true",
+       "symbol": "fastTrackEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 22,
+       "note": "isNextLevel(req.params.id, req.body.level) returned true",
+       "symbol": "fastTrackEscalation"
+      },
+      {
+       "file": "src/tickets/handlers.js",
+       "line": 23,
+       "note": "calls unlockLevel(ticketId, level)",
+       "symbol": "fastTrackEscalation"
+      }
+     ]
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-02 Trace evidence missing",
+     "location": "",
+     "message": "no authorized trace was recorded at this revision",
+     "method": "trace",
+     "next": "Run 'crane flow contract verify EscalationEligibility --tests' to record one",
+     "outcome": "UNRESOLVED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-02",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-03 Required unresolved check present",
+     "location": "",
+     "message": "every one of 2 modeled path(s) from 2 entr(ies) checks isUnresolved before unlockLevel",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-03",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-04 Required next level check present",
+     "location": "",
+     "message": "every one of 2 modeled path(s) from 2 entr(ies) checks isNextLevel before unlockLevel",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-04",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-05 Trace evidence missing",
+     "location": "",
+     "message": "no authorized trace was recorded at this revision",
+     "method": "trace",
+     "next": "Run 'crane flow contract verify EscalationEligibility --tests' to record one",
+     "outcome": "UNRESOLVED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-05",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-06 createdAt preserved",
+     "location": "",
+     "message": "nothing in scope assigns createdAt after creation",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "SATISFIED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-06",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-06 Trace evidence missing",
+     "location": "",
+     "message": "no authorized trace was recorded at this revision",
+     "method": "trace",
+     "next": "Run 'crane flow contract verify EscalationEligibility --tests' to record one",
+     "outcome": "UNRESOLVED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-06",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-07 Trace evidence missing",
+     "location": "",
+     "message": "no authorized trace was recorded at this revision",
+     "method": "trace",
+     "next": "Run 'crane flow contract verify EscalationEligibility --tests' to record one",
+     "outcome": "UNRESOLVED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-07",
+     "severity": "blocking",
+     "witness": []
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-08 Required test not run",
+     "location": "",
+     "message": "\"created_at_boundary\" has no result at this revision",
+     "method": "test",
+     "next": "Run 'crane flow contract verify EscalationEligibility --tests'",
+     "outcome": "UNRESOLVED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-08",
+     "severity": "blocking",
+     "witness": [
+      {
+       "file": "test/escalation.test.js",
+       "line": 22,
+       "note": "required test",
+       "symbol": "created_at_boundary"
+      }
+     ]
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": true,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-09 Required test not run",
+     "location": "",
+     "message": "\"resolved_ticket_cannot_escalate\" has no result at this revision",
+     "method": "test",
+     "next": "Run 'crane flow contract verify EscalationEligibility --tests'",
+     "outcome": "UNRESOLVED",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-09",
+     "severity": "blocking",
+     "witness": [
+      {
+       "file": "test/escalation.test.js",
+       "line": 45,
+       "note": "required test",
+       "symbol": "resolved_ticket_cannot_escalate"
+      }
+     ]
+    },
+    {
+     "contract": "EscalationEligibility",
+     "contract_version": 1,
+     "enforced": false,
+     "flow": "TicketEscalation",
+     "gap": null,
+     "headline": "ESC-10 Not applicable",
+     "location": "",
+     "message": "no file matches src/legacy/**",
+     "method": "static",
+     "next": "Nothing to do",
+     "outcome": "NOT_APPLICABLE",
+     "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+     "rule": "ESC-10",
+     "severity": "advisory",
+     "witness": []
+    }
+   ],
+   "revision": "b34beec5b6dadb7cd18d6db0520f45c071c6d99b",
+   "saved_at": 1798188302,
+   "stage": "merge",
+   "worktree": false
+  }
+ ]
+}

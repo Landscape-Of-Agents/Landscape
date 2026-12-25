@@ -972,7 +972,9 @@ flowchart LR
     capture", "Feature: CLI and integrations", "Feature: Semantic anchors" (with the anchors
     walkthrough), "Feature: Agent network" (multi-process tests, the review-workflow demo, and the
     DataSea Agents pages in headless Chrome), "Feature: Bricks and residents", "Feature: Governed
-    flows", "Feature: DataSea service" (against MongoDB), and "Feature: VS Code extension".
+    flows", "Feature: Flow contracts" (the contract tests with node, the contracts demo and its
+    stable PR report, and the DataSea contract functions), "Feature: DataSea service" (against
+    MongoDB), and "Feature: VS Code extension".
   - Path filters ("Detect changed features") decide which feature checks run on a branch or pull
     request: a feature's own code, tests, fixtures and scripts, or shared core code (Cargo files,
     platform, governance, trust, telemetry, hooks, the CLI's shared modules, the workflow itself).

@@ -46,6 +46,9 @@ const MANIFEST_DOMAIN: &str = "registry/manifest/v1";
       empty while there is none, so manifests signed before anchors keep their heads
     - network_digest: String - digest of .crane/network.json (the signed agent network topology);
       empty while there is none, so manifests signed before the network keep their heads
+    - contracts_digest: String - digest of .crane/contracts.json (the signed flow contracts, their
+      versions, exceptions, and sign-offs); empty while there is none, so older manifests keep
+      their heads
     - updated_at: u64 - Unix seconds
     - updated_by: String - actor
     - head: String - SHA-512 of this manifest without head and signature
@@ -75,6 +78,8 @@ pub(crate) struct Manifest {
     pub(crate) anchors_digest: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) network_digest: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) contracts_digest: String,
     pub(crate) updated_at: u64,
     pub(crate) updated_by: String,
     pub(crate) head: String,
@@ -128,6 +133,8 @@ pub(crate) struct RegistryFile {
     - anchors_digest: String - its digest ("" when absent, "unreadable" when malformed)
     - network: Option<Value> - .crane/network.json (the signed agent network), None when absent
     - network_digest: String - its digest ("" when absent, "unreadable" when malformed)
+    - contracts: Option<Value> - .crane/contracts.json (the signed flow contracts), None when absent
+    - contracts_digest: String - its digest ("" when absent, "unreadable" when malformed)
 */
 #[derive(Debug, Clone, Default)]
 pub(crate) struct State {
@@ -148,6 +155,8 @@ pub(crate) struct State {
     pub(crate) anchors_digest: String,
     pub(crate) network: Option<Value>,
     pub(crate) network_digest: String,
+    pub(crate) contracts: Option<Value>,
+    pub(crate) contracts_digest: String,
 }
 
 /** File of the shared skill store inside .crane */
@@ -179,6 +188,24 @@ pub(crate) const NETWORK_FILE: &str = "network.json";
 
 /** Finding code of a .crane/network.json that differs from the signed manifest */
 pub(crate) const NETWORK_CHANGED: &str = "network_store_changed";
+
+/** File of the signed flow contracts inside .crane */
+pub(crate) const CONTRACTS_FILE: &str = "contracts.json";
+
+/** Finding code of a .crane/contracts.json that differs from the signed manifest */
+pub(crate) const CONTRACTS_CHANGED: &str = "contracts_store_changed";
+
+/** Digest the signed flow contracts
+ * Input
+    - contracts: Option<&Value> - the store
+ * Output
+    - String, "" when there is no store
+*/
+pub(crate) fn contracts_digest(contracts: Option<&Value>) -> String {
+    contracts.map_or_else(String::new, |value| {
+        digest_json("contracts/store/v1", value)
+    })
+}
 
 /** Digest the signed agent network topology
  * Input
@@ -361,6 +388,8 @@ impl State {
         let (flows, flows_digest) = read_store(workspace, FLOWS_FILE, self::flows_digest)?;
         let (anchors, anchors_digest) = read_store(workspace, ANCHORS_FILE, self::anchors_digest)?;
         let (network, network_digest) = read_store(workspace, NETWORK_FILE, self::network_digest)?;
+        let (contracts, contracts_digest) =
+            read_store(workspace, CONTRACTS_FILE, self::contracts_digest)?;
         Ok(Self {
             config: read_json(workspace, "config.json")?,
             checkpoints: read_json(workspace, "checkpoints.json")?,
@@ -379,6 +408,8 @@ impl State {
             anchors_digest,
             network,
             network_digest,
+            contracts,
+            contracts_digest,
         })
     }
 
@@ -645,6 +676,19 @@ pub(crate) fn integrity(workspace: &Workspace, state: &State, trust: &TrustStore
             format!(".crane/{NETWORK_FILE} (the agent network) changed since it was signed; restore it with 'git checkout .crane/{NETWORK_FILE}'"),
         ));
     }
+    if manifest.contracts_digest.is_empty() {
+        if state.contracts.is_some() {
+            findings.push(critical(
+                CONTRACTS_CHANGED,
+                format!(".crane/{CONTRACTS_FILE} (the flow contracts) is not covered by the signed manifest; it is written only by 'crane flow contract approve|rollback|retire|except|signoff', so restore it with 'git checkout .crane/{CONTRACTS_FILE}' or remove it"),
+            ));
+        }
+    } else if manifest.contracts_digest != state.contracts_digest {
+        findings.push(critical(
+            CONTRACTS_CHANGED,
+            format!(".crane/{CONTRACTS_FILE} (the flow contracts) changed since it was signed; restore it with 'git checkout .crane/{CONTRACTS_FILE}'"),
+        ));
+    }
     let mut seen = std::collections::BTreeSet::new();
     for record in &state.registry.selections {
         if !seen.insert(record.id.as_str()) {
@@ -859,6 +903,7 @@ pub(crate) fn commit(
         flows_digest: flows_digest(state.flows.as_ref()),
         anchors_digest: anchors_digest(state.anchors.as_ref()),
         network_digest: network_digest(state.network.as_ref()),
+        contracts_digest: contracts_digest(state.contracts.as_ref()),
         updated_at: now_unix(),
         updated_by: who,
         head: String::new(),
@@ -901,6 +946,13 @@ pub(crate) fn commit(
         // 'crane network disable': the signed state no longer has a network, so neither does .crane
         fs::remove_file(workspace.file(NETWORK_FILE)).map_err(io_error)?;
     }
+    if let Some(contracts) = &state.contracts {
+        let text = pretty(contracts.clone()).map_err(io_error)?;
+        write_atomic(&workspace.file(CONTRACTS_FILE), text.as_bytes())?;
+    } else if workspace.file(CONTRACTS_FILE).exists() {
+        // 'crane flow contract disable': the signed state no longer has contracts
+        fs::remove_file(workspace.file(CONTRACTS_FILE)).map_err(io_error)?;
+    }
     write_atomic(
         &workspace.file("map"),
         render_map(&state.registry.selections).as_bytes(),
@@ -913,4 +965,94 @@ pub(crate) fn commit(
     // cannot be replayed here
     trust.set_anchor(&identity, generation, &manifest.head)?;
     Ok(state)
+}
+
+/** Read a signed store as it was at another revision (the merge gate's base), verifying the
+ * manifest of that revision: bound to this repository, unmodified, signed by a key this machine
+ * trusts (or an admin the trusted owner listed at that revision), and covering the store's digest.
+ * A store a candidate patch changes is never read this way from the candidate, so a policy change
+ * cannot approve itself.
+ * Input
+    - workspace: &Workspace - repository
+    - revision: &str - commit to read
+    - name: &str - file name inside .crane
+    - signed: fn(&Manifest) -> &str - the manifest's digest of that store
+    - digest: fn(Option<&Value>) -> String - the store's digest
+ * Output
+    - Result<Option<Value>, String> - the store, None when the revision has none
+    - Error when the revision has no verifiable manifest or the store does not match it
+*/
+pub(crate) fn store_at_revision(
+    workspace: &Workspace,
+    revision: &str,
+    name: &str,
+    signed: fn(&Manifest) -> &str,
+    digest: fn(Option<&Value>) -> String,
+) -> Result<Option<Value>, String> {
+    let read = |file: &str| -> Result<Option<Value>, String> {
+        match git::show(&workspace.root, revision, &format!(".crane/{file}"))? {
+            None => Ok(None),
+            Some(bytes) => serde_json::from_slice(&bytes)
+                .map(Some)
+                .map_err(|error| format!(".crane/{file} at {revision} is malformed ({error})")),
+        }
+    };
+    let registry: RegistryFile = match read("registry.json")? {
+        Some(value) => serde_json::from_value(value).map_err(|error| {
+            format!(".crane/registry.json at {revision} is malformed ({error})")
+        })?,
+        None => {
+            return Err(format!(
+                "{revision} has no .crane/registry.json, so it has no signed policy"
+            ))
+        }
+    };
+    let manifest = registry
+        .manifest
+        .ok_or_else(|| format!("{revision} has no signed manifest"))?;
+    if manifest.repository_id != workspace.repository_id {
+        return Err(format!(
+            "the manifest at {revision} is bound to another repository"
+        ));
+    }
+    if manifest.compute_head() != manifest.head
+        || verify_signature(
+            &manifest.public_key,
+            MANIFEST_DOMAIN,
+            manifest.head.as_bytes(),
+            &manifest.signature,
+        )
+        .is_err()
+    {
+        return Err(format!("the manifest at {revision} does not verify"));
+    }
+    let trust = workspace.trust()?;
+    let mut keys = trust.trusted_public_keys()?;
+    if let Some(value) = read("config.json")? {
+        if let Ok(config) = serde_json::from_value::<Config>(value) {
+            if let Some(statement) = config.admins {
+                if keys.contains(&statement.owner)
+                    && statement.verify(&workspace.repository_id).is_ok()
+                {
+                    keys.extend(statement.keys());
+                }
+            }
+        }
+    }
+    if !keys.contains(&manifest.public_key) {
+        return Err(format!(
+            "the manifest at {revision} is signed by a key this machine does not trust"
+        ));
+    }
+    let store = read(name)?;
+    let expected = signed(&manifest);
+    if store.is_none() && expected.is_empty() {
+        return Ok(None);
+    }
+    if digest(store.as_ref()) != expected {
+        return Err(format!(
+            ".crane/{name} at {revision} does not match its signed manifest"
+        ));
+    }
+    Ok(store)
 }

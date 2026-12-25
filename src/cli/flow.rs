@@ -63,6 +63,9 @@ pub(crate) const USAGE: &str = "usage:
         | models tag MODEL strong|frontier|light|none | models remove MODEL
         | models available MODEL on|off | route ID   (a model has at most one tag)
   crane flow routing P0|P1|P2|P3 TAG[,TAG] | routing P0|P1|P2|P3 default
+  crane flow report   (the Flows part of this machine's upload: flows, contracts, bricks; what DataSea shows)
+  crane flow contract add|compose|validate|diff|approve|simulate|verify|explain|except|signoff|rollback ...
+        (enforceable flow contracts; 'crane flow contract' prints its usage)
   (agents ask through their hooks: 'crane-request help')";
 
 /** Run 'crane flow'
@@ -76,6 +79,7 @@ pub(crate) fn flow(args: &[String]) -> Result<(), String> {
     let rest = |count: usize| args.get(count..).unwrap_or_default();
     match words.as_slice() {
         ["list", ..] => list(rest(1)),
+        ["report", ..] => report(rest(1)),
         ["show", ..] => show(rest(1)),
         ["trace", ..] => start_trace(rest(1)),
         ["retrace", ..] => retrace(rest(1)),
@@ -129,6 +133,7 @@ pub(crate) fn flow(args: &[String]) -> Result<(), String> {
                 .unwrap_or_default(),
         ),
         ["routing", ..] => routing(rest(1)),
+        ["contract", ..] | ["contracts", ..] => crate::cli::contract::contract(rest(1)),
         _ => Err(USAGE.into()),
     }
 }
@@ -2787,4 +2792,33 @@ fn routing(args: &[String]) -> Result<(), String> {
             Ok(())
         },
     )
+}
+
+/** 'report': the Flows part of this machine's upload, as DataSea receives it (flows, contracts,
+ * and bricks; nothing is sent)
+ * Input
+    - args: &[String] - options
+ * Output
+    - Result<(), String>
+*/
+fn report(args: &[String]) -> Result<(), String> {
+    let args = parse(args, &[], &[])?;
+    let workspace = Workspace::locate()?;
+    let status = crate::foxx::status::collect(&workspace);
+    let view = json!({
+        "collected_at": status["collected_at"],
+        "crane_version": status["crane_version"],
+        "flows": status["flows"],
+        "bricks": status["bricks"],
+        "contracts": status["contracts"],
+    });
+    let lines = vec![serde_json::to_string_pretty(&view).map_err(|error| error.to_string())?];
+    let response = Response::new(
+        "flow.report",
+        Status::Ok,
+        "the Flows part of this machine's upload (what DataSea shows)",
+    )
+    .reasons(["OK"])
+    .data(view);
+    finish(&args, response, &lines)
 }

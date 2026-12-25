@@ -1,0 +1,6 @@
+{
+  "name": "synthetic-ticket-service",
+  "private": true,
+  "description": "Synthetic ticket service for Crane flow contract tests (no dependencies)",
+  "scripts": { "test": "node --test test/" }
+}

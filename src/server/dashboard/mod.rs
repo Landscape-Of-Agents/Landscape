@@ -6,7 +6,7 @@
 // link or the owner key, and the change requests made in the Flows section, which GitHub authorizes
 // and a person applies on a machine. The GitHub token of a sign-in is used once and never kept.
 //
-// Routes: GET /, /app.js, /flows.js, /anchors.js, /network.js, /logo.png, /favicon.png, /auth/login, /auth/approve,
+// Routes: GET /, /app.js, /flows.js, /contracts.js, /anchors.js, /network.js, /logo.png, /favicon.png, /auth/login, /auth/approve,
 // /auth/bricks, /auth/callback, /auth/logout, /api/me (the viewer, accounts, and repositories),
 // /api/flows?repository=ID, /api/anchors?repository=ID (the review queue, structure only),
 // /api/network?repository=ID (the Agents section: topology, presence, inbox, runs; no payloads), and
@@ -40,6 +40,9 @@ const FLOWS: &str = include_str!("flows.js");
 
 /** The Anchors section (the review queue of reviewed code meaning), under Engineering */
 const ANCHORS: &str = include_str!("anchors.js");
+
+/** The Contracts and Runs tabs of the Flow page (pure functions; flows.js draws them) */
+const CONTRACTS: &str = include_str!("contracts.js");
 
 /** The Agents section (Network, Inbox, Runs of the governed agent network) */
 const NETWORK: &str = include_str!("network.js");
@@ -180,6 +183,7 @@ impl Dashboard {
             "/flows.js" => Reply::script(FLOWS),
             "/anchors.js" => Reply::script(ANCHORS),
             "/network.js" => Reply::script(NETWORK),
+            "/contracts.js" => Reply::script(CONTRACTS),
             "/logo.png" => Reply::image(LOGO, "image/png"),
             "/favicon.png" | "/favicon.ico" => Reply::image(FAVICON, "image/png"),
             "/auth/login" => self.login(request, &query),

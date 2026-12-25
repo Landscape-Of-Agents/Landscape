@@ -60,6 +60,40 @@ thread.
   need the admin key, so the editor types them in a terminal where an admin runs them; it signs
   nothing itself.
 
+## Flow contracts
+
+When the repository has signed flow contracts ([features/flow-contracts.md](../features/flow-contracts.md)):
+- **Problems**: the last result on this machine (`crane flow contract explain`) is underlined at the
+  earliest actionable place. For a missing check that is the protected call on the offending route;
+  for a forbidden origin it is the call that leaves the origin. The diagnostic states the rule, the
+  outcome in words, whether it blocks, the contract version, the location, the message, the
+  evidence a gap needs, and the next step. Its related information is the witness path, step by
+  step. A stale result shows as information with why it is stale, never as an error or a pass.
+- **Quick fixes**: **Open source** (where the path starts), **Run tests** (the contract's suite in a
+  terminal you see), and **Request owner review** (the request text beside the editor; it grants
+  nothing).
+- **On save**: saving a file inside an active contract's scope recomputes the static rules
+  (`crane flow contract verify --stage post-edit --no-tests`). Setting:
+  `foxx.contracts.recomputeOnSave`.
+- **Open Flow Contracts** (command palette) opens a panel with five tabs:
+  - Contracts: the signed contracts and drafts, each with its last result and whether that result
+    is still current.
+  - Author: a sentence builder with Flow, scope, subject keys, protected operation, state changes,
+    suite and stage. The symbol pickers come from `crane flow contract symbols`. Each rule reads
+    back as a sentence, and unsupported conditions are explained at the field. Compose turns it
+    into AgentScript; Advanced shows and validates the AgentScript; Save draft stores it locally
+    with no authority.
+  - Try: the draft against the current code, optionally with its tests, labelled as a preview.
+  - Publish: the version diff (weakening changes marked), the affected paths, the approver and the
+    signature status. Approve types `crane flow contract approve` into the admin terminal; the
+    panel signs nothing.
+  - Results: the last verification with stale marking, the path list, and the same three actions.
+
+Tested: `npm test` covers the panel page and the pure helpers against real Crane output.
+`scripts/editor-e2e-contracts.sh` opens real VS Code on a prepared repository and checks the
+diagnostics, the quick fixes, the panel, recompute on save and stale marking. It runs locally only;
+CI does not run it.
+
 ## Bricks and controls
 
 - **Bricks view** (Landscape sidebar): drafts and active versions by type, Stacks, attachments per

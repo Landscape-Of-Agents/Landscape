@@ -846,7 +846,7 @@ The extension never reads the trust directory, keys, or secrets; it only runs `c
 
 | Trigger | What runs |
 |---|---|
-| Push / PR | `ci.yml`: testing checks that always run ("Testing: Rust formatting", "Clippy lint (CLI)", "Clippy lint (DataSea)", "Rust unit tests", "Release binary build", "Release smoke test", "Extension package build"); one feature check per feature, run when path filters see that feature (or shared core code) change, and always on `main` ("Feature: Policy and scope", "Agent hooks and capture", "CLI and integrations", "Semantic anchors", "Agent network", "Bricks and residents", "Governed flows", "DataSea service", "VS Code extension"); and "CI result summary" |
+| Push / PR | `ci.yml`: testing checks that always run ("Testing: Rust formatting", "Clippy lint (CLI)", "Clippy lint (DataSea)", "Rust unit tests", "Release binary build", "Release smoke test", "Extension package build"); one feature check per feature, run when path filters see that feature (or shared core code) change, and always on `main` ("Feature: Policy and scope", "Agent hooks and capture", "CLI and integrations", "Semantic anchors", "Agent network", "Bricks and residents", "Governed flows", "Flow contracts", "DataSea service", "VS Code extension"); and "CI result summary" |
 | PR events | `pr-notify.yml`: Slack and Jira comment |
 | Tag | `release.yml`: binaries for Windows, Linux, macOS; `.vsix` |
 | Landing changes | Render static site rebuild |

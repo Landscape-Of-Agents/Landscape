@@ -1,0 +1,747 @@
+{
+  "schema": "crane.contract.report/v1",
+  "subject": {
+    "repository_id": "<REPOSITORY_ID>",
+    "revision": "<REVISION>",
+    "worktree_digest": null,
+    "base": "main",
+    "policy_digest": "<POLICY_DIGEST>",
+    "flows": [
+      "TicketEscalation"
+    ],
+    "contracts": [
+      {
+        "name": "EscalationEligibility",
+        "policy_version": "cv_cb394783f1468498",
+        "version": 1
+      }
+    ]
+  },
+  "stage": "merge",
+  "authority": "signed",
+  "outcome": "VIOLATION",
+  "authorization": "DENY",
+  "execution": "SUCCESS",
+  "assessment": "VIOLATION",
+  "passes": false,
+  "counts": {
+    "SATISFIED": 4,
+    "UNRESOLVED": 6,
+    "VIOLATION": 2
+  },
+  "rules": [
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-01 Required ownership check present",
+      "outcome": "SATISFIED",
+      "rule": "ESC-01",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-02 Required eligibility check missing",
+      "outcome": "VIOLATION",
+      "rule": "ESC-02",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-03 Required unresolved check present",
+      "outcome": "SATISFIED",
+      "rule": "ESC-03",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-04 Required next level check present",
+      "outcome": "SATISFIED",
+      "rule": "ESC-04",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-05 Trace evidence missing",
+      "outcome": "UNRESOLVED",
+      "rule": "ESC-05",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-06 createdAt preserved",
+      "outcome": "UNRESOLVED",
+      "rule": "ESC-06",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-07 Trace evidence missing",
+      "outcome": "UNRESOLVED",
+      "rule": "ESC-07",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-08 Required test not run",
+      "outcome": "UNRESOLVED",
+      "rule": "ESC-08",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": true,
+      "headline": "ESC-09 Required test not run",
+      "outcome": "UNRESOLVED",
+      "rule": "ESC-09",
+      "severity": "blocking"
+    },
+    {
+      "contract": "EscalationEligibility",
+      "enforced": false,
+      "headline": "ESC-10 Forbidden path to unlockLevel",
+      "outcome": "VIOLATION",
+      "rule": "ESC-10",
+      "severity": "advisory"
+    }
+  ],
+  "results": [
+    {
+      "rule": "ESC-01",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "required_check",
+      "title": "ownership",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "static",
+      "outcome": "SATISFIED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-01 Required ownership check present",
+      "location": "",
+      "message": "every one of 3 modeled path(s) from 3 entr(ies) checks ownsTicket before unlockLevel",
+      "witness": [],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [
+        "calls resolve by function name within the contract's scope; code outside the scope is an external boundary",
+        "entries are the callbacks registered at a file's top level and the functions nothing in scope calls",
+        "template-literal interpolations, getters, and generated code are not modeled"
+      ],
+      "next": "Nothing to do",
+      "actions": []
+    },
+    {
+      "rule": "ESC-02",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "required_check",
+      "title": "eligibility",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "static",
+      "outcome": "VIOLATION",
+      "revision": "<REVISION>",
+      "subject": {
+        "requested_level": "req.body.level",
+        "ticket.id": "req.params.id"
+      },
+      "headline": "ESC-02 Required eligibility check missing",
+      "location": "fastTrackEscalation → unlockLevel(ticketId, level)",
+      "message": "fastTrackEscalation can reach unlockLevel before a successful slaElapsed check (required: slaElapsed(ticket.id) == true).",
+      "witness": [
+        {
+          "file": "src/tickets/routes.js",
+          "line": 6,
+          "symbol": "callback at src/tickets/routes.js:6",
+          "note": "entry"
+        },
+        {
+          "file": "src/tickets/routes.js",
+          "line": 6,
+          "symbol": "callback at src/tickets/routes.js:6",
+          "note": "calls fastTrackEscalation(req.caller, req.params.id, req.body.level)"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 20,
+          "symbol": "fastTrackEscalation",
+          "note": "ownsTicket(req.params.id, req.caller) returned true"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 21,
+          "symbol": "fastTrackEscalation",
+          "note": "isUnresolved(req.params.id) returned true"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 22,
+          "symbol": "fastTrackEscalation",
+          "note": "isNextLevel(req.params.id, req.body.level) returned true"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 23,
+          "symbol": "fastTrackEscalation",
+          "note": "calls unlockLevel(ticketId, level)"
+        }
+      ],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [
+        "calls resolve by function name within the contract's scope; code outside the scope is an external boundary",
+        "entries are the callbacks registered at a file's top level and the functions nothing in scope calls",
+        "template-literal interpolations, getters, and generated code are not modeled"
+      ],
+      "next": "Call slaElapsed(ticketId) on this route and return when it is false",
+      "actions": [
+        {
+          "label": "Open fastTrackEscalation",
+          "kind": "open",
+          "file": "src/tickets/handlers.js",
+          "line": 23
+        },
+        {
+          "label": "Run EscalationEligibility tests",
+          "kind": "run",
+          "command": "crane flow contract verify EscalationEligibility --tests"
+        },
+        {
+          "label": "Inspect contract v1",
+          "kind": "inspect",
+          "command": "crane flow contract show EscalationEligibility --version 1"
+        },
+        {
+          "label": "Request owner review",
+          "kind": "review",
+          "command": "crane flow contract explain ESC-02 --request-review --revision <REV>"
+        }
+      ]
+    },
+    {
+      "rule": "ESC-02",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "required_check",
+      "title": "eligibility",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "trace",
+      "outcome": "UNRESOLVED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-02 Trace evidence missing",
+      "location": "",
+      "message": "no authorized trace was recorded at this revision",
+      "witness": [],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [],
+      "next": "Run 'crane flow contract verify EscalationEligibility --tests' to record one",
+      "actions": [
+        {
+          "label": "Run EscalationEligibility tests",
+          "kind": "run",
+          "command": "crane flow contract verify EscalationEligibility --tests"
+        },
+        {
+          "label": "Inspect contract v1",
+          "kind": "inspect",
+          "command": "crane flow contract show EscalationEligibility --version 1"
+        },
+        {
+          "label": "Request owner review",
+          "kind": "review",
+          "command": "crane flow contract explain ESC-02 --request-review --revision <REV>"
+        }
+      ]
+    },
+    {
+      "rule": "ESC-03",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "required_check",
+      "title": "unresolved",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "static",
+      "outcome": "SATISFIED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-03 Required unresolved check present",
+      "location": "",
+      "message": "every one of 3 modeled path(s) from 3 entr(ies) checks isUnresolved before unlockLevel",
+      "witness": [],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [
+        "calls resolve by function name within the contract's scope; code outside the scope is an external boundary",
+        "entries are the callbacks registered at a file's top level and the functions nothing in scope calls",
+        "template-literal interpolations, getters, and generated code are not modeled"
+      ],
+      "next": "Nothing to do",
+      "actions": []
+    },
+    {
+      "rule": "ESC-04",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "required_check",
+      "title": "next level",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "static",
+      "outcome": "SATISFIED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-04 Required next level check present",
+      "location": "",
+      "message": "every one of 3 modeled path(s) from 3 entr(ies) checks isNextLevel before unlockLevel",
+      "witness": [],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [
+        "calls resolve by function name within the contract's scope; code outside the scope is an external boundary",
+        "entries are the callbacks registered at a file's top level and the functions nothing in scope calls",
+        "template-literal interpolations, getters, and generated code are not modeled"
+      ],
+      "next": "Nothing to do",
+      "actions": []
+    },
+    {
+      "rule": "ESC-05",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "allowed_transition",
+      "title": "SLA since creation",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "trace",
+      "outcome": "UNRESOLVED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-05 Trace evidence missing",
+      "location": "",
+      "message": "no authorized trace was recorded at this revision",
+      "witness": [],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [],
+      "next": "Run 'crane flow contract verify EscalationEligibility --tests' to record one",
+      "actions": [
+        {
+          "label": "Run EscalationEligibility tests",
+          "kind": "run",
+          "command": "crane flow contract verify EscalationEligibility --tests"
+        },
+        {
+          "label": "Inspect contract v1",
+          "kind": "inspect",
+          "command": "crane flow contract show EscalationEligibility --version 1"
+        },
+        {
+          "label": "Request owner review",
+          "kind": "review",
+          "command": "crane flow contract explain ESC-05 --request-review --revision <REV>"
+        }
+      ]
+    },
+    {
+      "rule": "ESC-06",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "preserve_value",
+      "title": "clock never resets",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "static",
+      "outcome": "SATISFIED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-06 createdAt preserved",
+      "location": "",
+      "message": "nothing in scope assigns createdAt after creation",
+      "witness": [],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [
+        "calls resolve by function name within the contract's scope; code outside the scope is an external boundary",
+        "entries are the callbacks registered at a file's top level and the functions nothing in scope calls",
+        "template-literal interpolations, getters, and generated code are not modeled",
+        "writes through computed property names or other modules are not modeled"
+      ],
+      "next": "Nothing to do",
+      "actions": []
+    },
+    {
+      "rule": "ESC-06",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "preserve_value",
+      "title": "clock never resets",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "trace",
+      "outcome": "UNRESOLVED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-06 Trace evidence missing",
+      "location": "",
+      "message": "no authorized trace was recorded at this revision",
+      "witness": [],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [],
+      "next": "Run 'crane flow contract verify EscalationEligibility --tests' to record one",
+      "actions": [
+        {
+          "label": "Run EscalationEligibility tests",
+          "kind": "run",
+          "command": "crane flow contract verify EscalationEligibility --tests"
+        },
+        {
+          "label": "Inspect contract v1",
+          "kind": "inspect",
+          "command": "crane flow contract show EscalationEligibility --version 1"
+        },
+        {
+          "label": "Request owner review",
+          "kind": "review",
+          "command": "crane flow contract explain ESC-06 --request-review --revision <REV>"
+        }
+      ]
+    },
+    {
+      "rule": "ESC-07",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "allowed_transition",
+      "title": "one unlock per level",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "trace",
+      "outcome": "UNRESOLVED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-07 Trace evidence missing",
+      "location": "",
+      "message": "no authorized trace was recorded at this revision",
+      "witness": [],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [],
+      "next": "Run 'crane flow contract verify EscalationEligibility --tests' to record one",
+      "actions": [
+        {
+          "label": "Run EscalationEligibility tests",
+          "kind": "run",
+          "command": "crane flow contract verify EscalationEligibility --tests"
+        },
+        {
+          "label": "Inspect contract v1",
+          "kind": "inspect",
+          "command": "crane flow contract show EscalationEligibility --version 1"
+        },
+        {
+          "label": "Request owner review",
+          "kind": "review",
+          "command": "crane flow contract explain ESC-07 --request-review --revision <REV>"
+        }
+      ]
+    },
+    {
+      "rule": "ESC-08",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "required_test",
+      "title": "",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "test",
+      "outcome": "UNRESOLVED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-08 Required test not run",
+      "location": "",
+      "message": "\"created_at_boundary\" has no result at this revision",
+      "witness": [
+        {
+          "file": "test/escalation.test.js",
+          "line": 22,
+          "symbol": "created_at_boundary",
+          "note": "required test"
+        }
+      ],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498",
+        "test": "created_at_boundary"
+      },
+      "limitations": [],
+      "next": "Run 'crane flow contract verify EscalationEligibility --tests'",
+      "actions": [
+        {
+          "label": "Open created_at_boundary",
+          "kind": "open",
+          "file": "test/escalation.test.js",
+          "line": 22
+        },
+        {
+          "label": "Run EscalationEligibility tests",
+          "kind": "run",
+          "command": "crane flow contract verify EscalationEligibility --tests"
+        },
+        {
+          "label": "Inspect contract v1",
+          "kind": "inspect",
+          "command": "crane flow contract show EscalationEligibility --version 1"
+        },
+        {
+          "label": "Request owner review",
+          "kind": "review",
+          "command": "crane flow contract explain ESC-08 --request-review --revision <REV>"
+        }
+      ]
+    },
+    {
+      "rule": "ESC-09",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "required_test",
+      "title": "",
+      "severity": "blocking",
+      "enforced": true,
+      "stage": "merge",
+      "method": "test",
+      "outcome": "UNRESOLVED",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-09 Required test not run",
+      "location": "",
+      "message": "\"resolved_ticket_cannot_escalate\" has no result at this revision",
+      "witness": [
+        {
+          "file": "test/escalation.test.js",
+          "line": 45,
+          "symbol": "resolved_ticket_cannot_escalate",
+          "note": "required test"
+        }
+      ],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498",
+        "test": "resolved_ticket_cannot_escalate"
+      },
+      "limitations": [],
+      "next": "Run 'crane flow contract verify EscalationEligibility --tests'",
+      "actions": [
+        {
+          "label": "Open resolved_ticket_cannot_escalate",
+          "kind": "open",
+          "file": "test/escalation.test.js",
+          "line": 45
+        },
+        {
+          "label": "Run EscalationEligibility tests",
+          "kind": "run",
+          "command": "crane flow contract verify EscalationEligibility --tests"
+        },
+        {
+          "label": "Inspect contract v1",
+          "kind": "inspect",
+          "command": "crane flow contract show EscalationEligibility --version 1"
+        },
+        {
+          "label": "Request owner review",
+          "kind": "review",
+          "command": "crane flow contract explain ESC-09 --request-review --revision <REV>"
+        }
+      ]
+    },
+    {
+      "rule": "ESC-10",
+      "contract": "EscalationEligibility",
+      "contract_version": 1,
+      "policy_version": "cv_cb394783f1468498",
+      "flow": "TicketEscalation",
+      "template": "forbidden_path",
+      "title": "no legacy writes",
+      "severity": "advisory",
+      "enforced": false,
+      "stage": "merge",
+      "method": "static",
+      "outcome": "VIOLATION",
+      "revision": "<REVISION>",
+      "subject": {},
+      "headline": "ESC-10 Forbidden path to unlockLevel",
+      "location": "legacyEscalate → unlockLevel",
+      "message": "legacyEscalate in src/legacy/escalate.js reaches unlockLevel, which must not be reached from src/legacy/**",
+      "witness": [
+        {
+          "file": "src/legacy/escalate.js",
+          "line": 6,
+          "symbol": "legacyEscalate",
+          "note": "entry"
+        },
+        {
+          "file": "src/legacy/escalate.js",
+          "line": 7,
+          "symbol": "legacyEscalate",
+          "note": "calls requestEscalation(request.user, request.ticket, request.level)"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 10,
+          "symbol": "requestEscalation",
+          "note": "ownsTicket(request.ticket, request.user) returned true"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 11,
+          "symbol": "requestEscalation",
+          "note": "isUnresolved(request.ticket) returned true"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 13,
+          "symbol": "requestEscalation",
+          "note": "slaElapsed(request.ticket) returned true"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 14,
+          "symbol": "requestEscalation",
+          "note": "isNextLevel(request.ticket, request.level) returned true"
+        },
+        {
+          "file": "src/tickets/handlers.js",
+          "line": 15,
+          "symbol": "requestEscalation",
+          "note": "calls unlockLevel(ticketId, level)"
+        }
+      ],
+      "gap": null,
+      "refs": {
+        "contract_ref": "EscalationEligibility@v1",
+        "policy_version": "cv_cb394783f1468498"
+      },
+      "limitations": [
+        "calls resolve by function name within the contract's scope; code outside the scope is an external boundary",
+        "entries are the callbacks registered at a file's top level and the functions nothing in scope calls",
+        "template-literal interpolations, getters, and generated code are not modeled"
+      ],
+      "next": "Remove the call path from src/legacy/** to unlockLevel",
+      "actions": [
+        {
+          "label": "Open legacyEscalate",
+          "kind": "open",
+          "file": "src/legacy/escalate.js",
+          "line": 7
+        },
+        {
+          "label": "Run EscalationEligibility tests",
+          "kind": "run",
+          "command": "crane flow contract verify EscalationEligibility --tests"
+        },
+        {
+          "label": "Inspect contract v1",
+          "kind": "inspect",
+          "command": "crane flow contract show EscalationEligibility --version 1"
+        },
+        {
+          "label": "Request owner review",
+          "kind": "review",
+          "command": "crane flow contract explain ESC-10 --request-review --revision <REV>"
+        }
+      ]
+    }
+  ],
+  "coverage": [
+    {
+      "contract": "EscalationEligibility",
+      "files": 9,
+      "functions": 22,
+      "entries": [
+        "legacyEscalate",
+        "callback at src/tickets/routes.js:5",
+        "callback at src/tickets/routes.js:6"
+      ],
+      "paths": 3,
+      "gaps": 0,
+      "tests": null
+    }
+  ],
+  "limitations": [
+    "structural evidence covers the modeled JavaScript and TypeScript subset of each contract's scope; see each result's limitations"
+  ],
+  "policy_changed_in_candidate": false
+}

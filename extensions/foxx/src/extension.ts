@@ -24,7 +24,9 @@ import { Bricks } from "./bricksView";
 import { AGENTS_PAGE, AGENTS_PANEL, agentsHost, AgentsTree } from "./agentsPanel";
 import { BRICKS_PAGE, BRICKS_PANEL, bricksHost, BricksLauncher } from "./bricksPanel";
 import { NETWORK_PAGE, networkHost } from "./networkPanel";
-import { Dialogs, PanelDeps, Workbench } from "./workbench";
+import { CONTRACTS_PAGE, CONTRACTS_PANEL, contractsHost } from "./contractsPanel";
+import { ContractEditor } from "./contracts";
+import { Dialogs, PanelDeps, showMarkdown, Workbench } from "./workbench";
 import { Anchors } from "./anchors";
 import { Network } from "./network";
 
@@ -1764,6 +1766,39 @@ export function activate(context: vscode.ExtensionContext): void {
     networkTerminal.sendText(`${quoted} ${line}`, false);
   });
   register("foxx.network.openPanel", () => Workbench.show(extensionUri, NETWORK_PAGE, networkPanel));
+  // Flow contracts: the last result underlined in the editor, recomputed after a save in scope, and
+  // the panel to author, try, and publish a contract. Approving signs with the admin key, so it is
+  // typed into the admin terminal; running the tests runs in a terminal the person sees.
+  let contractsTerminal: vscode.Terminal | undefined;
+  const contractsTerminalLine = (line: string, run: boolean) => {
+    const admin = !run;
+    let terminal = admin ? networkTerminal : contractsTerminal;
+    if (!terminal || terminal.exitStatus) {
+      terminal = vscode.window.createTerminal({ name: admin ? "Landscape · Crane admin" : "Landscape · Flow contracts", cwd: root() });
+      if (admin) networkTerminal = terminal;
+      else contractsTerminal = terminal;
+    }
+    const program = executable();
+    terminal.show();
+    const quoted = /\s/.test(program) ? (process.platform === "win32" ? `& "${program}"` : `"${program}"`) : program;
+    terminal.sendText(`${quoted} ${line}`, run);
+  };
+  const contractEditor = new ContractEditor({
+    crane: (args) => (root() ? crane(args) : Promise.resolve(undefined)),
+    root,
+    terminal: contractsTerminalLine,
+    markdown: showMarkdown,
+    record,
+  });
+  contractEditor.register(context);
+  context.subscriptions.push(contractEditor.onDidChange(() => Workbench.update(CONTRACTS_PANEL)));
+  const contractsPanel = contractsHost({
+    ...panelDeps,
+    terminal: contractsTerminalLine,
+    open: (file, line) => contractEditor.open(file, line),
+    diagnostics: () => contractEditor.refresh(),
+  });
+  register("foxx.contracts.openPanel", () => Workbench.show(extensionUri, CONTRACTS_PAGE, contractsPanel));
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(BricksLauncher.id, new BricksLauncher()));
   const agentsView = vscode.window.createTreeView("foxx.agents", { treeDataProvider: agents });
   // Showing the Agents view opens the Resident Agents panel beside the editor

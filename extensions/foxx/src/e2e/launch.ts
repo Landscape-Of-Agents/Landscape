@@ -1,7 +1,8 @@
 // Launch VS Code with this extension under development and run an editor interaction test in a
 // prepared repository: node out/e2e/launch.js REPOSITORY [TEST], where TEST is anchors (default,
 // anchors.e2e.ts; the repository has Crane set up, see scripts/demo-anchors.sh) or network
-// (network.e2e.ts; prepared and launched by scripts/editor-e2e-network.sh). VS Code is found through
+// (network.e2e.ts; prepared and launched by scripts/editor-e2e-network.sh), or contracts
+// (contracts.e2e.ts; scripts/editor-e2e-contracts.sh). VS Code is found through
 // VSCODE_EXECUTABLE, else the default per-user install; a fresh profile is used and other
 // extensions are disabled. Exit code 0 means every check passed.
 
@@ -24,7 +25,7 @@ function executable(): string {
 const repository = process.argv[2];
 const test = process.argv[3] ?? "anchors";
 if (!repository || !fs.existsSync(path.join(repository, ".crane")) || !fs.existsSync(path.join(__dirname, `${test}.e2e.js`))) {
-  console.error("usage: node out/e2e/launch.js REPOSITORY [anchors|network] (a repository with Crane set up)");
+  console.error("usage: node out/e2e/launch.js REPOSITORY [anchors|network|contracts] (a repository with Crane set up)");
   process.exit(2);
 }
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "landscape-e2e-"));

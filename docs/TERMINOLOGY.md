@@ -50,6 +50,10 @@ without evidence.
 | **Autonomy ceiling** | The most an agent may do in an area: observe (look only), assisted (ask first), delegated, autonomous. |
 | **Strictest wins** | Where several zones or flows cover the same code, the strictest limit applies. Rules only restrict. |
 | **Proposed / active** | A zone or flow being reviewed (not enforced) or in force. |
+| **Flow contract** | A signed rule about a Flow path (`.crane/contracts.json`), written in AgentScript: what must hold before a protected operation, checked by structure, traces, or tests at a gate. Optional. |
+| **Witness** | The shortest path, with file and line per step, that shows a contract violated. |
+| **Gap** | Something the checker could not settle (a computed call, a loop, an external call). It is unresolved, never a pass, and names the evidence it needs. |
+| **Exception (contract)** | An admin-signed, time-bound waiver for one rule, one file glob, and one revision. Shown apart from a pass. |
 
 ## 3. Agents at work
 

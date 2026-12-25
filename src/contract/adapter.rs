@@ -1,5 +1,5 @@
 // The registered test adapter. Only adapters registered here run (there is no free-form command):
-// "node" runs 'node --test --test-reporter=tap PATH' in an isolated copy of the evaluated revision
+// "node" runs 'node --test --test-reporter=tap FILES' (PATH, or the test files under it) in an isolated copy of the evaluated revision
 // (a detached Git worktree, or a copy of the working tree's files), with a cleared environment, no
 // standard input, and a time limit. The suite may record trace events to CRANE_TRACE_FILE, which
 // points outside the copy; those events are the only trace the merge gate accepts. A test that is
@@ -193,6 +193,85 @@ fn isolate(root: &Path, revision: Option<&str>) -> Result<Copy, String> {
     }
 }
 
+/** Whether a file name is a test file by Node's default patterns (`*.test.js`, `*-test.js`,
+ * `*_test.js`, `test-*.js`, `test.js`, with .js, .mjs or .cjs), or sits in a `test` directory
+ * Input
+    - relative: &Path - the file, relative to the copy's root
+ * Output
+    - bool - true when node --test would run it as part of a directory
+*/
+pub(super) fn is_test_file(relative: &Path) -> bool {
+    let name = relative
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let Some((stem, extension)) = name.rsplit_once('.') else {
+        return false;
+    };
+    if !matches!(extension, "js" | "mjs" | "cjs") {
+        return false;
+    }
+    let in_test_directory = relative
+        .parent()
+        .is_some_and(|parent| parent.components().any(|part| part.as_os_str() == "test"));
+    in_test_directory
+        || stem == "test"
+        || stem.starts_with("test-")
+        || stem.ends_with(".test")
+        || stem.ends_with("-test")
+        || stem.ends_with("_test")
+}
+
+/** The files to hand node. A file path is passed as it is. A directory is expanded here, by
+ * Node's default patterns and without node_modules, because Node before 23 does not expand a
+ * directory argument and fails to load it as a module
+ * Input
+    - copy: &Path - the isolated copy's root
+    - path: &str - the registered test path inside it
+ * Output
+    - Result<Vec<String>, String> - paths relative to the copy (sorted), or NO_TESTS / the read error
+*/
+pub(super) fn test_files(copy: &Path, path: &str) -> Result<Vec<String>, String> {
+    let start = copy.join(path);
+    if !start.is_dir() {
+        return Ok(vec![path.to_string()]);
+    }
+    let mut found = Vec::new();
+    let mut pending = vec![start];
+    while let Some(directory) = pending.pop() {
+        let entries = std::fs::read_dir(&directory).map_err(|error| {
+            format!(
+                "ADAPTER_FAILED: could not read {}: {error}",
+                directory.display()
+            )
+        })?;
+        for entry in entries {
+            let entry = entry.map_err(|error| format!("ADAPTER_FAILED: {error}"))?;
+            let full = entry.path();
+            let kind = entry
+                .file_type()
+                .map_err(|error| format!("ADAPTER_FAILED: {error}"))?;
+            if kind.is_dir() {
+                if entry.file_name() != "node_modules" {
+                    pending.push(full);
+                }
+                continue;
+            }
+            let Ok(relative) = full.strip_prefix(copy) else {
+                continue;
+            };
+            if kind.is_file() && is_test_file(relative) {
+                found.push(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    if found.is_empty() {
+        return Err(format!("NO_TESTS: no test files under {path}"));
+    }
+    found.sort();
+    Ok(found)
+}
+
 /** Run a registered adapter's suite in isolation
  * Input
     - root: &Path - repository
@@ -231,9 +310,18 @@ pub(crate) fn run(root: &Path, revision: Option<&str>, adapter: &str, path: &str
         }
     };
     let trace_file = trace_dir.join("events.jsonl");
+    let targets = match test_files(&copy.path, path) {
+        Ok(targets) => targets,
+        Err(error) => {
+            result.error = error;
+            let _ = std::fs::remove_dir_all(&trace_dir);
+            return result;
+        }
+    };
     let mut command = Command::new("node");
     command
-        .args(["--test", "--test-reporter=tap", path])
+        .args(["--test", "--test-reporter=tap"])
+        .args(&targets)
         .current_dir(&copy.path)
         .env_clear()
         .env("CRANE_TRACE_FILE", &trace_file)

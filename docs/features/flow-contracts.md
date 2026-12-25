@@ -192,7 +192,9 @@ set outside the checked-out copy): `event_id`, `tenant`, `run`, `seq`, `at`, `ki
 
 **Release (test, approval).** The `node` adapter runs `node --test` in a detached git worktree of
 the evaluated revision (or a copy of the working tree), with a cleared environment and a time
-limit of 180 seconds. A required test that is removed, renamed, filtered out, skipped, failed or
+limit of 180 seconds. A suite path that is a directory is expanded to its test files by Node's
+default patterns (without `node_modules`), so it works on Node 20 and later alike; a directory with
+no test files is `NO_TESTS`. A required test that is removed, renamed, filtered out, skipped, failed or
 not run is not a pass. When the candidate changes a pinned test file, results the suite could
 have decided are `UNRESOLVED` with `refs.reason = TEST_DEFINITION_CHANGED`. Owner approval is a
 signed sign-off for the exact revision.

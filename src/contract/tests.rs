@@ -2,6 +2,7 @@
 // the synthetic ticket service and each change it must catch, the behavioral evaluator under a
 // controlled clock, concurrency, duplicates, late and missing events, and the TAP reader.
 
+use super::adapter::{is_test_file, test_files};
 use super::behavior;
 use super::evaluate::spec;
 use super::model::{Assertion, Contract, Outcome};
@@ -988,4 +989,48 @@ fn comments_never_create_exceptions_or_rules() {
     let parsed = parse(text);
     assert!(parsed.diagnostics.is_empty(), "{:#?}", parsed.diagnostics);
     assert!(parsed.contracts[0].rules.is_empty());
+}
+
+/** A directory suite is expanded to its test files (Node before 23 cannot load a directory), a
+ * file is passed as it is, and a directory with no test files says so
+ * Input
+    - None
+ * Output
+    - None (panics on failure)
+*/
+#[test]
+fn a_directory_suite_becomes_its_test_files() {
+    use std::path::Path;
+    assert!(is_test_file(Path::new("test/escalation.test.js")));
+    assert!(is_test_file(Path::new("test/helpers.js")));
+    assert!(is_test_file(Path::new("src/a.test.mjs")));
+    assert!(is_test_file(Path::new("src/test-b.cjs")));
+    assert!(is_test_file(Path::new("src/c_test.js")));
+    assert!(!is_test_file(Path::new("src/escalation.js")));
+    assert!(!is_test_file(Path::new("test/readme.md")));
+    let root = std::env::temp_dir().join(format!("crane-node-files-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for file in [
+        "test/b.test.js",
+        "test/nested/a.js",
+        "test/node_modules/dep/index.test.js",
+        "test/notes.md",
+        "src/main.js",
+    ] {
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "").unwrap();
+    }
+    assert_eq!(
+        test_files(&root, "test").unwrap(),
+        vec!["test/b.test.js".to_string(), "test/nested/a.js".to_string()]
+    );
+    assert_eq!(
+        test_files(&root, "test/b.test.js").unwrap(),
+        vec!["test/b.test.js".to_string()]
+    );
+    assert!(test_files(&root, "src")
+        .unwrap_err()
+        .starts_with("NO_TESTS"));
+    let _ = std::fs::remove_dir_all(&root);
 }

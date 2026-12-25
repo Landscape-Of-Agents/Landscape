@@ -473,11 +473,11 @@ fn flows_section_reads_status_and_queues_requests() {
         .find(|operation| operation["op"] == "flow-discard")
         .unwrap();
     assert_eq!(discard["signed_file"], ".crane/flows.json");
-    // The metric pages and their data are gone
+    // The metric pages and their data are gone. `/api/sessions` is not in the list: session
+    // protection reuses that path for its own section, tested in the sign-in test above.
     for route in [
         "overview",
         "events",
-        "sessions",
         "agents",
         "governance",
         "compliance",

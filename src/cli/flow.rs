@@ -2795,7 +2795,7 @@ fn routing(args: &[String]) -> Result<(), String> {
 }
 
 /** 'report': the Flows part of this machine's upload, as DataSea receives it (flows, contracts,
- * and bricks; nothing is sent)
+ * bricks, and change impact reports; nothing is sent)
  * Input
     - args: &[String] - options
  * Output
@@ -2811,6 +2811,7 @@ fn report(args: &[String]) -> Result<(), String> {
         "flows": status["flows"],
         "bricks": status["bricks"],
         "contracts": status["contracts"],
+        "impact": status["impact"],
     });
     let lines = vec![serde_json::to_string_pretty(&view).map_err(|error| error.to_string())?];
     let response = Response::new(

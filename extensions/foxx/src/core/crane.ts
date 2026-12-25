@@ -62,11 +62,16 @@ export interface TestReport {
  * @param cwd working directory (the repository)
  * @param args arguments
  * @param input answers to Crane's questions, one per line (none by default)
+ * @param signal stops Crane when aborted (outdated work); the result then has code 130
  * @returns exit code and output; a missing executable is reported as code 127
  */
-export function runCrane(cranePath: string, cwd: string, args: string[], input = ""): Promise<CraneResult> {
+export function runCrane(cranePath: string, cwd: string, args: string[], input = "", signal?: AbortSignal): Promise<CraneResult> {
   return new Promise((resolve) => {
-    const child = execFile(cranePath, args, { cwd, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
+    const child = execFile(cranePath, args, { cwd, maxBuffer: 32 * 1024 * 1024, windowsHide: true, signal }, (error, stdout, stderr) => {
+      if (signal?.aborted) {
+        resolve({ code: 130, stdout: "", stderr: "cancelled: a newer request replaced this one" });
+        return;
+      }
       const code = error && typeof (error as NodeJS.ErrnoException).code === "string" ? 127 : error ? ((error as { code?: number }).code ?? 1) : 0;
       resolve({ code, stdout: String(stdout), stderr: String(stderr) || (error && code === 127 ? `could not run ${cranePath}: ${error.message}` : "") });
     });

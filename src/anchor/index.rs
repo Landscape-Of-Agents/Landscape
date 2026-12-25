@@ -266,6 +266,72 @@ pub(crate) fn build(
     Ok(index)
 }
 
+/** Build an index from file contents already read (a commit, the staged index, or a candidate
+ * patch's workspace), through the same per-file cache as build(); a file not reached before the
+ * deadline is listed as pending, never replaced with older facts
+ * Input
+    - revision: &str - the identity the contents belong to (a commit, "index:DIGEST", ...)
+    - texts: BTreeMap<String, String> - repository-relative path to content (unsupported paths are
+      skipped)
+    - cache: Option<&Path> - cache directory (None: no cache)
+    - deadline: Option<Instant> - stop extracting uncached files after this
+ * Output
+    - Index
+*/
+pub(crate) fn from_texts(
+    revision: &str,
+    texts: BTreeMap<String, String>,
+    cache: Option<&Path>,
+    deadline: Option<Instant>,
+) -> Index {
+    let started = Instant::now();
+    let mut index = Index {
+        revision: revision.to_string(),
+        ..Index::default()
+    };
+    for (path, text) in texts {
+        if !extract::supported(&path) || path.starts_with(".crane/") {
+            continue;
+        }
+        if text.len() as u64 > MAX_FILE_BYTES {
+            continue;
+        }
+        let content = extract::source_digest(&text);
+        let past_deadline = deadline.is_some_and(|deadline| Instant::now() > deadline);
+        let (extraction, hit) = if past_deadline {
+            let file = cache
+                .map(|directory| directory.join(format!("{}.json", cache_key(&path, &content))));
+            match file
+                .and_then(|file| fs::read(file).ok())
+                .and_then(|bytes| serde_json::from_slice::<Cached>(&bytes).ok())
+            {
+                Some(cached) if cached.content == content && cached.path == path => {
+                    (Some(cached.extraction), true)
+                }
+                _ => {
+                    index.pending.push(path.clone());
+                    continue;
+                }
+            }
+        } else {
+            extract_cached(cache, &path, &text, &content)
+        };
+        if hit {
+            index.cache_hits += 1;
+        } else {
+            index.cache_misses += 1;
+        }
+        if let Some(extraction) = extraction {
+            index.entities.extend(extraction.entities);
+            index.references.extend(extraction.references);
+        }
+        index.files.insert(path.clone(), content);
+        index.texts.insert(path, text);
+    }
+    index.elapsed_ms = started.elapsed().as_millis();
+    index
+}
+
 impl Index {
     /** Entities of a file containing a line, smallest first (the most specific first)
      * Input

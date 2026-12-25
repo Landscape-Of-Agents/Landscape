@@ -36,6 +36,7 @@ crane-request unwatch WATCHER_ID
 crane-request incident --flow ID --summary TEXT [--detail TEXT]
 crane-request anchor ID|PATH:LINE|SYMBOL    (the reviewed meaning, facts, and your access there)
 crane-request anchor suggest ID|PATH:LINE|SYMBOL --meaning TEXT   (unreviewed until a person approves)
+crane-request impact [--staged | --at PATH:LINE | --base REF --head REF]   (what a change may affect; read-only)
 Traces, tests, and context are drafts and proposals a person approves; watchers are read-only.";
 
 /** Who is asking
@@ -232,6 +233,15 @@ pub(crate) fn answer(
     // Anchors: lookups and suggestions (anchor/mod.rs); they never approve or change policy
     if words.get(1).map(String::as_str) == Some("anchor") {
         return crate::anchor::agent_request(
+            workspace,
+            &asker.session,
+            &asker.mode,
+            words.get(2..).unwrap_or_default(),
+        );
+    }
+    // Change impact: the same deterministic report a person gets, filtered for the agent's access
+    if words.get(1).map(String::as_str) == Some("impact") {
+        return crate::impact::agent_request(
             workspace,
             &asker.session,
             &asker.mode,

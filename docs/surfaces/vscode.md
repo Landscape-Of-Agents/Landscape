@@ -94,6 +94,30 @@ Tested: `npm test` covers the panel page and the pure helpers against real Crane
 diagnostics, the quick fixes, the panel, recompute on save and stale marking. It runs locally only;
 CI does not run it.
 
+## Change impact
+
+Works in any Git repository, with or without `crane init` ([features/change-impact.md](../features/change-impact.md)):
+- **Landscape → Preview Impact of This Symbol** (hypothetical: who uses it, what it touches),
+  **of My Changes** (the open buffer while it is unsaved, else the working tree), or **of Staged
+  Changes**. These are in the editor's Landscape menu and on Source Control resources and the
+  Staged Changes group.
+- The **Change impact** panel opens beside the editor without taking the keyboard. It shows:
+  - the five lines with their state (Unsaved, Staged, Committed, Hypothetical), the revisions and
+    the coverage;
+  - **Why?**: Callers and consumers, Dependencies and effects, Contracts and tests, Coverage gaps,
+    three entries each and "N more";
+  - **Path** per finding, as a list, optionally as a small graph, with **Back to the diff**.
+- **Open affected code** picks a place. **Copy summary** copies the lines without evidence ids.
+  **Run approved tests** appears only when a recommended test has a registered Flow runner. It asks
+  first, then runs `crane flow tests run FLOW` in a terminal you see. Suggested tests are never
+  shown as passed.
+- A save or an edit of the analyzed file asks again. The newer request stops the older Crane
+  process and drops its answer.
+
+Tested: `npm test` covers the helpers, the panel session (unsaved buffer, supersede, refusal) and
+the page script against real `crane impact` output. No real-VS Code end-to-end run exists for this
+panel.
+
 ## Session protection
 
 When the repository has enabled session protection ([features/session-protection.md](../features/session-protection.md)):

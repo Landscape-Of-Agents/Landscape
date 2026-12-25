@@ -1084,7 +1084,9 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       const CL = window.FOXX_CONTRACTS_LIB;
       const flowContracts = CL ? CL.contractsOf(data.contracts, flow.id) : [];
       const flowRuns = CL ? CL.runsOf(data.contracts, flow.id) : [];
-      const nav = chips([["overview", "Overview"], ["zones", "Zones", (flow.stages || []).length], ["context", "Context", (flow.context || []).length], ["tests", "Tests", (flow.tests || []).length], ["contracts", "Contracts", flowContracts.length], ["runs", "Runs", flowRuns.length], ["agents", "Agents", watchers.length + agents.length], ["people", "People", (flow.people || []).length], ["proposals", "Proposals", proposals.length], ["bricks", "Bricks", (flow.bricks || []).length]]);
+      const IL = window.FOXX_IMPACT_LIB;
+      const flowImpact = IL ? IL.reportsOf(data.impact, flow.id) : [];
+      const nav = chips([["overview", "Overview"], ["zones", "Zones", (flow.stages || []).length], ["context", "Context", (flow.context || []).length], ["tests", "Tests", (flow.tests || []).length], ["contracts", "Contracts", flowContracts.length], ["runs", "Runs", flowRuns.length], ["impact", "Impact", flowImpact.length], ["agents", "Agents", watchers.length + agents.length], ["people", "People", (flow.people || []).length], ["proposals", "Proposals", proposals.length], ["bricks", "Bricks", (flow.bricks || []).length]]);
       let pane;
       if (state.filter === "zones") pane = list((flow.stages || []).map((stage) => { const zone = data.zones.find((row) => row.id === stage); return itemRow({ type: "zone", id: stage }, stage, zone ? zone.description || "" : "not declared", zone ? pill(zone.criticality) : null); }), "The flow lists no zones among its stages.");
       else if (state.filter === "context") pane = [h("div", { class: "fx-acts" }, contextAdd(flow)), list((flow.context || []).map((entry) => itemRow({ type: "context", id: entry.id, flow: flow.id }, entry.title, plain(entry.value).slice(0, 90), pill(entry.kind, "accent"))), "No context yet: queries, metrics, latency budgets, files, notes, and links agents should know.")];
@@ -1106,10 +1108,48 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       else if (state.filter === "bricks") pane = bricksList(flow.bricks || []);
       else if (state.filter === "contracts") pane = contractsPane(flow, flowContracts);
       else if (state.filter === "runs") pane = runsPane(flow, flowRuns);
+      else if (state.filter === "impact") pane = impactPane(flow, flowImpact);
       else pane = overviewPane(flow, watchers, agents);
       let peek = state.peek ? sharedPeek(state.peek) : null;
       if (!peek && state.filter === "overview") peek = [peekHead("At a glance", flow.id), field("Monitored by", monitorsOf("flow:" + flow.id, flow.id).join(", ") || "nobody"), field("Zones", (flow.stages || []).join(" → ")), field("Required tests", String((flow.tests || []).filter((test) => test.required).length)), field("Incidents", String(flow.incidents || 0))];
       return { head, chips: nav, pane, peek };
+    }
+
+    /** What the Impact tab shows: the report picked, the report compared with it, the groups opened, the path shown */
+    const impactView = { pick: null, against: null, open: {}, path: null };
+
+    /** The Impact tab: change impact reports that touch the flow (read-only; analyzed on a machine) */
+    function impactPane(flow, reports) {
+      const IL = window.FOXX_IMPACT_LIB;
+      if (!data.impact) return note("The reporting machine runs a Crane without change impact; update Crane on that machine.");
+      if (!reports.length) return note("No change impact report touches " + flow.id + " yet. A person runs 'crane impact --staged' (or Landscape → Preview impact in VS Code) on a machine; reports a person asked for are sent with the next upload, Restricted zones removed.");
+      const report = reports.find((candidate) => candidate.id === impactView.pick) || reports[0];
+      const against = reports.find((candidate) => candidate.id === impactView.against && candidate.id !== report.id);
+      const picker = h("div", { class: "fx-acts" },
+        h("label", {}, "Report ", h("select", { "aria-label": "Report", onchange: (event) => { impactView.pick = event.target.value; impactView.path = null; drawInspector(); } }, reports.map((candidate) => h("option", { value: candidate.id, selected: candidate.id === report.id ? "selected" : undefined }, IL.stateLabel(candidate) + " · " + IL.short(candidate.candidate.revision) + " · " + dt(Math.floor((candidate.requested_at || 0) / 1e6)))))),
+        reports.length > 1 ? h("label", {}, " Compare with ", h("select", { "aria-label": "Compare with", onchange: (event) => { impactView.against = event.target.value || null; drawInspector(); } }, h("option", { value: "" }, "nothing"), reports.filter((candidate) => candidate.id !== report.id).map((candidate) => h("option", { value: candidate.id, selected: against && candidate.id === against.id ? "selected" : undefined }, IL.stateLabel(candidate) + " · " + IL.short(candidate.candidate.revision))))) : null);
+      const summary = h("div", { class: "fx-section" },
+        h("h3", {}, "Summary ", pill(IL.stateLabel(report), "accent"), " ", pill(report.coverage.status === "complete" ? "coverage complete" : "coverage partial", report.coverage.status === "complete" ? "ok" : "accent")),
+        h("p", { class: "fx-note" }, IL.headline(report) + " · report " + report.id + " · " + report.subject.engine),
+        h("dl", { class: "fx-grid" }, report.summary.map((line) => field(line.label, line.text + (line.evidence.length ? "  [" + IL.evidenceOf(report, line.evidence).map((entry) => entry.location ? entry.location.path + ":" + entry.location.start_line : entry.label).join("; ") + "]" : "")))));
+      const why = h("div", { class: "fx-section" }, h("h3", {}, "Why?"), IL.groups(report, Infinity).map((group, index) => {
+        const shown = impactView.open[index] ? group.entries : group.entries.slice(0, IL.PREVIEW);
+        return h("div", { class: "fx-section" }, h("h4", {}, group.title + " (" + group.total + ")"),
+          group.total ? h("div", { class: "fx-items" }, shown.map((entry) => h("div", { class: "fx-item fx-static" },
+            h("div", { class: "fx-item-main" }, h("strong", {}, entry.title), h("span", { class: "m" }, entry.detail + (entry.location ? " · " + entry.location.path + ":" + entry.location.start_line : "")),
+              impactView.path === entry.id ? h("ol", { class: "fx-impact-path", "aria-label": "Path of " + entry.title }, IL.pathList(entry.finding).map((line) => h("li", {}, line))) : null),
+            entry.finding && entry.finding.path.length > 1 ? h("div", { class: "fx-item-side" }, h("button", { class: "fx-btn ghost", type: "button", "aria-expanded": String(impactView.path === entry.id), onclick: () => { impactView.path = impactView.path === entry.id ? null : entry.id; drawInspector(); } }, impactView.path === entry.id ? "Hide path" : "Path")) : null)),
+            group.total > IL.PREVIEW ? h("button", { class: "fx-btn ghost", type: "button", onclick: () => { impactView.open[index] = !impactView.open[index]; drawInspector(); } }, impactView.open[index] ? "Show fewer" : group.remainder + " more") : null) : note("None found in analyzed code."));
+      }));
+      let compared = null;
+      if (against) {
+        const [older, newer] = (against.requested_at || 0) <= (report.requested_at || 0) ? [against, report] : [report, against];
+        const diff = IL.compare(older, newer);
+        compared = h("div", { class: "fx-section" }, h("h3", {}, "Compared: " + diff.revisions[0] + " → " + diff.revisions[1]),
+          h("div", { class: "fx-grid" }, field("Changed before", diff.changed[0].join(", ")), field("Changed now", diff.changed[1].join(", ")), field("Coverage", diff.coverage.join(" → ")), field("Newly affected", diff.added.map((finding) => finding.entity).join(", ")), field("No longer affected", diff.removed.map((finding) => finding.entity).join(", ")), field("Severity moved", diff.severity.map((entry) => entry.entity + ": " + entry.before + " → " + entry.after).join(", ")), field("Suggested tests now", diff.tests[1].join(", "))),
+          note("Compared from structured findings. Reachability is not breakage, and no test here has run."));
+      }
+      return [picker, summary, compared, why, note("Analyzed on a machine (" + report.schema + "); nothing here runs a test, blocks a change, or grants access.")];
     }
 
     /** The Contracts tab: the flow's signed contracts and their rules (read-only; signed on a machine) */

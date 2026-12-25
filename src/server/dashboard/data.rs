@@ -402,6 +402,9 @@ pub(crate) fn flows(context: &Context) -> Result<Value, (u16, String)> {
     view["assignments"] = bricks["assignments"].clone();
     // Flow contracts and their recent runs (null from a machine whose Crane predates them)
     view["contracts"] = status["contracts"].clone();
+    // Change impact reports a person asked for, Restricted zones removed on the machine (null from a
+    // machine whose Crane predates them)
+    view["impact"] = status["impact"].clone();
     view["reported_by"] =
         context.member(status["installation"].as_str().map(String::from).as_ref());
     view["reported_at"] = status["collected_at"].clone();

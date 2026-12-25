@@ -21,6 +21,7 @@ mod evolution;
 mod family;
 mod flow;
 mod governance;
+mod impact;
 mod insight;
 mod invoke;
 mod isolation;
@@ -143,6 +144,7 @@ fn dispatch(arguments: &[String]) -> Result<(), String> {
         ["flow", ..] => flow::flow(&rest(1)),
         ["anchor", ..] => anchor::anchor(&rest(1)),
         ["context", ..] => anchor::context_command(&rest(1)),
+        ["impact", ..] => impact::impact(&rest(1)),
         ["network", ..] => network::network(&rest(1)),
         ["message", ..] => network::message(&rest(1)),
         ["inbox", ..] => network::inbox(&rest(1)),
@@ -232,6 +234,12 @@ Anchors (reviewed meaning of code entities, bound by identity; source files stay
   crane anchor review ID approve|approve-policy|reject|request-changes --reason TEXT [--evidence D]
   crane anchor rebind ID --to PATH:LINE|SYMBOL --reason TEXT | retire ID --reason TEXT
   crane context --at PATH:LINE|SYMBOL | --anchor ID | --proposed PATH --content-file FILE [--format json]
+
+Change impact (what changed, who uses it, what it touches, what to verify; offline; decides nothing)
+  crane impact [--staged | --base REF --head REF | --patch FILE [--base REF] | --at PATH:LINE]
+               [--why] [--all] [--markdown FILE] [--report FILE] [--format json]
+  crane impact explain ID   (a finding, test, changed entity, or evidence entry of the last report)
+  (--at without a patch is hypothetical; the report decides nothing and runs no test)
 
 Agent network (every agent behind a Crane wrapper; edges permit only their declared messages)
   crane network init --preset review [--task ID] [--tenant T] [--write GLOBS] [--suite CMD]

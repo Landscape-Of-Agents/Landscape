@@ -265,15 +265,16 @@ export class Workbench {
    * @param page the panel kind
    * @param host extension side
    * @param focus a Zone or Flow ("zone:ID") to select once it shows
+   * @param preserveFocus keep the keyboard in the editor (a panel that only informs, such as impact)
    */
-  static show(extensionUri: vscode.Uri, page: WorkbenchPage, host: WorkbenchHost, focus?: string): void {
+  static show(extensionUri: vscode.Uri, page: WorkbenchPage, host: WorkbenchHost, focus?: string, preserveFocus = false): void {
     const current = Workbench.open.get(page.viewType);
     if (current) {
-      current.panel.reveal(vscode.ViewColumn.Beside);
+      current.panel.reveal(vscode.ViewColumn.Beside, preserveFocus);
       if (focus) void current.panel.webview.postMessage({ type: "focus", id: focus });
       return;
     }
-    const panel = vscode.window.createWebviewPanel(page.viewType, page.title, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false }, {
+    const panel = vscode.window.createWebviewPanel(page.viewType, page.title, { viewColumn: vscode.ViewColumn.Beside, preserveFocus }, {
       enableScripts: true,
       retainContextWhenHidden: true,
       localResourceRoots: [vscode.Uri.joinPath(extensionUri, "images")],

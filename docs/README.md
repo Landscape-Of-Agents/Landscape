@@ -34,6 +34,7 @@ Start with the part that matches what you need. Every term is explained in one p
 | Anchors: reviewed meaning bound to code entities, and the live context agents receive | [features/anchors.md](features/anchors.md) |
 | Flow contracts: enforceable rules on a Flow path, checked by structure, traces, and tests at a gate | [features/flow-contracts.md](features/flow-contracts.md) |
 | Session protection: leased agent sessions, pre-tool checks, Linux isolation, verified promotion, an independent CI verifier, and signed evidence | [features/session-protection.md](features/session-protection.md) |
+| Change impact: what an edit, a staged diff, a patch, or a PR may affect, in five evidence-linked lines | [features/change-impact.md](features/change-impact.md) |
 | Agent network: agents behind Crane wrappers, edges that permit only declared messages, review workflows, fleets | [features/agent-network.md](features/agent-network.md) |
 | Agent hooks: deciding every action | [features/agent-hooks.md](features/agent-hooks.md) |
 | Scope: the effective boundary | [features/scope.md](features/scope.md) |

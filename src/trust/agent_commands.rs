@@ -319,6 +319,10 @@ pub(crate) const READ_ONLY: &[&[&str]] = &[
     &["flow", "list"],
     &["anchor", "show"],
     &["anchor", "list"],
+    &["impact", "$"],
+    &["impact", "--at", "*", "$"],
+    &["impact", "--base", "*", "--head", "*", "$"],
+    &["impact", "explain", "*", "$"],
     &["anchor", "diff"],
     &["anchor", "preview"],
     &["context"],
@@ -400,7 +404,15 @@ pub(crate) const READ_ONLY: &[&[&str]] = &[
 ];
 
 /** Options that make an otherwise read-only command write or run something */
-const WRITING_OPTIONS: &[&str] = &["--record", "--allow-commands", "--apply", "--fix"];
+const WRITING_OPTIONS: &[&str] = &[
+    "--record",
+    "--allow-commands",
+    "--apply",
+    "--fix",
+    "--report",
+    "--markdown",
+    "--patch",
+];
 
 /** Report whether words are only options: each starts with '-', and the shared options that take
  * a value (--format, --request-id) are followed by it
@@ -590,6 +602,11 @@ mod tests {
             vec!["flow", "show", "checkout"],
             vec!["flow", "models"],
             vec!["resident", "status"],
+            vec!["impact"],
+            vec!["impact", "--staged", "--why", "--format", "json"],
+            vec!["impact", "--at", "src/a.ts:3"],
+            vec!["impact", "--base", "main", "--head", "HEAD"],
+            vec!["impact", "explain", "f-1234"],
             vec!["--version"],
         ] {
             assert!(read_only(&allowed), "{allowed:?}");
@@ -613,6 +630,9 @@ mod tests {
             vec!["resident", "trigger", "--file", "f"],
             vec!["data", "clear"],
             vec!["help", "extra"],
+            vec!["impact", "--staged", "--report", "out.json"],
+            vec!["impact", "--markdown", "out.md"],
+            vec!["impact", "--patch", "p.diff"],
         ] {
             assert!(!read_only(&refused), "{refused:?}");
         }

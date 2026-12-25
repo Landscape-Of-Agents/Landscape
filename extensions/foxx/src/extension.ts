@@ -28,7 +28,8 @@ import { CONTRACTS_PAGE, CONTRACTS_PANEL, contractsHost } from "./contractsPanel
 import { ContractEditor } from "./contracts";
 import { PROTECTION_PAGE, PROTECTION_PANEL, protectionHost } from "./protectionPanel";
 import { newNotices, Notice, ProtectionStatus, statusItem } from "./core/protection";
-import { Dialogs, PanelDeps, showMarkdown, Workbench } from "./workbench";
+import { Dialogs, PanelDeps, scratch, showMarkdown, Workbench } from "./workbench";
+import { IMPACT_PAGE, IMPACT_PANEL, ImpactRequest, ImpactSession, impactHost } from "./impactPanel";
 import { Anchors } from "./anchors";
 import { Network } from "./network";
 
@@ -1862,6 +1863,80 @@ export function activate(context: vscode.ExtensionContext): void {
   const protectionClock = setInterval(drawProtection, 60_000);
   context.subscriptions.push(protectionItem, { dispose: () => { clearInterval(protectionTimer); clearInterval(protectionClock); } });
   setTimeout(() => void readProtection(), 1500);
+  // Change impact: Landscape → Preview impact on the symbol at the cursor (hypothetical), on your
+  // changes (the open buffer when it is unsaved, else the working tree), or on the staged diff. The
+  // panel opens beside the editor without taking the keyboard; a save or an edit of the analyzed
+  // file asks again, and the newer request stops the older one. Works without 'crane init'.
+  const impactFolder = (uri?: vscode.Uri): string | undefined => (uri ? vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath : undefined) ?? root() ?? gitFolder();
+  const impactSession = new ImpactSession({
+    crane: async (folder, args, signal) => {
+      const checked = await checkCrane();
+      if (checked.state !== "ok") {
+        void warnCrane(checked);
+        return undefined;
+      }
+      const result = await runCrane(executable(), folder, args, "", signal);
+      if (result.code !== 0 && result.code !== 130) output.appendLine(`$ crane ${args.join(" ")}\n${(result.stderr || result.stdout).trim()}`);
+      return result;
+    },
+    buffer: (file) => vscode.workspace.textDocuments.find((document) => document.uri.fsPath === file && document.isDirty)?.getText(),
+    scratch,
+    open: async (folder, location) => {
+      const document = await vscode.workspace.openTextDocument(path.join(folder, location.path));
+      const line = Math.max(0, Math.min(location.start_line - 1, document.lineCount - 1));
+      const column = vscode.window.visibleTextEditors.find((editor) => editor.document.uri.scheme === "file")?.viewColumn ?? vscode.ViewColumn.One;
+      await vscode.window.showTextDocument(document, { viewColumn: column, selection: new vscode.Range(line, 0, line, 0), preview: true });
+      if (location.side === "base") void vscode.window.setStatusBarMessage("Landscape: this place is from the base revision; the line may have moved since.", 5000);
+    },
+    diff: async (folder, file) => {
+      const uri = vscode.Uri.file(path.join(folder, file));
+      await vscode.commands.executeCommand("git.openChange", uri).then(undefined, () => vscode.window.showTextDocument(uri, { preview: true }));
+    },
+    pick: (items) => Workbench.dialogs(extensionUri).pick({ title: "Open affected code", items: items.map((item) => ({ label: item.label, description: `${item.location.path}:${item.location.start_line}`, detail: item.detail, value: item.location })), button: "Open" }),
+    copy: (text) => Promise.resolve(vscode.env.clipboard.writeText(text)),
+    terminal: (line) => contractsTerminalLine(line, true),
+    confirm: (title, detail, button) => Workbench.dialogs(extensionUri).confirm(title, detail, button),
+    changed: () => Workbench.update(IMPACT_PANEL),
+  });
+  const impactPanel = impactHost(impactSession);
+  const previewImpact = (request: ImpactRequest) => {
+    Workbench.show(extensionUri, IMPACT_PAGE, impactPanel, undefined, true);
+    void impactSession.analyze(request);
+  };
+  register("foxx.impact.openPanel", () => Workbench.show(extensionUri, IMPACT_PAGE, impactPanel, undefined, true));
+  register("foxx.impact.refresh", () => void impactSession.analyze());
+  register("foxx.impact.previewSymbol", () => {
+    const editor = vscode.window.activeTextEditor;
+    const folder = impactFolder(editor?.document.uri);
+    if (!editor || !folder) return void vscode.window.showWarningMessage("Landscape: open a file of a Git repository first.");
+    previewImpact({ folder, target: { kind: "symbol", file: editor.document.uri.fsPath, line: editor.selection.active.line + 1 } });
+  });
+  register("foxx.impact.previewChanges", (resource?: unknown) => {
+    const uri = resource instanceof vscode.Uri ? resource : (resource as { resourceUri?: vscode.Uri } | undefined)?.resourceUri ?? vscode.window.activeTextEditor?.document.uri;
+    const folder = impactFolder(uri);
+    if (!folder) return void vscode.window.showWarningMessage("Landscape: open a Git repository first.");
+    previewImpact({ folder, target: { kind: "changes", file: uri?.scheme === "file" ? uri.fsPath : undefined } });
+  });
+  register("foxx.impact.previewStaged", (resource?: unknown) => {
+    const uri = (resource as { resourceUri?: vscode.Uri; rootUri?: vscode.Uri } | undefined)?.rootUri ?? (resource as { resourceUri?: vscode.Uri } | undefined)?.resourceUri ?? vscode.window.activeTextEditor?.document.uri;
+    const folder = impactFolder(uri);
+    if (!folder) return void vscode.window.showWarningMessage("Landscape: open a Git repository first.");
+    previewImpact({ folder, target: { kind: "staged" } });
+  });
+  let impactTimer: NodeJS.Timeout | undefined;
+  const impactAgain = (document: vscode.TextDocument, delay: number) => {
+    const current = impactSession.current;
+    if (!current || !Workbench.isOpen(IMPACT_PANEL) || document.uri.scheme !== "file") return;
+    const watched = current.target.kind === "changes" && (!current.target.file || current.target.file === document.uri.fsPath);
+    if (!watched) return;
+    if (impactTimer) clearTimeout(impactTimer);
+    impactTimer = setTimeout(() => void impactSession.analyze(), delay);
+  };
+  context.subscriptions.push(
+    vscode.workspace.onDidSaveTextDocument((document) => impactAgain(document, 400)),
+    vscode.workspace.onDidChangeTextDocument((event) => event.contentChanges.length && impactAgain(event.document, 1500)),
+    { dispose: () => impactTimer && clearTimeout(impactTimer) },
+  );
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(BricksLauncher.id, new BricksLauncher()));
   const agentsView = vscode.window.createTreeView("foxx.agents", { treeDataProvider: agents });
   // Showing the Agents view opens the Resident Agents panel beside the editor

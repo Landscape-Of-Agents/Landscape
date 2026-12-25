@@ -376,6 +376,36 @@
         "command": "foxx.network.returnFinding",
         "title": "Return Finding",
         "category": "Landscape"
+      },
+      {
+        "command": "foxx.impact.previewSymbol",
+        "title": "Preview Impact of This Symbol",
+        "category": "Landscape",
+        "icon": "$(references)"
+      },
+      {
+        "command": "foxx.impact.previewChanges",
+        "title": "Preview Impact of My Changes",
+        "category": "Landscape",
+        "icon": "$(references)"
+      },
+      {
+        "command": "foxx.impact.previewStaged",
+        "title": "Preview Impact of Staged Changes",
+        "category": "Landscape",
+        "icon": "$(references)"
+      },
+      {
+        "command": "foxx.impact.openPanel",
+        "title": "Open Change Impact",
+        "category": "Landscape",
+        "icon": "$(references)"
+      },
+      {
+        "command": "foxx.impact.refresh",
+        "title": "Refresh Change Impact",
+        "category": "Landscape",
+        "icon": "$(refresh)"
       }
     ],
     "menus": {
@@ -520,6 +550,21 @@
           "command": "foxx.network.requestInspection",
           "when": "isWorkspaceTrusted && foxx.ready",
           "group": "3_network@1"
+        },
+        {
+          "command": "foxx.impact.previewSymbol",
+          "when": "isWorkspaceTrusted",
+          "group": "3_impact@1"
+        },
+        {
+          "command": "foxx.impact.previewChanges",
+          "when": "isWorkspaceTrusted",
+          "group": "3_impact@2"
+        },
+        {
+          "command": "foxx.impact.previewStaged",
+          "when": "isWorkspaceTrusted",
+          "group": "3_impact@3"
         }
       ],
       "editor/title": [
@@ -708,6 +753,30 @@
         {
           "command": "foxx.network.requestInspection",
           "when": "isWorkspaceTrusted && foxx.ready",
+          "group": "navigation"
+        },
+        {
+          "command": "foxx.impact.previewChanges",
+          "when": "isWorkspaceTrusted && scmProvider == git && scmResourceGroup != index",
+          "group": "navigation"
+        },
+        {
+          "command": "foxx.impact.previewStaged",
+          "when": "isWorkspaceTrusted && scmProvider == git && scmResourceGroup == index",
+          "group": "navigation"
+        }
+      ],
+      "scm/resourceGroup/context": [
+        {
+          "command": "foxx.impact.previewStaged",
+          "when": "isWorkspaceTrusted && scmProvider == git && scmResourceGroup == index",
+          "group": "inline"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "foxx.impact.previewChanges",
+          "when": "isWorkspaceTrusted && scmProvider == git",
           "group": "navigation"
         }
       ]

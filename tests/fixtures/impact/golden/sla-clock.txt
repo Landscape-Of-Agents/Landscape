@@ -1,0 +1,5 @@
+Changed     canEscalate now reads updatedAt instead of createdAt.
+Upstream    TicketController.escalate and EscalationWorker.run use this decision. 1 more reaches it indirectly.
+Downstream  canEscalate now reads Ticket.updatedAt. No direct write appears in this diff.
+Risk        Writing updatedAt (TicketStore.touch) now changes this result.
+Verify      Run eligibility_uses_creation_time and escalates_at_exact_sla_boundary.

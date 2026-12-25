@@ -27,6 +27,7 @@ mod foxx;
 mod github;
 mod governance;
 mod hooks;
+mod impact;
 mod insight;
 mod integrations;
 mod invocation;

@@ -196,6 +196,18 @@ without evidence.
 | **Lookup** | The one read-only answer the CLI, hooks, editor, and `crane-request` share (contract `crane-anchor/v1`): meaning, facts, review, and the access the guard decides at request time. |
 | **Preview** | A lookup or draft made from unsaved editor changes. Never signed, never used by CI. |
 
+## 6a4. Change impact
+
+| Term | Meaning |
+|---|---|
+| **Impact report** | The structured answer of `crane impact` (contract `crane-impact/v1`): both pinned sides, what changed, findings, recommended tests, coverage, and the five summary lines. Read-only; it decides nothing. See [features/change-impact.md](features/change-impact.md). |
+| **Side** | One end of a comparison: a commit, the index, the working tree, an unsaved buffer, or a candidate patch, with its revision and tree digest. |
+| **Finding** | An entity the change may affect, with its relation (consumer → provider), distance, certainty, severity and reason, the shortest path, and its evidence. Reachability is never called breakage; only `breaking` (a caller still passing a removed parameter) says a caller must change. |
+| **Certainty** | `declared` (an import, the same file or class, a typed receiver) or `inferred` (by name, with the number of other candidates). |
+| **Coverage gap** | Something the analysis could not see (a computed call, an event with no known consumer, a missing schema, a partial parse, a budget cutoff, and others). A relevant gap makes coverage partial and keeps a Gap line in the summary. |
+| **Hypothetical** | An analysis of a symbol with no change (`crane impact --at PATH:LINE`): who uses it and what it touches, labeled as such. |
+| **Superseded** | An analysis a newer request already replaced; its answer is dropped and its work stopped. |
+
 ## 6b. Resident agents
 
 | Term | Meaning |

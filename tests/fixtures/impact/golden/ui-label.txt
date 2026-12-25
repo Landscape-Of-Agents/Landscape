@@ -1,0 +1,4 @@
+Changed     TicketCard changes a literal only.
+Upstream    TicketList renders TicketCard.
+Risk        Presentation only: no read, write, call, route or signature changed.
+Verify      Run renders_the_escalate_button.

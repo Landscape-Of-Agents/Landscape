@@ -36,6 +36,14 @@
 #                                    independent verifier, and the evidence chain; the MER-184 demo
 #                                    with its verdict in the job summary and the pre-check timings;
 #                                    the DataSea Sessions page (unit tests and headless Chrome)
+#   Feature: Change impact           what an edit, a staged diff, a patch, or a PR may affect: the
+#                                    engine's acceptance tests (goldens of the two MER-184 patches,
+#                                    removed parameter, unresolved rename, formatting only, diamond,
+#                                    cycle, every incomplete-coverage cause, redaction, the 5-line and
+#                                    90-word limit), the CLI/JSON/Markdown/agent/upload agreement,
+#                                    the demo with the PR report and latency in the job summary, the
+#                                    DataSea Impact tab (unit tests and headless Chrome), and the
+#                                    editor's impact helpers
 #   Feature: DataSea service         the ingestion service, hosted dashboard and operator service
 #                                    against a live MongoDB
 #   Feature: VS Code extension       the extension type-checks and its unit tests pass
@@ -81,6 +89,7 @@ jobs:
       flows: ${{ steps.filter.outputs.flows }}
       contracts: ${{ steps.filter.outputs.contracts }}
       protection: ${{ steps.filter.outputs.protection }}
+      impact: ${{ steps.filter.outputs.impact }}
       datasea: ${{ steps.filter.outputs.datasea }}
       extension: ${{ steps.filter.outputs.extension }}
     steps:
@@ -222,6 +231,28 @@ jobs:
               - tests/dashboard/cdp.js
               - tests/fixtures/protection/**
               - scripts/demo-protection.sh
+            impact:
+              - src/impact/**
+              - src/cli/impact.rs
+              - src/cli/flow.rs
+              - src/anchor/**
+              - src/flow/agent.rs
+              - src/foxx/status.rs
+              - src/scope/**
+              - src/server/dashboard/impact.js
+              - src/server/dashboard/flows.js
+              - src/server/dashboard/data.rs
+              - tests/impact.rs
+              - tests/dashboard/impact.test.js
+              - tests/dashboard/impact.browser.js
+              - tests/dashboard/cdp.js
+              - tests/fixtures/impact/**
+              - scripts/demo-impact.sh
+              - extensions/foxx/src/core/impact.ts
+              - extensions/foxx/src/core/crane.ts
+              - extensions/foxx/src/impactPanel.ts
+              - extensions/foxx/src/test/impact.test.ts
+              - extensions/foxx/src/test/fixtures/impact-*.json
             datasea:
               - src/server/**
               - src/brick/**
@@ -639,6 +670,62 @@ jobs:
       - name: Drive the DataSea Sessions page in headless Chrome (the checked-in fixture)
         run: REQUIRE_BROWSER=1 node tests/dashboard/sessions.browser.js
 
+  # Change impact: deterministic and offline (no provider, no network); the demo's PR report and
+  # its latency and peak memory go to the job summary
+  impact:
+    name: "Feature: Change impact"
+    needs: [changes, build]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.impact == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install GNU time (peak memory of the demo)
+        run: sudo apt-get install -y -qq time
+      - name: Run the engine's acceptance tests (unit) and the agents' read-only patterns
+        run: "cargo test --locked --bins -- impact:: trust::agent_commands::tests::only_read_only_commands_match"
+      - name: Run the change impact integration tests (CLI, JSON, Markdown, agent, upload)
+        run: cargo test --locked --test impact -- --nocapture
+      - name: Test the DataSea impact functions
+        run: node --test tests/dashboard/impact.test.js
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: bin
+      - name: Run the change impact demo (MER-184)
+        run: |
+          chmod +x bin/crane
+          CRANE="$PWD/bin/crane" REQUIRE_NODE=1 FLOW_REPORT="$RUNNER_TEMP/impact-flow-report.json" MARKDOWN="$RUNNER_TEMP/impact.md" bash scripts/demo-impact.sh | tee "$RUNNER_TEMP/impact-demo.log"
+      - name: Put the PR report and the measurements in the job summary
+        run: |
+          {
+            cat "$RUNNER_TEMP/impact.md"
+            echo
+            echo "### Measured on this runner (release build, merchant fixture)"
+            grep -E "cold [0-9]+ ms|peak memory" "$RUNNER_TEMP/impact-demo.log" | sed 's/^ */- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Drive the DataSea Impact tab in headless Chrome (the demo's report)
+        run: REQUIRE_BROWSER=1 FLOW_REPORT="$RUNNER_TEMP/impact-flow-report.json" node tests/dashboard/impact.browser.js
+      - name: Drive the DataSea Impact tab in headless Chrome (the checked-in fixture)
+        run: REQUIRE_BROWSER=1 node tests/dashboard/impact.browser.js
+      - name: Test the editor's impact helpers and panel session
+        working-directory: extensions/foxx
+        run: |
+          npm install --no-audit --no-fund
+          npx tsc -p .
+          node --test out/test/impact.test.js
+
   datasea:
     name: "Feature: DataSea service"
     needs: changes
@@ -690,7 +777,7 @@ jobs:
   result:
     name: CI result summary
     if: ${{ !cancelled() }}
-    needs: [changes, format, lint, lint_server, unit, build, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, contracts, protection, datasea, extension]
+    needs: [changes, format, lint, lint_server, unit, build, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, contracts, protection, impact, datasea, extension]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -704,7 +791,7 @@ jobs:
           FORMAT: ${{ needs.format.result }}
           LINT: ${{ needs.lint.result }} ${{ needs.lint_server.result }}
           TESTS: ${{ needs.unit.result }} ${{ needs.policy.result }} ${{ needs.hooks.result }} ${{ needs.cli.result }} ${{ needs.bricks.result }} ${{ needs.flows.result }} ${{ needs.datasea.result }}
-          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors.result }} ${{ needs.network.result }} ${{ needs.contracts.result }} ${{ needs.protection.result }}
+          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors.result }} ${{ needs.network.result }} ${{ needs.contracts.result }} ${{ needs.protection.result }} ${{ needs.impact.result }}
           EXTENSION: ${{ needs.extension.result }} ${{ needs.extension_package.result }}
         run: |
           failed() { [[ "$1" == *failure* || "$1" == *cancelled* ]]; }
@@ -729,5 +816,5 @@ jobs:
           if failed "$EXTENSION"; then extension=EXTENSION; fi
           event CORE "$core" "CI checks"
           event EXTENSION "$extension" "Extension checks"
-          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, anchors, network, contracts, protection: $SMOKE | extension: $EXTENSION"
+          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, anchors, network, contracts, protection, impact: $SMOKE | extension: $EXTENSION"
           [ "$core" = NA ] && [ "$extension" = NA ]

@@ -278,6 +278,21 @@ and enforced at a gate. See [features/flow-contracts.md](../features/flow-contra
   `disable --reason TEXT` (removes the signed store once nothing is active): admin actions, each a
   new signed state.
 
+## Change impact
+
+What an edit, the staged diff, a committed range, or a candidate patch may affect, in at most five
+lines and 90 words, each with its evidence. Offline, deterministic, no `crane init` needed, and it
+decides nothing. See [features/change-impact.md](../features/change-impact.md).
+
+- `impact` (working tree), `impact --staged`, `impact --base REF --head REF`, `impact --patch FILE
+  [--base REF]` (a scratch worktree; the checkout is untouched), `impact --unsaved PATH
+  --content-file FILE`, `impact --at PATH:LINE` (hypothetical).
+- `--why` / `--all` (the groups), `--format json` (crane-impact/v1), `--report FILE`, `--markdown
+  FILE` (the PR report), `--hops N`, `--node-budget N`, `--time-budget MS`, `--no-cache`.
+- `impact explain ID [--report REPORT_ID]`: one finding, test, changed entity or evidence entry.
+- Exit 0 when it ran (partial says `IMPACT_PARTIAL`), 5 when a side cannot be pinned. Agents use
+  `crane-request impact`; `--report`, `--markdown` and `--patch` are refused for them.
+
 ## Session protection
 
 Leased agent sessions under a signed policy, checked before each tool call, isolated on Linux,

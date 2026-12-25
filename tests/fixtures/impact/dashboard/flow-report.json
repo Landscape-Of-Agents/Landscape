@@ -1,0 +1,2490 @@
+{
+  "schema_version": 1,
+  "command": "flow.report",
+  "request_id": "req_f54aeeb072806c578083",
+  "status": "ok",
+  "reason_codes": [
+    "OK"
+  ],
+  "summary": "the Flows part of this machine's upload (what DataSea shows)",
+  "refs": {},
+  "data": {
+    "bricks": {
+      "assignments": [],
+      "bricks": []
+    },
+    "collected_at": 1798207597044,
+    "contracts": {
+      "contracts": [],
+      "enabled": false,
+      "head": "de8f8da524582c14c62520038fd42e8832efada7",
+      "policy_digest": "",
+      "report": "crane.contracts.status/v1",
+      "runs": []
+    },
+    "crane_version": "0.6.1",
+    "flows": {
+      "channel": "crane-request flows\ncrane-request flow ID                       (its context, people, tests, routed model, incidents)\ncrane-request route --flow ID               (the model this flow's priority routes to)\ncrane-request trace --from SYMBOL[,SYMBOL] [--flow ID] [--depth N] [--description TEXT]\ncrane-request retrace ID [--reason TEXT]\ncrane-request test --flow ID --file PATH --name TEXT --description TEXT [--assumptions 'A; B'] [--mock TEXT] [--command TEXT]\ncrane-request context --flow ID --kind query|metric|latency|file|note|link --title TEXT --value TEXT [--unit U] [--threshold N] [--file PATH] [--lines A-B]\ncrane-request watch --flow ID --purpose TEXT [--checks trace_drift,required_tests,denials]\n  (a subagent of the flow; one per flow from agents, it waits for a person's approval)\ncrane-request unwatch WATCHER_ID\ncrane-request incident --flow ID --summary TEXT [--detail TEXT]\ncrane-request anchor ID|PATH:LINE|SYMBOL    (the reviewed meaning, facts, and your access there)\ncrane-request anchor suggest ID|PATH:LINE|SYMBOL --meaning TEXT   (unreviewed until a person approves)\ncrane-request impact [--staged | --at PATH:LINE | --base REF --head REF]   (what a change may affect; read-only)\nTraces, tests, and context are drafts and proposals a person approves; watchers are read-only.",
+      "connections": {
+        "datadog": false,
+        "github": false,
+        "google_meet": false,
+        "grafana": false,
+        "jira": false,
+        "oncall": false,
+        "slack": false,
+        "whatsapp": false
+      },
+      "drafts": [],
+      "flows": [
+        {
+          "bricks": [],
+          "ceiling": "delegated",
+          "context": [],
+          "criticality": "routine",
+          "description": "A merchant escalates a ticket once its SLA allows",
+          "enforce_model": false,
+          "entry_points": [
+            "src/http/TicketController.ts:escalate"
+          ],
+          "files": 8,
+          "graph": null,
+          "id": "TicketEscalation",
+          "incidents": 0,
+          "key": "flow:TicketEscalation",
+          "max_depth": 8,
+          "owner": "support-platform",
+          "people": [],
+          "priority": null,
+          "routed": null,
+          "stages": [],
+          "status": "active",
+          "tests": [],
+          "trace": null,
+          "watchers": {
+            "active": 0,
+            "limit": 3
+          }
+        }
+      ],
+      "incidents": [],
+      "integration_schemas": [
+        {
+          "label": "Slack",
+          "name": "slack",
+          "purpose": "Messages to the flow's people (notify_people)",
+          "secrets": [
+            {
+              "key": "webhook_url",
+              "label": "Incoming webhook URL",
+              "optional": false,
+              "when": {
+                "key": "mode",
+                "values": [
+                  "webhook"
+                ]
+              }
+            },
+            {
+              "key": "bot_token",
+              "label": "Bot token",
+              "optional": false,
+              "when": {
+                "key": "mode",
+                "values": [
+                  "bot"
+                ]
+              }
+            },
+            {
+              "key": "signing_secret",
+              "label": "Signing secret (interactive requests)",
+              "optional": true,
+              "when": null
+            }
+          ],
+          "settings": [
+            {
+              "choices": [
+                "webhook",
+                "bot"
+              ],
+              "default": "webhook",
+              "key": "mode",
+              "kind": "choice",
+              "label": "Delivery",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "key": "channel",
+              "kind": "channel",
+              "label": "Channel (#name or channel ID)",
+              "required": true,
+              "when": {
+                "key": "mode",
+                "values": [
+                  "bot"
+                ]
+              }
+            },
+            {
+              "choices": [
+                "critical",
+                "high",
+                "medium",
+                "low"
+              ],
+              "default": "high",
+              "key": "min_severity",
+              "kind": "choice",
+              "label": "Minimum alert severity",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "key": "dashboard_url",
+              "kind": "url",
+              "label": "DataSea URL for alert links",
+              "required": false,
+              "when": null
+            }
+          ]
+        },
+        {
+          "label": "Jira",
+          "name": "jira",
+          "purpose": "The task's ticket (read_jira_ticket) and incident issues",
+          "secrets": [
+            {
+              "key": "token",
+              "label": "API token, access token, or password",
+              "optional": false,
+              "when": null
+            },
+            {
+              "key": "webhook_secret",
+              "label": "Webhook secret for incoming events",
+              "optional": true,
+              "when": null
+            }
+          ],
+          "settings": [
+            {
+              "choices": [
+                "cloud",
+                "data_center"
+              ],
+              "default": "cloud",
+              "key": "deployment",
+              "kind": "choice",
+              "label": "Deployment",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "key": "site_url",
+              "kind": "url",
+              "label": "Jira site URL",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": [
+                "api_token",
+                "oauth2",
+                "personal_access_token",
+                "basic"
+              ],
+              "default": "api_token",
+              "key": "auth",
+              "kind": "choice",
+              "label": "Authentication",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "key": "user",
+              "kind": "text",
+              "label": "Account email or username",
+              "required": true,
+              "when": {
+                "key": "auth",
+                "values": [
+                  "api_token",
+                  "basic"
+                ]
+              }
+            },
+            {
+              "choices": null,
+              "default": null,
+              "key": "project_key",
+              "kind": "project_key",
+              "label": "Project key",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": [
+                "Bug",
+                "Task",
+                "Story",
+                "Security"
+              ],
+              "default": "Bug",
+              "key": "issue_type",
+              "kind": "choice",
+              "label": "Issue type",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": [
+                "3",
+                "2"
+              ],
+              "default": "3",
+              "key": "api_version",
+              "kind": "choice",
+              "label": "REST API version",
+              "required": true,
+              "when": null
+            }
+          ]
+        },
+        {
+          "label": "GitHub",
+          "name": "github",
+          "purpose": "Pull requests and reviews on the incident branch (open_pull_request, review_edits)",
+          "secrets": [
+            {
+              "key": "token",
+              "label": "Fine-grained token",
+              "optional": false,
+              "when": {
+                "key": "auth",
+                "values": [
+                  "fine_grained_pat"
+                ]
+              }
+            }
+          ],
+          "settings": [
+            {
+              "choices": [
+                "gh_cli",
+                "fine_grained_pat",
+                "github_app"
+              ],
+              "default": "fine_grained_pat",
+              "key": "auth",
+              "kind": "choice",
+              "label": "Authentication",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "key": "repository",
+              "kind": "repository",
+              "label": "Repository (OWNER/NAME)",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": null,
+              "default": "https://api.github.com",
+              "key": "api_url",
+              "kind": "url",
+              "label": "API base URL",
+              "required": true,
+              "when": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "key": "app_id",
+              "kind": "digits",
+              "label": "App ID",
+              "required": true,
+              "when": {
+                "key": "auth",
+                "values": [
+                  "github_app"
+                ]
+              }
+            },
+            {
+              "choices": null,
+              "default": null,
+              "key": "installation_id",
+              "kind": "digits",
+              "label": "Installation ID",
+              "required": true,
+              "when": {
+                "key": "auth",
+                "values": [
+                  "github_app"
+                ]
+              }
+            },
+            {
+              "choices": [
+                "read",
+                "comments",
+                "statuses",
+                "pull_requests"
+              ],
+              "default": "read",
+              "key": "features",
+              "kind": "choice",
+              "label": "What Crane may do",
+              "required": true,
+              "when": null
+            }
+          ]
+        },
+        {
+          "label": "Datadog",
+          "name": "datadog",
+          "purpose": "Monitors of the flow (check_metrics)",
+          "secrets": [
+            {
+              "key": "api_key",
+              "label": "API key",
+              "optional": false,
+              "when": null
+            },
+            {
+              "key": "app_key",
+              "label": "Application key",
+              "optional": false,
+              "when": null
+            }
+          ],
+          "settings": [
+            {
+              "choices": null,
+              "default": "https://api.datadoghq.com",
+              "key": "site",
+              "kind": "url",
+              "label": "Datadog API site",
+              "required": true,
+              "when": null
+            }
+          ]
+        },
+        {
+          "label": "Grafana",
+          "name": "grafana",
+          "purpose": "Firing alerts of the flow (check_metrics)",
+          "secrets": [
+            {
+              "key": "token",
+              "label": "Service account token",
+              "optional": false,
+              "when": null
+            }
+          ],
+          "settings": [
+            {
+              "choices": null,
+              "default": null,
+              "key": "url",
+              "kind": "url",
+              "label": "Grafana URL",
+              "required": true,
+              "when": null
+            }
+          ]
+        },
+        {
+          "label": "Google Meet",
+          "name": "google_meet",
+          "purpose": "A meeting for the incident (create_meeting), through Google Calendar",
+          "secrets": [
+            {
+              "key": "token",
+              "label": "OAuth access token (calendar events scope)",
+              "optional": false,
+              "when": null
+            }
+          ],
+          "settings": [
+            {
+              "choices": null,
+              "default": "primary",
+              "key": "calendar",
+              "kind": "text",
+              "label": "Calendar id",
+              "required": true,
+              "when": null
+            }
+          ]
+        },
+        {
+          "label": "On-call paging",
+          "name": "oncall",
+          "purpose": "Trigger the on-call status (page_oncall): PagerDuty, Opsgenie, or a webhook",
+          "secrets": [
+            {
+              "key": "token",
+              "label": "Routing key, API key, or webhook token",
+              "optional": false,
+              "when": null
+            }
+          ],
+          "settings": [
+            {
+              "choices": null,
+              "default": "https://events.pagerduty.com/v2/enqueue",
+              "key": "url",
+              "kind": "url",
+              "label": "Paging API or webhook URL",
+              "required": true,
+              "when": null
+            }
+          ]
+        }
+      ],
+      "integrations": {
+        "datadog": {
+          "configured": false,
+          "connected": false,
+          "missing_secrets": [],
+          "settings": {}
+        },
+        "github": {
+          "configured": false,
+          "connected": false,
+          "missing_secrets": [],
+          "settings": {}
+        },
+        "google_meet": {
+          "configured": false,
+          "connected": false,
+          "missing_secrets": [],
+          "settings": {}
+        },
+        "grafana": {
+          "configured": false,
+          "connected": false,
+          "missing_secrets": [],
+          "settings": {}
+        },
+        "jira": {
+          "configured": false,
+          "connected": false,
+          "missing_secrets": [],
+          "settings": {}
+        },
+        "oncall": {
+          "configured": false,
+          "connected": false,
+          "missing_secrets": [],
+          "settings": {}
+        },
+        "slack": {
+          "configured": false,
+          "connected": false,
+          "missing_secrets": [],
+          "settings": {}
+        }
+      },
+      "limits": {
+        "max_watchers_per_flow": 3,
+        "max_watchers_per_session": 2
+      },
+      "models": [],
+      "proposals": [],
+      "routing": [
+        {
+          "model": null,
+          "priority": "P0",
+          "tags": [
+            "strong"
+          ]
+        },
+        {
+          "model": null,
+          "priority": "P1",
+          "tags": [
+            "strong",
+            "frontier"
+          ]
+        },
+        {
+          "model": null,
+          "priority": "P2",
+          "tags": [
+            "frontier",
+            "strong"
+          ]
+        },
+        {
+          "model": null,
+          "priority": "P3",
+          "tags": [
+            "light",
+            "frontier"
+          ]
+        }
+      ],
+      "store_digest": "",
+      "subagent_catalog": {
+        "actions": [
+          {
+            "ceiling": "observe",
+            "id": "watch_checks",
+            "integration": null,
+            "label": "Run the checks of its flows (trace drift, required tests, denials) without a model",
+            "runs": "crane"
+          },
+          {
+            "ceiling": "observe",
+            "id": "check_metrics",
+            "integration": "datadog|grafana",
+            "label": "Read observability metrics and monitors (Datadog, Grafana)",
+            "runs": "integration"
+          },
+          {
+            "ceiling": "observe",
+            "id": "read_jira_ticket",
+            "integration": "jira",
+            "label": "Read the Jira ticket of the task",
+            "runs": "integration"
+          },
+          {
+            "ceiling": "observe",
+            "id": "notify_parent",
+            "integration": null,
+            "label": "Tell the parent agent session (with its next tool call), with the model to use",
+            "runs": "crane"
+          },
+          {
+            "ceiling": "observe",
+            "id": "notify_people",
+            "integration": "slack",
+            "label": "Message the people of its flows on Slack",
+            "runs": "integration"
+          },
+          {
+            "ceiling": "assisted",
+            "id": "create_meeting",
+            "integration": "google_meet",
+            "label": "Open a Google Meet for the incident",
+            "runs": "integration"
+          },
+          {
+            "ceiling": "assisted",
+            "id": "page_oncall",
+            "integration": "oncall",
+            "label": "Trigger the on-call status (page the rotation)",
+            "runs": "integration"
+          },
+          {
+            "ceiling": "assisted",
+            "id": "write_rca",
+            "integration": null,
+            "label": "Write RCA notes as flow context (a proposal a person approves)",
+            "runs": "crane"
+          },
+          {
+            "ceiling": "assisted",
+            "id": "update_flow_context",
+            "integration": null,
+            "label": "Update a flow's context (a proposal a person approves)",
+            "runs": "crane"
+          },
+          {
+            "ceiling": "assisted",
+            "id": "review_edits",
+            "integration": "github",
+            "label": "Review edits made during the incident",
+            "runs": "integration"
+          },
+          {
+            "ceiling": "delegated",
+            "id": "open_pull_request",
+            "integration": "github",
+            "label": "Open a pull request on the designated branch",
+            "runs": "integration"
+          },
+          {
+            "ceiling": "delegated",
+            "id": "propose_code_change",
+            "integration": null,
+            "label": "Ask the parent agent session for a code change on the designated branch, with the model to use",
+            "runs": "crane"
+          }
+        ],
+        "ceilings": [
+          "observe",
+          "assisted",
+          "delegated",
+          "autonomous"
+        ],
+        "checks": [
+          "trace_drift",
+          "required_tests",
+          "denials"
+        ],
+        "max_agent_per_flow": 1,
+        "max_per_flow": 3,
+        "max_targets": 16,
+        "quiet_days": 7,
+        "tags": [
+          "strong",
+          "frontier",
+          "light"
+        ]
+      },
+      "unreadable_drafts": [],
+      "watchers": [],
+      "zones": [
+        {
+          "bricks": [],
+          "ceiling": "observe",
+          "criticality": "restricted",
+          "description": "Background jobs; agents may not read or change them",
+          "files": 1,
+          "id": "jobs",
+          "key": "zone:jobs",
+          "owner": null,
+          "status": "active"
+        }
+      ]
+    },
+    "impact": {
+      "reports": [
+        {
+          "base": {
+            "files": 14,
+            "kind": "commit",
+            "reference": "HEAD",
+            "revision": "de8f8da524582c14c62520038fd42e8832efada7",
+            "tree": "fa4a095194a7462459c8634c097e40e0dcb2b4ae356e444bda34ee47695efc29ec652c4723084f7ee1d084707c9e271759d69ed772f90ecd6e373f9a7a85d445"
+          },
+          "cache": "hit",
+          "candidate": {
+            "files": 14,
+            "kind": "index",
+            "revision": "index:83f803458a5bd6393b1f6daa",
+            "tree": "83f803458a5bd6393b1f6daac66d84b069f9ed0e5ed6fb0d3d1f5e19f52770cbb05fe0b1e4e87dbb0b569390c3f3d5ff2170a2d21abc5a29b43ccfbeccd83b83"
+          },
+          "changed": [
+            {
+              "change": "modified",
+              "details": [
+                {
+                  "after": "ticket.updatedAt",
+                  "before": "ticket.createdAt",
+                  "evidence": [
+                    "ev-1",
+                    "ev-2"
+                  ],
+                  "kind": "field_substitution"
+                }
+              ],
+              "id": "c-a48fc03e3df0",
+              "kind": "method",
+              "name": "canEscalate",
+              "new": {
+                "end_line": 13,
+                "path": "src/escalation/EscalationService.ts",
+                "qualified": "EscalationService.canEscalate",
+                "side": "candidate",
+                "start_line": 7
+              },
+              "old": {
+                "end_line": 13,
+                "path": "src/escalation/EscalationService.ts",
+                "qualified": "EscalationService.canEscalate",
+                "side": "base",
+                "start_line": 7
+              },
+              "public": true,
+              "qualified": "EscalationService.canEscalate",
+              "signature": "canEscalate(ticket: Ticket, now: number): boolean"
+            }
+          ],
+          "contracts": [],
+          "coverage": {
+            "analyzed_files": 14,
+            "excluded": [],
+            "gaps": [],
+            "hops": 2,
+            "languages": [
+              [
+                "sql",
+                1
+              ],
+              [
+                "typescript",
+                13
+              ]
+            ],
+            "node_budget": 400,
+            "nodes_visited": 9,
+            "status": "complete",
+            "time_budget_ms": 8000,
+            "truncated": false
+          },
+          "downstream": [
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "downstream",
+              "distance": 1,
+              "entity": "Ticket.updatedAt",
+              "evidence": [
+                "ev-6"
+              ],
+              "gaps": [],
+              "group": "effects",
+              "id": "f-a6bbf4ea148e",
+              "kind": "field",
+              "location": {
+                "end_line": 5,
+                "path": "src/escalation/types.ts",
+                "qualified": "Ticket.updatedAt",
+                "side": "candidate",
+                "start_line": 5
+              },
+              "new": {
+                "end_line": 5,
+                "path": "src/escalation/types.ts",
+                "qualified": "Ticket.updatedAt",
+                "side": "candidate",
+                "start_line": 5
+              },
+              "path": [
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 11,
+                    "path": "src/escalation/EscalationService.ts",
+                    "side": "candidate",
+                    "start_line": 11
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "Ticket.updatedAt",
+                  "location": {
+                    "end_line": 5,
+                    "path": "src/escalation/types.ts",
+                    "qualified": "Ticket.updatedAt",
+                    "side": "candidate",
+                    "start_line": 5
+                  },
+                  "relation": ""
+                }
+              ],
+              "relation": "canEscalate now reads Ticket.updatedAt",
+              "severity": "behavior",
+              "severity_reason": "a new data dependency of canEscalate"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "downstream",
+              "distance": 2,
+              "entity": "TicketStore.touch",
+              "evidence": [
+                "ev-6",
+                "ev-7"
+              ],
+              "gaps": [],
+              "group": "effects",
+              "id": "f-3ee9b709d11f",
+              "kind": "method",
+              "location": {
+                "end_line": 14,
+                "path": "src/tickets/TicketStore.ts",
+                "qualified": "TicketStore.touch",
+                "side": "candidate",
+                "start_line": 12
+              },
+              "new": {
+                "end_line": 14,
+                "path": "src/tickets/TicketStore.ts",
+                "qualified": "TicketStore.touch",
+                "side": "candidate",
+                "start_line": 12
+              },
+              "path": [
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 11,
+                    "path": "src/escalation/EscalationService.ts",
+                    "side": "candidate",
+                    "start_line": 11
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "Ticket.updatedAt",
+                  "location": {
+                    "end_line": 13,
+                    "path": "src/tickets/TicketStore.ts",
+                    "side": "candidate",
+                    "start_line": 13
+                  },
+                  "relation": "is written by"
+                },
+                {
+                  "entity": "TicketStore.touch",
+                  "location": {
+                    "end_line": 14,
+                    "path": "src/tickets/TicketStore.ts",
+                    "qualified": "TicketStore.touch",
+                    "side": "candidate",
+                    "start_line": 12
+                  },
+                  "relation": ""
+                }
+              ],
+              "relation": "TicketStore.touch writes Ticket.updatedAt, which canEscalate now reads",
+              "severity": "behavior",
+              "severity_reason": "TicketStore.touch writes the field canEscalate now reads, so it now influences the result"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "downstream",
+              "distance": 1,
+              "entity": "Ticket.status",
+              "evidence": [
+                "ev-8"
+              ],
+              "gaps": [],
+              "group": "effects",
+              "id": "f-113c509ee854",
+              "kind": "field",
+              "location": {
+                "end_line": 3,
+                "path": "src/escalation/types.ts",
+                "qualified": "Ticket.status",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "new": {
+                "end_line": 3,
+                "path": "src/escalation/types.ts",
+                "qualified": "Ticket.status",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "path": [
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 8,
+                    "path": "src/escalation/EscalationService.ts",
+                    "side": "candidate",
+                    "start_line": 8
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "Ticket.status",
+                  "location": {
+                    "end_line": 3,
+                    "path": "src/escalation/types.ts",
+                    "qualified": "Ticket.status",
+                    "side": "candidate",
+                    "start_line": 3
+                  },
+                  "relation": ""
+                }
+              ],
+              "relation": "canEscalate still reads Ticket.status (unchanged)",
+              "severity": "secondary",
+              "severity_reason": "an unchanged dependency on the path"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "downstream",
+              "distance": 1,
+              "entity": "policy.sla.minutes",
+              "evidence": [
+                "ev-9"
+              ],
+              "gaps": [],
+              "group": "effects",
+              "id": "f-ab6396469c13",
+              "kind": "field",
+              "location": {
+                "end_line": 3,
+                "path": "src/escalation/policy.ts",
+                "qualified": "policy.sla.minutes",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "new": {
+                "end_line": 3,
+                "path": "src/escalation/policy.ts",
+                "qualified": "policy.sla.minutes",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "path": [
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 12,
+                    "path": "src/escalation/EscalationService.ts",
+                    "side": "candidate",
+                    "start_line": 12
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "policy.sla.minutes",
+                  "location": {
+                    "end_line": 3,
+                    "path": "src/escalation/policy.ts",
+                    "qualified": "policy.sla.minutes",
+                    "side": "candidate",
+                    "start_line": 3
+                  },
+                  "relation": ""
+                }
+              ],
+              "relation": "canEscalate still reads policy.sla.minutes (unchanged)",
+              "severity": "secondary",
+              "severity_reason": "an unchanged dependency on the path"
+            }
+          ],
+          "elapsed_ms": 346,
+          "evidence": [
+            {
+              "id": "ev-1",
+              "kind": "fact",
+              "label": "canEscalate reads ticket.createdAt",
+              "location": {
+                "end_line": 11,
+                "path": "src/escalation/EscalationService.ts",
+                "qualified": "EscalationService.canEscalate",
+                "side": "base",
+                "start_line": 11
+              }
+            },
+            {
+              "id": "ev-2",
+              "kind": "fact",
+              "label": "canEscalate reads ticket.updatedAt",
+              "location": {
+                "end_line": 11,
+                "path": "src/escalation/EscalationService.ts",
+                "qualified": "EscalationService.canEscalate",
+                "side": "candidate",
+                "start_line": 11
+              }
+            },
+            {
+              "id": "ev-3",
+              "kind": "fact",
+              "label": "TicketController.escalate calls EscalationService.canEscalate",
+              "location": {
+                "end_line": 9,
+                "path": "src/http/TicketController.ts",
+                "side": "candidate",
+                "start_line": 9
+              }
+            },
+            {
+              "id": "ev-4",
+              "kind": "fact",
+              "label": "POST /tickets/{id}/escalate is registered with handler TicketController.escalate",
+              "location": {
+                "end_line": 10,
+                "path": "src/http/routes.ts",
+                "side": "candidate",
+                "start_line": 10
+              }
+            },
+            {
+              "id": "ev-6",
+              "kind": "fact",
+              "label": "EscalationService.canEscalate reads Ticket.updatedAt",
+              "location": {
+                "end_line": 11,
+                "path": "src/escalation/EscalationService.ts",
+                "side": "candidate",
+                "start_line": 11
+              }
+            },
+            {
+              "id": "ev-7",
+              "kind": "fact",
+              "label": "TicketStore.touch writes Ticket.updatedAt",
+              "location": {
+                "end_line": 13,
+                "path": "src/tickets/TicketStore.ts",
+                "side": "candidate",
+                "start_line": 13
+              }
+            },
+            {
+              "id": "ev-8",
+              "kind": "fact",
+              "label": "EscalationService.canEscalate reads Ticket.status",
+              "location": {
+                "end_line": 8,
+                "path": "src/escalation/EscalationService.ts",
+                "side": "candidate",
+                "start_line": 8
+              }
+            },
+            {
+              "id": "ev-9",
+              "kind": "fact",
+              "label": "EscalationService.canEscalate reads policy.sla.minutes",
+              "location": {
+                "end_line": 12,
+                "path": "src/escalation/EscalationService.ts",
+                "side": "candidate",
+                "start_line": 12
+              }
+            },
+            {
+              "id": "ev-10",
+              "kind": "test",
+              "label": "test eligibility_uses_creation_time references canEscalate",
+              "location": {
+                "end_line": 9,
+                "path": "test/escalation.test.ts",
+                "qualified": "eligibility_uses_creation_time",
+                "side": "candidate",
+                "start_line": 5
+              }
+            },
+            {
+              "id": "ev-11",
+              "kind": "test",
+              "label": "test escalates_at_exact_sla_boundary references canEscalate",
+              "location": {
+                "end_line": 16,
+                "path": "test/escalation.test.ts",
+                "qualified": "escalates_at_exact_sla_boundary",
+                "side": "candidate",
+                "start_line": 11
+              }
+            },
+            {
+              "id": "ev-12",
+              "kind": "test",
+              "label": "test closed_tickets_never_escalate references canEscalate",
+              "location": {
+                "end_line": 22,
+                "path": "test/escalation.test.ts",
+                "qualified": "closed_tickets_never_escalate",
+                "side": "candidate",
+                "start_line": 18
+              }
+            }
+          ],
+          "id": "ir-809a5bc4855e7fe4",
+          "requested_at": 1798207596490488100,
+          "schema": "crane-impact/v1",
+          "semantic_change": true,
+          "subject": {
+            "analyzer": "anchor-analyzer/1",
+            "anchors": [],
+            "engine": "impact-engine/1",
+            "flows": [
+              "TicketEscalation"
+            ],
+            "graph": "impact-graph/1",
+            "hypothetical": false,
+            "kind": "staged",
+            "policy_digest": "8e1054f7d7fb8e014ebec2aa862b6b67a759ade8581a4d5dd45ceb9f32c0bf6d6e645a53aa5e929a65d221b33d33dd96720993aa446ade5e86e9b9342f5318b4",
+            "repository_id": "cb77d22fbab372c93201da28221f1a933e5f370cb93d3a3c105bae358969163c5bd07cc6e6222b3861fc84d24354f1ef20ab5014562c8e988380bc1cc26167bc",
+            "viewer": "person",
+            "worktree": "",
+            "zones": []
+          },
+          "summary": [
+            {
+              "evidence": [
+                "ev-1",
+                "ev-2"
+              ],
+              "label": "Changed",
+              "text": "canEscalate now reads updatedAt instead of createdAt."
+            },
+            {
+              "evidence": [
+                "ev-3"
+              ],
+              "label": "Upstream",
+              "text": "TicketController.escalate uses this decision. 1 more reaches it indirectly."
+            },
+            {
+              "evidence": [
+                "ev-1",
+                "ev-2"
+              ],
+              "label": "Downstream",
+              "text": "canEscalate now reads Ticket.updatedAt. No direct write appears in this diff."
+            },
+            {
+              "evidence": [
+                "ev-6",
+                "ev-7"
+              ],
+              "label": "Risk",
+              "text": "Writing updatedAt (TicketStore.touch) now changes this result."
+            },
+            {
+              "evidence": [
+                "ev-10",
+                "ev-11"
+              ],
+              "label": "Verify",
+              "text": "Run eligibility_uses_creation_time and escalates_at_exact_sla_boundary."
+            }
+          ],
+          "tests": [
+            {
+              "evidence": [
+                "ev-10"
+              ],
+              "id": "t-49418c64ae71",
+              "location": {
+                "end_line": 9,
+                "path": "test/escalation.test.ts",
+                "qualified": "eligibility_uses_creation_time",
+                "side": "candidate",
+                "start_line": 5
+              },
+              "name": "eligibility_uses_creation_time",
+              "reason": "calls canEscalate directly",
+              "source": "reference",
+              "state": "suggested"
+            },
+            {
+              "evidence": [
+                "ev-11"
+              ],
+              "id": "t-100f0916e323",
+              "location": {
+                "end_line": 16,
+                "path": "test/escalation.test.ts",
+                "qualified": "escalates_at_exact_sla_boundary",
+                "side": "candidate",
+                "start_line": 11
+              },
+              "name": "escalates_at_exact_sla_boundary",
+              "reason": "calls canEscalate directly",
+              "source": "reference",
+              "state": "suggested"
+            },
+            {
+              "evidence": [
+                "ev-12"
+              ],
+              "id": "t-981e259424a3",
+              "location": {
+                "end_line": 22,
+                "path": "test/escalation.test.ts",
+                "qualified": "closed_tickets_never_escalate",
+                "side": "candidate",
+                "start_line": 18
+              },
+              "name": "closed_tickets_never_escalate",
+              "reason": "calls canEscalate directly",
+              "source": "reference",
+              "state": "suggested"
+            }
+          ],
+          "totals": {
+            "changed": 1,
+            "contracts": 0,
+            "downstream": 4,
+            "gaps": 0,
+            "tests": 3,
+            "upstream": 2
+          },
+          "upstream": [
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "upstream",
+              "distance": 1,
+              "entity": "TicketController.escalate",
+              "evidence": [
+                "ev-3"
+              ],
+              "gaps": [],
+              "group": "callers",
+              "id": "f-2b57528e3d44",
+              "kind": "method",
+              "location": {
+                "end_line": 14,
+                "path": "src/http/TicketController.ts",
+                "qualified": "TicketController.escalate",
+                "side": "candidate",
+                "start_line": 7
+              },
+              "new": {
+                "end_line": 14,
+                "path": "src/http/TicketController.ts",
+                "qualified": "TicketController.escalate",
+                "side": "candidate",
+                "start_line": 7
+              },
+              "path": [
+                {
+                  "entity": "TicketController.escalate",
+                  "location": {
+                    "end_line": 14,
+                    "path": "src/http/TicketController.ts",
+                    "qualified": "TicketController.escalate",
+                    "side": "candidate",
+                    "start_line": 7
+                  },
+                  "relation": ""
+                },
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 9,
+                    "path": "src/http/TicketController.ts",
+                    "side": "candidate",
+                    "start_line": 9
+                  },
+                  "relation": "is called by"
+                }
+              ],
+              "relation": "TicketController.escalate calls canEscalate",
+              "severity": "behavior",
+              "severity_reason": "TicketController.escalate calls canEscalate, whose behavior changed; reachability alone does not prove it breaks"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "upstream",
+              "distance": 2,
+              "entity": "POST /tickets/{id}/escalate",
+              "evidence": [
+                "ev-3",
+                "ev-4"
+              ],
+              "gaps": [],
+              "group": "callers",
+              "id": "f-efa002062ee8",
+              "kind": "endpoint",
+              "location": {
+                "end_line": 10,
+                "path": "src/http/routes.ts",
+                "qualified": "POST /tickets/{id}/escalate",
+                "side": "candidate",
+                "start_line": 10
+              },
+              "new": {
+                "end_line": 10,
+                "path": "src/http/routes.ts",
+                "qualified": "POST /tickets/{id}/escalate",
+                "side": "candidate",
+                "start_line": 10
+              },
+              "path": [
+                {
+                  "entity": "POST /tickets/{id}/escalate",
+                  "location": {
+                    "end_line": 10,
+                    "path": "src/http/routes.ts",
+                    "qualified": "POST /tickets/{id}/escalate",
+                    "side": "candidate",
+                    "start_line": 10
+                  },
+                  "relation": ""
+                },
+                {
+                  "entity": "TicketController.escalate",
+                  "location": {
+                    "end_line": 10,
+                    "path": "src/http/routes.ts",
+                    "side": "candidate",
+                    "start_line": 10
+                  },
+                  "relation": "handles route"
+                },
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 9,
+                    "path": "src/http/TicketController.ts",
+                    "side": "candidate",
+                    "start_line": 9
+                  },
+                  "relation": "is called by"
+                }
+              ],
+              "relation": "POST /tickets/{id}/escalate reaches canEscalate through TicketController.escalate",
+              "severity": "secondary",
+              "severity_reason": "reaches canEscalate through 2 hop(s); a secondary effect at most"
+            }
+          ]
+        },
+        {
+          "base": {
+            "files": 14,
+            "kind": "commit",
+            "reference": "HEAD",
+            "revision": "4cbfa96910dff610f24c96db239147c58318d0db",
+            "tree": "03537ccad1dd75388c5d2db5bece05d16bdae7c4d65b3846c650bfd1283cb520ddca1f182d1fa7ea60be1063ddc3fc49dbad469c8fd3b43f65255e2b8e37224d"
+          },
+          "cache": "miss",
+          "candidate": {
+            "files": 14,
+            "kind": "worktree",
+            "revision": "worktree:a80f43c67f5e626e0b0ee017",
+            "tree": "a80f43c67f5e626e0b0ee0174a33af4f7162c66ecae8bb4dfb7c4e4f275424fdc0e069f7616c907100761bd38fbb34491bc34e4f0f81dc6051f97665c8a8e524"
+          },
+          "changed": [
+            {
+              "change": "formatting",
+              "details": [
+                {
+                  "after": "src/ui/TicketCard.tsx",
+                  "before": "src/ui/TicketCard.tsx",
+                  "evidence": [
+                    "ev-1"
+                  ],
+                  "kind": "formatting"
+                }
+              ],
+              "id": "c-22a8bd12b198",
+              "kind": "function",
+              "name": "TicketCard",
+              "new": {
+                "end_line": 9,
+                "path": "src/ui/TicketCard.tsx",
+                "qualified": "TicketCard",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "old": {
+                "end_line": 9,
+                "path": "src/ui/TicketCard.tsx",
+                "qualified": "TicketCard",
+                "side": "base",
+                "start_line": 3
+              },
+              "public": true,
+              "qualified": "TicketCard",
+              "signature": "TicketCard(props: { ticket: Ticket; onEscalate: () => void })"
+            }
+          ],
+          "contracts": [],
+          "coverage": {
+            "analyzed_files": 14,
+            "excluded": [],
+            "gaps": [],
+            "hops": 2,
+            "languages": [
+              [
+                "sql",
+                1
+              ],
+              [
+                "typescript",
+                13
+              ]
+            ],
+            "node_budget": 400,
+            "nodes_visited": 0,
+            "status": "complete",
+            "time_budget_ms": 8000,
+            "truncated": false
+          },
+          "downstream": [],
+          "elapsed_ms": 404,
+          "evidence": [
+            {
+              "id": "ev-1",
+              "kind": "diff",
+              "label": "TicketCard reformatted",
+              "location": {
+                "end_line": 9,
+                "path": "src/ui/TicketCard.tsx",
+                "qualified": "TicketCard",
+                "side": "candidate",
+                "start_line": 3
+              }
+            }
+          ],
+          "id": "ir-05c9105458040087",
+          "requested_at": 1798207594708659000,
+          "schema": "crane-impact/v1",
+          "semantic_change": false,
+          "subject": {
+            "analyzer": "anchor-analyzer/1",
+            "anchors": [],
+            "engine": "impact-engine/1",
+            "flows": [
+              "TicketEscalation"
+            ],
+            "graph": "impact-graph/1",
+            "hypothetical": false,
+            "kind": "worktree",
+            "policy_digest": "8e1054f7d7fb8e014ebec2aa862b6b67a759ade8581a4d5dd45ceb9f32c0bf6d6e645a53aa5e929a65d221b33d33dd96720993aa446ade5e86e9b9342f5318b4",
+            "repository_id": "cb77d22fbab372c93201da28221f1a933e5f370cb93d3a3c105bae358969163c5bd07cc6e6222b3861fc84d24354f1ef20ab5014562c8e988380bc1cc26167bc",
+            "viewer": "person",
+            "worktree": "",
+            "zones": []
+          },
+          "summary": [
+            {
+              "evidence": [
+                "ev-1"
+              ],
+              "label": "Changed",
+              "text": "No semantic change detected in analyzed code (1 reformatted)."
+            }
+          ],
+          "tests": [],
+          "totals": {
+            "changed": 1,
+            "contracts": 0,
+            "downstream": 0,
+            "gaps": 0,
+            "tests": 0,
+            "upstream": 0
+          },
+          "upstream": []
+        },
+        {
+          "base": {
+            "files": 14,
+            "kind": "commit",
+            "reference": "HEAD~1",
+            "revision": "b7c18e851ee71447c4648f8509269f7b51192d0e",
+            "tree": "83f803458a5bd6393b1f6daac66d84b069f9ed0e5ed6fb0d3d1f5e19f52770cbb05fe0b1e4e87dbb0b569390c3f3d5ff2170a2d21abc5a29b43ccfbeccd83b83"
+          },
+          "cache": "hit",
+          "candidate": {
+            "files": 14,
+            "kind": "commit",
+            "reference": "HEAD",
+            "revision": "4cbfa96910dff610f24c96db239147c58318d0db",
+            "tree": "03537ccad1dd75388c5d2db5bece05d16bdae7c4d65b3846c650bfd1283cb520ddca1f182d1fa7ea60be1063ddc3fc49dbad469c8fd3b43f65255e2b8e37224d"
+          },
+          "changed": [
+            {
+              "change": "modified",
+              "details": [
+                {
+                  "evidence": [
+                    "ev-1"
+                  ],
+                  "kind": "literal"
+                }
+              ],
+              "id": "c-22a8bd12b198",
+              "kind": "function",
+              "name": "TicketCard",
+              "new": {
+                "end_line": 9,
+                "path": "src/ui/TicketCard.tsx",
+                "qualified": "TicketCard",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "old": {
+                "end_line": 9,
+                "path": "src/ui/TicketCard.tsx",
+                "qualified": "TicketCard",
+                "side": "base",
+                "start_line": 3
+              },
+              "public": true,
+              "qualified": "TicketCard",
+              "signature": "TicketCard(props: { ticket: Ticket; onEscalate: () => void })"
+            }
+          ],
+          "contracts": [],
+          "coverage": {
+            "analyzed_files": 14,
+            "excluded": [],
+            "gaps": [],
+            "hops": 2,
+            "languages": [
+              [
+                "sql",
+                1
+              ],
+              [
+                "typescript",
+                13
+              ]
+            ],
+            "node_budget": 400,
+            "nodes_visited": 5,
+            "status": "complete",
+            "time_budget_ms": 8000,
+            "truncated": false
+          },
+          "downstream": [
+            {
+              "alternatives": 0,
+              "certainty": "inferred",
+              "direction": "downstream",
+              "distance": 1,
+              "entity": "props.onEscalate",
+              "evidence": [
+                "ev-4"
+              ],
+              "gaps": [
+                "resolved by name only"
+              ],
+              "group": "effects",
+              "id": "f-e3e3424029d3",
+              "kind": "field",
+              "path": [
+                {
+                  "entity": "TicketCard",
+                  "location": {
+                    "end_line": 6,
+                    "path": "src/ui/TicketCard.tsx",
+                    "side": "candidate",
+                    "start_line": 6
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "props.onEscalate",
+                  "relation": ""
+                }
+              ],
+              "relation": "TicketCard still reads props.onEscalate (unchanged)",
+              "severity": "secondary",
+              "severity_reason": "an unchanged dependency on the path"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "inferred",
+              "direction": "downstream",
+              "distance": 1,
+              "entity": "props.ticket.status",
+              "evidence": [
+                "ev-3"
+              ],
+              "gaps": [
+                "resolved by name only"
+              ],
+              "group": "effects",
+              "id": "f-ec02773cb15d",
+              "kind": "field",
+              "path": [
+                {
+                  "entity": "TicketCard",
+                  "location": {
+                    "end_line": 6,
+                    "path": "src/ui/TicketCard.tsx",
+                    "side": "candidate",
+                    "start_line": 6
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "props.ticket.status",
+                  "relation": ""
+                }
+              ],
+              "relation": "TicketCard still reads props.ticket.status (unchanged)",
+              "severity": "secondary",
+              "severity_reason": "an unchanged dependency on the path"
+            }
+          ],
+          "elapsed_ms": 491,
+          "evidence": [
+            {
+              "id": "ev-1",
+              "kind": "diff",
+              "label": "TicketCard changed",
+              "location": {
+                "end_line": 9,
+                "path": "src/ui/TicketCard.tsx",
+                "qualified": "TicketCard",
+                "side": "candidate",
+                "start_line": 3
+              }
+            },
+            {
+              "id": "ev-2",
+              "kind": "fact",
+              "label": "TicketList renders TicketCard",
+              "location": {
+                "end_line": 9,
+                "path": "src/ui/TicketList.tsx",
+                "side": "candidate",
+                "start_line": 9
+              }
+            },
+            {
+              "id": "ev-3",
+              "kind": "fact",
+              "label": "TicketCard reads props.ticket.status",
+              "location": {
+                "end_line": 6,
+                "path": "src/ui/TicketCard.tsx",
+                "side": "candidate",
+                "start_line": 6
+              }
+            },
+            {
+              "id": "ev-4",
+              "kind": "fact",
+              "label": "TicketCard reads props.onEscalate",
+              "location": {
+                "end_line": 6,
+                "path": "src/ui/TicketCard.tsx",
+                "side": "candidate",
+                "start_line": 6
+              }
+            },
+            {
+              "id": "ev-5",
+              "kind": "test",
+              "label": "test renders_the_escalate_button references TicketCard",
+              "location": {
+                "end_line": 7,
+                "path": "test/ticketCard.test.tsx",
+                "qualified": "renders_the_escalate_button",
+                "side": "candidate",
+                "start_line": 4
+              }
+            }
+          ],
+          "id": "ir-baae0a89ca555514",
+          "requested_at": 1798207593402955900,
+          "schema": "crane-impact/v1",
+          "semantic_change": true,
+          "subject": {
+            "analyzer": "anchor-analyzer/1",
+            "anchors": [],
+            "engine": "impact-engine/1",
+            "flows": [
+              "TicketEscalation"
+            ],
+            "graph": "impact-graph/1",
+            "hypothetical": false,
+            "kind": "range",
+            "policy_digest": "8e1054f7d7fb8e014ebec2aa862b6b67a759ade8581a4d5dd45ceb9f32c0bf6d6e645a53aa5e929a65d221b33d33dd96720993aa446ade5e86e9b9342f5318b4",
+            "repository_id": "cb77d22fbab372c93201da28221f1a933e5f370cb93d3a3c105bae358969163c5bd07cc6e6222b3861fc84d24354f1ef20ab5014562c8e988380bc1cc26167bc",
+            "viewer": "person",
+            "worktree": "",
+            "zones": []
+          },
+          "summary": [
+            {
+              "evidence": [
+                "ev-1"
+              ],
+              "label": "Changed",
+              "text": "TicketCard changes a literal only."
+            },
+            {
+              "evidence": [
+                "ev-2"
+              ],
+              "label": "Upstream",
+              "text": "TicketList renders TicketCard."
+            },
+            {
+              "evidence": [
+                "ev-1"
+              ],
+              "label": "Risk",
+              "text": "Presentation only: no read, write, call, route or signature changed."
+            },
+            {
+              "evidence": [
+                "ev-5"
+              ],
+              "label": "Verify",
+              "text": "Run renders_the_escalate_button."
+            }
+          ],
+          "tests": [
+            {
+              "evidence": [
+                "ev-5"
+              ],
+              "id": "t-e22bad62510b",
+              "location": {
+                "end_line": 7,
+                "path": "test/ticketCard.test.tsx",
+                "qualified": "renders_the_escalate_button",
+                "side": "candidate",
+                "start_line": 4
+              },
+              "name": "renders_the_escalate_button",
+              "reason": "calls TicketCard directly",
+              "source": "reference",
+              "state": "suggested"
+            }
+          ],
+          "totals": {
+            "changed": 1,
+            "contracts": 0,
+            "downstream": 2,
+            "gaps": 0,
+            "tests": 1,
+            "upstream": 1
+          },
+          "upstream": [
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "upstream",
+              "distance": 1,
+              "entity": "TicketList",
+              "evidence": [
+                "ev-2"
+              ],
+              "gaps": [],
+              "group": "callers",
+              "id": "f-28464b497c5c",
+              "kind": "function",
+              "location": {
+                "end_line": 12,
+                "path": "src/ui/TicketList.tsx",
+                "qualified": "TicketList",
+                "side": "candidate",
+                "start_line": 4
+              },
+              "new": {
+                "end_line": 12,
+                "path": "src/ui/TicketList.tsx",
+                "qualified": "TicketList",
+                "side": "candidate",
+                "start_line": 4
+              },
+              "path": [
+                {
+                  "entity": "TicketList",
+                  "location": {
+                    "end_line": 12,
+                    "path": "src/ui/TicketList.tsx",
+                    "qualified": "TicketList",
+                    "side": "candidate",
+                    "start_line": 4
+                  },
+                  "relation": ""
+                },
+                {
+                  "entity": "TicketCard",
+                  "location": {
+                    "end_line": 9,
+                    "path": "src/ui/TicketList.tsx",
+                    "side": "candidate",
+                    "start_line": 9
+                  },
+                  "relation": "is rendered by"
+                }
+              ],
+              "relation": "TicketList renders TicketCard",
+              "severity": "behavior",
+              "severity_reason": "TicketList renders TicketCard, whose behavior changed; reachability alone does not prove it breaks"
+            }
+          ]
+        },
+        {
+          "base": {
+            "files": 14,
+            "kind": "commit",
+            "reference": "HEAD",
+            "revision": "de8f8da524582c14c62520038fd42e8832efada7",
+            "tree": "fa4a095194a7462459c8634c097e40e0dcb2b4ae356e444bda34ee47695efc29ec652c4723084f7ee1d084707c9e271759d69ed772f90ecd6e373f9a7a85d445"
+          },
+          "cache": "miss",
+          "candidate": {
+            "files": 14,
+            "kind": "patch",
+            "revision": "patch:83f803458a5bd6393b1f6daa",
+            "tree": "83f803458a5bd6393b1f6daac66d84b069f9ed0e5ed6fb0d3d1f5e19f52770cbb05fe0b1e4e87dbb0b569390c3f3d5ff2170a2d21abc5a29b43ccfbeccd83b83"
+          },
+          "changed": [
+            {
+              "change": "modified",
+              "details": [
+                {
+                  "after": "ticket.updatedAt",
+                  "before": "ticket.createdAt",
+                  "evidence": [
+                    "ev-1",
+                    "ev-2"
+                  ],
+                  "kind": "field_substitution"
+                }
+              ],
+              "id": "c-a48fc03e3df0",
+              "kind": "method",
+              "name": "canEscalate",
+              "new": {
+                "end_line": 13,
+                "path": "src/escalation/EscalationService.ts",
+                "qualified": "EscalationService.canEscalate",
+                "side": "candidate",
+                "start_line": 7
+              },
+              "old": {
+                "end_line": 13,
+                "path": "src/escalation/EscalationService.ts",
+                "qualified": "EscalationService.canEscalate",
+                "side": "base",
+                "start_line": 7
+              },
+              "public": true,
+              "qualified": "EscalationService.canEscalate",
+              "signature": "canEscalate(ticket: Ticket, now: number): boolean"
+            }
+          ],
+          "contracts": [],
+          "coverage": {
+            "analyzed_files": 14,
+            "excluded": [],
+            "gaps": [],
+            "hops": 2,
+            "languages": [
+              [
+                "sql",
+                1
+              ],
+              [
+                "typescript",
+                13
+              ]
+            ],
+            "node_budget": 400,
+            "nodes_visited": 9,
+            "status": "complete",
+            "time_budget_ms": 8000,
+            "truncated": false
+          },
+          "downstream": [
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "downstream",
+              "distance": 1,
+              "entity": "Ticket.updatedAt",
+              "evidence": [
+                "ev-6"
+              ],
+              "gaps": [],
+              "group": "effects",
+              "id": "f-a6bbf4ea148e",
+              "kind": "field",
+              "location": {
+                "end_line": 5,
+                "path": "src/escalation/types.ts",
+                "qualified": "Ticket.updatedAt",
+                "side": "candidate",
+                "start_line": 5
+              },
+              "new": {
+                "end_line": 5,
+                "path": "src/escalation/types.ts",
+                "qualified": "Ticket.updatedAt",
+                "side": "candidate",
+                "start_line": 5
+              },
+              "path": [
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 11,
+                    "path": "src/escalation/EscalationService.ts",
+                    "side": "candidate",
+                    "start_line": 11
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "Ticket.updatedAt",
+                  "location": {
+                    "end_line": 5,
+                    "path": "src/escalation/types.ts",
+                    "qualified": "Ticket.updatedAt",
+                    "side": "candidate",
+                    "start_line": 5
+                  },
+                  "relation": ""
+                }
+              ],
+              "relation": "canEscalate now reads Ticket.updatedAt",
+              "severity": "behavior",
+              "severity_reason": "a new data dependency of canEscalate"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "downstream",
+              "distance": 2,
+              "entity": "TicketStore.touch",
+              "evidence": [
+                "ev-6",
+                "ev-7"
+              ],
+              "gaps": [],
+              "group": "effects",
+              "id": "f-3ee9b709d11f",
+              "kind": "method",
+              "location": {
+                "end_line": 14,
+                "path": "src/tickets/TicketStore.ts",
+                "qualified": "TicketStore.touch",
+                "side": "candidate",
+                "start_line": 12
+              },
+              "new": {
+                "end_line": 14,
+                "path": "src/tickets/TicketStore.ts",
+                "qualified": "TicketStore.touch",
+                "side": "candidate",
+                "start_line": 12
+              },
+              "path": [
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 11,
+                    "path": "src/escalation/EscalationService.ts",
+                    "side": "candidate",
+                    "start_line": 11
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "Ticket.updatedAt",
+                  "location": {
+                    "end_line": 13,
+                    "path": "src/tickets/TicketStore.ts",
+                    "side": "candidate",
+                    "start_line": 13
+                  },
+                  "relation": "is written by"
+                },
+                {
+                  "entity": "TicketStore.touch",
+                  "location": {
+                    "end_line": 14,
+                    "path": "src/tickets/TicketStore.ts",
+                    "qualified": "TicketStore.touch",
+                    "side": "candidate",
+                    "start_line": 12
+                  },
+                  "relation": ""
+                }
+              ],
+              "relation": "TicketStore.touch writes Ticket.updatedAt, which canEscalate now reads",
+              "severity": "behavior",
+              "severity_reason": "TicketStore.touch writes the field canEscalate now reads, so it now influences the result"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "downstream",
+              "distance": 1,
+              "entity": "Ticket.status",
+              "evidence": [
+                "ev-8"
+              ],
+              "gaps": [],
+              "group": "effects",
+              "id": "f-113c509ee854",
+              "kind": "field",
+              "location": {
+                "end_line": 3,
+                "path": "src/escalation/types.ts",
+                "qualified": "Ticket.status",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "new": {
+                "end_line": 3,
+                "path": "src/escalation/types.ts",
+                "qualified": "Ticket.status",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "path": [
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 8,
+                    "path": "src/escalation/EscalationService.ts",
+                    "side": "candidate",
+                    "start_line": 8
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "Ticket.status",
+                  "location": {
+                    "end_line": 3,
+                    "path": "src/escalation/types.ts",
+                    "qualified": "Ticket.status",
+                    "side": "candidate",
+                    "start_line": 3
+                  },
+                  "relation": ""
+                }
+              ],
+              "relation": "canEscalate still reads Ticket.status (unchanged)",
+              "severity": "secondary",
+              "severity_reason": "an unchanged dependency on the path"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "downstream",
+              "distance": 1,
+              "entity": "policy.sla.minutes",
+              "evidence": [
+                "ev-9"
+              ],
+              "gaps": [],
+              "group": "effects",
+              "id": "f-ab6396469c13",
+              "kind": "field",
+              "location": {
+                "end_line": 3,
+                "path": "src/escalation/policy.ts",
+                "qualified": "policy.sla.minutes",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "new": {
+                "end_line": 3,
+                "path": "src/escalation/policy.ts",
+                "qualified": "policy.sla.minutes",
+                "side": "candidate",
+                "start_line": 3
+              },
+              "path": [
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 12,
+                    "path": "src/escalation/EscalationService.ts",
+                    "side": "candidate",
+                    "start_line": 12
+                  },
+                  "relation": "reads"
+                },
+                {
+                  "entity": "policy.sla.minutes",
+                  "location": {
+                    "end_line": 3,
+                    "path": "src/escalation/policy.ts",
+                    "qualified": "policy.sla.minutes",
+                    "side": "candidate",
+                    "start_line": 3
+                  },
+                  "relation": ""
+                }
+              ],
+              "relation": "canEscalate still reads policy.sla.minutes (unchanged)",
+              "severity": "secondary",
+              "severity_reason": "an unchanged dependency on the path"
+            }
+          ],
+          "elapsed_ms": 891,
+          "evidence": [
+            {
+              "id": "ev-1",
+              "kind": "fact",
+              "label": "canEscalate reads ticket.createdAt",
+              "location": {
+                "end_line": 11,
+                "path": "src/escalation/EscalationService.ts",
+                "qualified": "EscalationService.canEscalate",
+                "side": "base",
+                "start_line": 11
+              }
+            },
+            {
+              "id": "ev-2",
+              "kind": "fact",
+              "label": "canEscalate reads ticket.updatedAt",
+              "location": {
+                "end_line": 11,
+                "path": "src/escalation/EscalationService.ts",
+                "qualified": "EscalationService.canEscalate",
+                "side": "candidate",
+                "start_line": 11
+              }
+            },
+            {
+              "id": "ev-3",
+              "kind": "fact",
+              "label": "TicketController.escalate calls EscalationService.canEscalate",
+              "location": {
+                "end_line": 9,
+                "path": "src/http/TicketController.ts",
+                "side": "candidate",
+                "start_line": 9
+              }
+            },
+            {
+              "id": "ev-4",
+              "kind": "fact",
+              "label": "POST /tickets/{id}/escalate is registered with handler TicketController.escalate",
+              "location": {
+                "end_line": 10,
+                "path": "src/http/routes.ts",
+                "side": "candidate",
+                "start_line": 10
+              }
+            },
+            {
+              "id": "ev-6",
+              "kind": "fact",
+              "label": "EscalationService.canEscalate reads Ticket.updatedAt",
+              "location": {
+                "end_line": 11,
+                "path": "src/escalation/EscalationService.ts",
+                "side": "candidate",
+                "start_line": 11
+              }
+            },
+            {
+              "id": "ev-7",
+              "kind": "fact",
+              "label": "TicketStore.touch writes Ticket.updatedAt",
+              "location": {
+                "end_line": 13,
+                "path": "src/tickets/TicketStore.ts",
+                "side": "candidate",
+                "start_line": 13
+              }
+            },
+            {
+              "id": "ev-8",
+              "kind": "fact",
+              "label": "EscalationService.canEscalate reads Ticket.status",
+              "location": {
+                "end_line": 8,
+                "path": "src/escalation/EscalationService.ts",
+                "side": "candidate",
+                "start_line": 8
+              }
+            },
+            {
+              "id": "ev-9",
+              "kind": "fact",
+              "label": "EscalationService.canEscalate reads policy.sla.minutes",
+              "location": {
+                "end_line": 12,
+                "path": "src/escalation/EscalationService.ts",
+                "side": "candidate",
+                "start_line": 12
+              }
+            },
+            {
+              "id": "ev-10",
+              "kind": "test",
+              "label": "test eligibility_uses_creation_time references canEscalate",
+              "location": {
+                "end_line": 9,
+                "path": "test/escalation.test.ts",
+                "qualified": "eligibility_uses_creation_time",
+                "side": "candidate",
+                "start_line": 5
+              }
+            },
+            {
+              "id": "ev-11",
+              "kind": "test",
+              "label": "test escalates_at_exact_sla_boundary references canEscalate",
+              "location": {
+                "end_line": 16,
+                "path": "test/escalation.test.ts",
+                "qualified": "escalates_at_exact_sla_boundary",
+                "side": "candidate",
+                "start_line": 11
+              }
+            },
+            {
+              "id": "ev-12",
+              "kind": "test",
+              "label": "test closed_tickets_never_escalate references canEscalate",
+              "location": {
+                "end_line": 22,
+                "path": "test/escalation.test.ts",
+                "qualified": "closed_tickets_never_escalate",
+                "side": "candidate",
+                "start_line": 18
+              }
+            }
+          ],
+          "id": "ir-bab0457d2c5331a9",
+          "requested_at": 1798207586757517700,
+          "schema": "crane-impact/v1",
+          "semantic_change": true,
+          "subject": {
+            "analyzer": "anchor-analyzer/1",
+            "anchors": [],
+            "engine": "impact-engine/1",
+            "flows": [
+              "TicketEscalation"
+            ],
+            "graph": "impact-graph/1",
+            "hypothetical": false,
+            "kind": "patch",
+            "policy_digest": "8e1054f7d7fb8e014ebec2aa862b6b67a759ade8581a4d5dd45ceb9f32c0bf6d6e645a53aa5e929a65d221b33d33dd96720993aa446ade5e86e9b9342f5318b4",
+            "repository_id": "cb77d22fbab372c93201da28221f1a933e5f370cb93d3a3c105bae358969163c5bd07cc6e6222b3861fc84d24354f1ef20ab5014562c8e988380bc1cc26167bc",
+            "viewer": "person",
+            "worktree": "",
+            "zones": []
+          },
+          "summary": [
+            {
+              "evidence": [
+                "ev-1",
+                "ev-2"
+              ],
+              "label": "Changed",
+              "text": "canEscalate now reads updatedAt instead of createdAt."
+            },
+            {
+              "evidence": [
+                "ev-3"
+              ],
+              "label": "Upstream",
+              "text": "TicketController.escalate uses this decision. 1 more reaches it indirectly."
+            },
+            {
+              "evidence": [
+                "ev-1",
+                "ev-2"
+              ],
+              "label": "Downstream",
+              "text": "canEscalate now reads Ticket.updatedAt. No direct write appears in this diff."
+            },
+            {
+              "evidence": [
+                "ev-6",
+                "ev-7"
+              ],
+              "label": "Risk",
+              "text": "Writing updatedAt (TicketStore.touch) now changes this result."
+            },
+            {
+              "evidence": [
+                "ev-10",
+                "ev-11"
+              ],
+              "label": "Verify",
+              "text": "Run eligibility_uses_creation_time and escalates_at_exact_sla_boundary."
+            }
+          ],
+          "tests": [
+            {
+              "evidence": [
+                "ev-10"
+              ],
+              "id": "t-49418c64ae71",
+              "location": {
+                "end_line": 9,
+                "path": "test/escalation.test.ts",
+                "qualified": "eligibility_uses_creation_time",
+                "side": "candidate",
+                "start_line": 5
+              },
+              "name": "eligibility_uses_creation_time",
+              "reason": "calls canEscalate directly",
+              "source": "reference",
+              "state": "suggested"
+            },
+            {
+              "evidence": [
+                "ev-11"
+              ],
+              "id": "t-100f0916e323",
+              "location": {
+                "end_line": 16,
+                "path": "test/escalation.test.ts",
+                "qualified": "escalates_at_exact_sla_boundary",
+                "side": "candidate",
+                "start_line": 11
+              },
+              "name": "escalates_at_exact_sla_boundary",
+              "reason": "calls canEscalate directly",
+              "source": "reference",
+              "state": "suggested"
+            },
+            {
+              "evidence": [
+                "ev-12"
+              ],
+              "id": "t-981e259424a3",
+              "location": {
+                "end_line": 22,
+                "path": "test/escalation.test.ts",
+                "qualified": "closed_tickets_never_escalate",
+                "side": "candidate",
+                "start_line": 18
+              },
+              "name": "closed_tickets_never_escalate",
+              "reason": "calls canEscalate directly",
+              "source": "reference",
+              "state": "suggested"
+            }
+          ],
+          "totals": {
+            "changed": 1,
+            "contracts": 0,
+            "downstream": 4,
+            "gaps": 0,
+            "tests": 3,
+            "upstream": 2
+          },
+          "upstream": [
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "upstream",
+              "distance": 1,
+              "entity": "TicketController.escalate",
+              "evidence": [
+                "ev-3"
+              ],
+              "gaps": [],
+              "group": "callers",
+              "id": "f-2b57528e3d44",
+              "kind": "method",
+              "location": {
+                "end_line": 14,
+                "path": "src/http/TicketController.ts",
+                "qualified": "TicketController.escalate",
+                "side": "candidate",
+                "start_line": 7
+              },
+              "new": {
+                "end_line": 14,
+                "path": "src/http/TicketController.ts",
+                "qualified": "TicketController.escalate",
+                "side": "candidate",
+                "start_line": 7
+              },
+              "path": [
+                {
+                  "entity": "TicketController.escalate",
+                  "location": {
+                    "end_line": 14,
+                    "path": "src/http/TicketController.ts",
+                    "qualified": "TicketController.escalate",
+                    "side": "candidate",
+                    "start_line": 7
+                  },
+                  "relation": ""
+                },
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 9,
+                    "path": "src/http/TicketController.ts",
+                    "side": "candidate",
+                    "start_line": 9
+                  },
+                  "relation": "is called by"
+                }
+              ],
+              "relation": "TicketController.escalate calls canEscalate",
+              "severity": "behavior",
+              "severity_reason": "TicketController.escalate calls canEscalate, whose behavior changed; reachability alone does not prove it breaks"
+            },
+            {
+              "alternatives": 0,
+              "certainty": "declared",
+              "direction": "upstream",
+              "distance": 2,
+              "entity": "POST /tickets/{id}/escalate",
+              "evidence": [
+                "ev-3",
+                "ev-4"
+              ],
+              "gaps": [],
+              "group": "callers",
+              "id": "f-efa002062ee8",
+              "kind": "endpoint",
+              "location": {
+                "end_line": 10,
+                "path": "src/http/routes.ts",
+                "qualified": "POST /tickets/{id}/escalate",
+                "side": "candidate",
+                "start_line": 10
+              },
+              "new": {
+                "end_line": 10,
+                "path": "src/http/routes.ts",
+                "qualified": "POST /tickets/{id}/escalate",
+                "side": "candidate",
+                "start_line": 10
+              },
+              "path": [
+                {
+                  "entity": "POST /tickets/{id}/escalate",
+                  "location": {
+                    "end_line": 10,
+                    "path": "src/http/routes.ts",
+                    "qualified": "POST /tickets/{id}/escalate",
+                    "side": "candidate",
+                    "start_line": 10
+                  },
+                  "relation": ""
+                },
+                {
+                  "entity": "TicketController.escalate",
+                  "location": {
+                    "end_line": 10,
+                    "path": "src/http/routes.ts",
+                    "side": "candidate",
+                    "start_line": 10
+                  },
+                  "relation": "handles route"
+                },
+                {
+                  "entity": "EscalationService.canEscalate",
+                  "location": {
+                    "end_line": 9,
+                    "path": "src/http/TicketController.ts",
+                    "side": "candidate",
+                    "start_line": 9
+                  },
+                  "relation": "is called by"
+                }
+              ],
+              "relation": "POST /tickets/{id}/escalate reaches canEscalate through TicketController.escalate",
+              "severity": "secondary",
+              "severity_reason": "reaches canEscalate through 2 hop(s); a secondary effect at most"
+            }
+          ]
+        }
+      ],
+      "schema": "crane-impact/v1"
+    }
+  },
+  "created_at": 1798207597264
+}

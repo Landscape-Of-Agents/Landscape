@@ -1,0 +1,13 @@
+diff --git a/src/escalation/EscalationService.ts b/src/escalation/EscalationService.ts
+index b7a7f6c..eba19bb 100644
+--- a/src/escalation/EscalationService.ts
++++ b/src/escalation/EscalationService.ts
+@@ -8,7 +8,7 @@ export class EscalationService {
+     if (ticket.status === "closed") {
+       return false;
+     }
+-    const age = now - ticket.createdAt;
++    const age = now - ticket.updatedAt;
+     return age >= this.policy.sla.minutes * 60000;
+   }
+ }

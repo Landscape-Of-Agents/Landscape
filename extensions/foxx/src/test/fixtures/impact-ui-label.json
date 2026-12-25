@@ -1,0 +1,348 @@
+{
+  "schema_version": 1,
+  "command": "impact.analyze",
+  "request_id": "req_8645cd4f70ef8ae24de5",
+  "status": "ok",
+  "reason_codes": [],
+  "summary": "TicketCard changes a literal only.",
+  "refs": {
+    "base": "fff9469b6e93aa5b23293fdccce9b5174117b3bb",
+    "candidate": "worktree:465f1aa20184c35ef0bfac21",
+    "report": "ir-d13bebab390117d7"
+  },
+  "data": {
+    "base": {
+      "files": 14,
+      "kind": "commit",
+      "reference": "HEAD",
+      "revision": "fff9469b6e93aa5b23293fdccce9b5174117b3bb",
+      "tree": "fa4a095194a7462459c8634c097e40e0dcb2b4ae356e444bda34ee47695efc29ec652c4723084f7ee1d084707c9e271759d69ed772f90ecd6e373f9a7a85d445"
+    },
+    "cache": "miss",
+    "candidate": {
+      "files": 14,
+      "kind": "worktree",
+      "revision": "worktree:465f1aa20184c35ef0bfac21",
+      "tree": "465f1aa20184c35ef0bfac21aca61bbb5e890b4c2390818a57082764f8bf1a092be4b60622dbc7d35dde45c57bdbe418faf7c68a1c3138a0885970913ba41a1d"
+    },
+    "changed": [
+      {
+        "change": "modified",
+        "details": [
+          {
+            "evidence": [
+              "ev-1"
+            ],
+            "kind": "literal"
+          }
+        ],
+        "id": "c-22a8bd12b198",
+        "kind": "function",
+        "name": "TicketCard",
+        "new": {
+          "end_line": 9,
+          "path": "src/ui/TicketCard.tsx",
+          "qualified": "TicketCard",
+          "side": "candidate",
+          "start_line": 3
+        },
+        "old": {
+          "end_line": 9,
+          "path": "src/ui/TicketCard.tsx",
+          "qualified": "TicketCard",
+          "side": "base",
+          "start_line": 3
+        },
+        "public": true,
+        "qualified": "TicketCard",
+        "signature": "TicketCard(props: { ticket: Ticket; onEscalate: () => void })"
+      }
+    ],
+    "contracts": [],
+    "coverage": {
+      "analyzed_files": 14,
+      "excluded": [],
+      "gaps": [],
+      "hops": 2,
+      "languages": [
+        [
+          "sql",
+          1
+        ],
+        [
+          "typescript",
+          13
+        ]
+      ],
+      "node_budget": 400,
+      "nodes_visited": 5,
+      "status": "complete",
+      "time_budget_ms": 8000,
+      "truncated": false
+    },
+    "downstream": [
+      {
+        "alternatives": 0,
+        "certainty": "inferred",
+        "direction": "downstream",
+        "distance": 1,
+        "entity": "props.onEscalate",
+        "evidence": [
+          "ev-4"
+        ],
+        "gaps": [
+          "resolved by name only"
+        ],
+        "group": "effects",
+        "id": "f-e3e3424029d3",
+        "kind": "field",
+        "path": [
+          {
+            "entity": "TicketCard",
+            "location": {
+              "end_line": 6,
+              "path": "src/ui/TicketCard.tsx",
+              "side": "candidate",
+              "start_line": 6
+            },
+            "relation": "reads"
+          },
+          {
+            "entity": "props.onEscalate",
+            "relation": ""
+          }
+        ],
+        "relation": "TicketCard still reads props.onEscalate (unchanged)",
+        "severity": "secondary",
+        "severity_reason": "an unchanged dependency on the path"
+      },
+      {
+        "alternatives": 0,
+        "certainty": "inferred",
+        "direction": "downstream",
+        "distance": 1,
+        "entity": "props.ticket.status",
+        "evidence": [
+          "ev-3"
+        ],
+        "gaps": [
+          "resolved by name only"
+        ],
+        "group": "effects",
+        "id": "f-ec02773cb15d",
+        "kind": "field",
+        "path": [
+          {
+            "entity": "TicketCard",
+            "location": {
+              "end_line": 6,
+              "path": "src/ui/TicketCard.tsx",
+              "side": "candidate",
+              "start_line": 6
+            },
+            "relation": "reads"
+          },
+          {
+            "entity": "props.ticket.status",
+            "relation": ""
+          }
+        ],
+        "relation": "TicketCard still reads props.ticket.status (unchanged)",
+        "severity": "secondary",
+        "severity_reason": "an unchanged dependency on the path"
+      }
+    ],
+    "elapsed_ms": 347,
+    "evidence": [
+      {
+        "id": "ev-1",
+        "kind": "diff",
+        "label": "TicketCard changed",
+        "location": {
+          "end_line": 9,
+          "path": "src/ui/TicketCard.tsx",
+          "qualified": "TicketCard",
+          "side": "candidate",
+          "start_line": 3
+        }
+      },
+      {
+        "id": "ev-2",
+        "kind": "fact",
+        "label": "TicketList renders TicketCard",
+        "location": {
+          "end_line": 9,
+          "path": "src/ui/TicketList.tsx",
+          "side": "candidate",
+          "start_line": 9
+        }
+      },
+      {
+        "id": "ev-3",
+        "kind": "fact",
+        "label": "TicketCard reads props.ticket.status",
+        "location": {
+          "end_line": 6,
+          "path": "src/ui/TicketCard.tsx",
+          "side": "candidate",
+          "start_line": 6
+        }
+      },
+      {
+        "id": "ev-4",
+        "kind": "fact",
+        "label": "TicketCard reads props.onEscalate",
+        "location": {
+          "end_line": 6,
+          "path": "src/ui/TicketCard.tsx",
+          "side": "candidate",
+          "start_line": 6
+        }
+      },
+      {
+        "id": "ev-5",
+        "kind": "test",
+        "label": "test renders_the_escalate_button references TicketCard",
+        "location": {
+          "end_line": 7,
+          "path": "test/ticketCard.test.tsx",
+          "qualified": "renders_the_escalate_button",
+          "side": "candidate",
+          "start_line": 4
+        }
+      }
+    ],
+    "id": "ir-d13bebab390117d7",
+    "requested_at": 1767000000000000002,
+    "schema": "crane-impact/v1",
+    "semantic_change": true,
+    "subject": {
+      "analyzer": "anchor-analyzer/1",
+      "anchors": [],
+      "engine": "impact-engine/1",
+      "flows": [],
+      "graph": "impact-graph/1",
+      "hypothetical": false,
+      "kind": "worktree",
+      "policy_digest": "",
+      "repository_id": "",
+      "viewer": "person",
+      "worktree": "5fbb0716e0ba3c92",
+      "zones": []
+    },
+    "summary": [
+      {
+        "evidence": [
+          "ev-1"
+        ],
+        "label": "Changed",
+        "text": "TicketCard changes a literal only."
+      },
+      {
+        "evidence": [
+          "ev-2"
+        ],
+        "label": "Upstream",
+        "text": "TicketList renders TicketCard."
+      },
+      {
+        "evidence": [
+          "ev-1"
+        ],
+        "label": "Risk",
+        "text": "Presentation only: no read, write, call, route or signature changed."
+      },
+      {
+        "evidence": [
+          "ev-5"
+        ],
+        "label": "Verify",
+        "text": "Run renders_the_escalate_button."
+      }
+    ],
+    "tests": [
+      {
+        "evidence": [
+          "ev-5"
+        ],
+        "id": "t-e22bad62510b",
+        "location": {
+          "end_line": 7,
+          "path": "test/ticketCard.test.tsx",
+          "qualified": "renders_the_escalate_button",
+          "side": "candidate",
+          "start_line": 4
+        },
+        "name": "renders_the_escalate_button",
+        "reason": "calls TicketCard directly",
+        "source": "reference",
+        "state": "suggested"
+      }
+    ],
+    "totals": {
+      "changed": 1,
+      "contracts": 0,
+      "downstream": 2,
+      "gaps": 0,
+      "tests": 1,
+      "upstream": 1
+    },
+    "upstream": [
+      {
+        "alternatives": 0,
+        "certainty": "declared",
+        "direction": "upstream",
+        "distance": 1,
+        "entity": "TicketList",
+        "evidence": [
+          "ev-2"
+        ],
+        "gaps": [],
+        "group": "callers",
+        "id": "f-28464b497c5c",
+        "kind": "function",
+        "location": {
+          "end_line": 12,
+          "path": "src/ui/TicketList.tsx",
+          "qualified": "TicketList",
+          "side": "candidate",
+          "start_line": 4
+        },
+        "new": {
+          "end_line": 12,
+          "path": "src/ui/TicketList.tsx",
+          "qualified": "TicketList",
+          "side": "candidate",
+          "start_line": 4
+        },
+        "path": [
+          {
+            "entity": "TicketList",
+            "location": {
+              "end_line": 12,
+              "path": "src/ui/TicketList.tsx",
+              "qualified": "TicketList",
+              "side": "candidate",
+              "start_line": 4
+            },
+            "relation": ""
+          },
+          {
+            "entity": "TicketCard",
+            "location": {
+              "end_line": 9,
+              "path": "src/ui/TicketList.tsx",
+              "side": "candidate",
+              "start_line": 9
+            },
+            "relation": "is rendered by"
+          }
+        ],
+        "relation": "TicketList renders TicketCard",
+        "severity": "behavior",
+        "severity_reason": "TicketList renders TicketCard, whose behavior changed; reachability alone does not prove it breaks"
+      }
+    ]
+  },
+  "created_at": 1798207053362
+}

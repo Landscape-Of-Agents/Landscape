@@ -1,0 +1,13 @@
+diff --git a/src/ui/TicketCard.tsx b/src/ui/TicketCard.tsx
+index f3ae680..93c7acf 100644
+--- a/src/ui/TicketCard.tsx
++++ b/src/ui/TicketCard.tsx
+@@ -4,7 +4,7 @@ export function TicketCard(props: { ticket: Ticket; onEscalate: () => void }) {
+   return (
+     <div className="ticket-card">
+       <span className="status">{props.ticket.status}</span>
+-      <button title="Escalate this ticket" onClick={props.onEscalate}>
++      <button title="Request escalation for this ticket" onClick={props.onEscalate}>
+         Escalate
+       </button>
+     </div>

@@ -1,0 +1,36 @@
+{
+  "event": "check_run",
+  "delivery": "11111111-0000-4000-8000-000000000004",
+  "payload": {
+    "action": "rerequested",
+    "check_run": {
+      "name": "Landscape / Verification",
+      "head_sha": "{{HEAD2}}",
+      "pull_requests": [
+        {
+          "number": 1,
+          "base": {
+            "ref": "main",
+            "sha": "{{BASE}}"
+          },
+          "head": {
+            "ref": "mer-184",
+            "sha": "{{HEAD2}}"
+          }
+        }
+      ]
+    },
+    "repository": {
+      "id": 4242,
+      "full_name": "acme/merchant",
+      "private": true
+    },
+    "installation": {
+      "id": 77
+    },
+    "sender": {
+      "login": "author",
+      "type": "User"
+    }
+  }
+}

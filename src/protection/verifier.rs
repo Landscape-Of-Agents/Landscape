@@ -35,6 +35,8 @@ pub(crate) const VERDICT_SCHEMA: &str = "crane.verdict/v1";
     - head: String - candidate revision
     - evidence: Vec<PathBuf> - session evidence bundles ('crane evidence export')
     - require_evidence: bool - missing evidence makes the verdict UNRESOLVED
+    - no_candidate_code: bool - never run the candidate's tests (a privileged reporter); rules that
+      need them stay unresolved unless validated evidence is imported
 */
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Request {
@@ -42,6 +44,7 @@ pub(crate) struct Request {
     pub(crate) head: String,
     pub(crate) evidence: Vec<PathBuf>,
     pub(crate) require_evidence: bool,
+    pub(crate) no_candidate_code: bool,
 }
 
 /** One check of the verdict
@@ -68,6 +71,8 @@ pub(crate) struct Check {
     - changed: Vec<String> - paths the candidate changes
     - limitations: Vec<String> - what this verdict does not establish
     - evidence: Vec<Value> - the evidence references and what was found in them
+    - contract_report: Value - the contract gate's full JSON report (not serialized; Null when the
+      gate did not run)
 */
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct Verdict {
@@ -78,6 +83,8 @@ pub(crate) struct Verdict {
     pub(crate) changed: Vec<String>,
     pub(crate) limitations: Vec<String>,
     pub(crate) evidence: Vec<Value>,
+    #[serde(skip)]
+    pub(crate) contract_report: Value,
 }
 
 impl Verdict {
@@ -396,6 +403,7 @@ pub(crate) fn verify(workspace: &Workspace, request: &Request) -> Result<Verdict
     });
     // 4. Flow contracts: the existing merge gate under the base's signed contracts
     let contracts_at_base = text_at(workspace, &merge_base, ".crane/contracts.json").is_some();
+    let mut contract_report = Value::Null;
     checks.push(if !contracts_at_base {
         Check {
             id: "flow_contracts".into(),
@@ -404,8 +412,13 @@ pub(crate) fn verify(workspace: &Workspace, request: &Request) -> Result<Verdict
             findings: Vec::new(),
         }
     } else {
-        contracts_check(workspace, &merge_base, &head)
+        let (check, report) = contracts_check(workspace, &merge_base, &head, request.no_candidate_code);
+        contract_report = report;
+        check
     });
+    if request.no_candidate_code {
+        limitations.push("the candidate's code was not run (privileged reporter); test and trace rules need imported evidence".into());
+    }
     // 5. Evidence offered with the change
     let mut evidence_refs = Vec::new();
     let mut evidence_findings = Vec::new();
@@ -499,6 +512,7 @@ pub(crate) fn verify(workspace: &Workspace, request: &Request) -> Result<Verdict
         changed,
         limitations,
         evidence: evidence_refs,
+        contract_report,
     })
 }
 
@@ -507,40 +521,51 @@ pub(crate) fn verify(workspace: &Workspace, request: &Request) -> Result<Verdict
     - workspace: &Workspace - repository
     - base: &str - base commit
     - head: &str - head commit
+    - no_tests: bool - do not run the candidate's tests
  * Output
-    - Check
+    - (Check, Value) - the check and the gate's full JSON report (Null when it did not run)
 */
-fn contracts_check(workspace: &Workspace, base: &str, head: &str) -> Check {
+fn contracts_check(workspace: &Workspace, base: &str, head: &str, no_tests: bool) -> (Check, Value) {
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
         Err(error) => {
-            return Check {
-                id: "flow_contracts".into(),
-                required: true,
-                status: "UNRESOLVED".into(),
-                findings: vec![finding("VERIFIER_UNAVAILABLE", error.to_string(), None)],
-            }
+            return (
+                Check {
+                    id: "flow_contracts".into(),
+                    required: true,
+                    status: "UNRESOLVED".into(),
+                    findings: vec![finding("VERIFIER_UNAVAILABLE", error.to_string(), None)],
+                },
+                Value::Null,
+            )
         }
     };
+    let mut arguments = vec![
+        "flow", "contract", "verify", "--stage", "merge", "--base", base, "--head", head,
+        "--format", "json",
+    ];
+    if no_tests {
+        arguments.push("--no-tests");
+    }
     let output = std::process::Command::new(exe)
         .current_dir(&workspace.root)
-        .args([
-            "flow", "contract", "verify", "--stage", "merge", "--base", base, "--head", head,
-            "--format", "json",
-        ])
+        .args(&arguments)
         .stdin(std::process::Stdio::null())
         .output();
     let Ok(output) = output else {
-        return Check {
-            id: "flow_contracts".into(),
-            required: true,
-            status: "UNRESOLVED".into(),
-            findings: vec![finding(
-                "VERIFIER_UNAVAILABLE",
-                "the contract gate could not run".into(),
-                None,
-            )],
-        };
+        return (
+            Check {
+                id: "flow_contracts".into(),
+                required: true,
+                status: "UNRESOLVED".into(),
+                findings: vec![finding(
+                    "VERIFIER_UNAVAILABLE",
+                    "the contract gate could not run".into(),
+                    None,
+                )],
+            },
+            Value::Null,
+        );
     };
     let report: Value = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
     let status = match output.status.code() {
@@ -580,12 +605,15 @@ fn contracts_check(workspace: &Workspace, base: &str, head: &str) -> Check {
     } else {
         findings
     };
-    Check {
-        id: "flow_contracts".into(),
-        required: true,
-        status: status.into(),
-        findings,
-    }
+    (
+        Check {
+            id: "flow_contracts".into(),
+            required: true,
+            status: status.into(),
+            findings,
+        },
+        report,
+    )
 }
 
 /** Check one evidence bundle: its chain and checkpoint, the session's assessment, and that the

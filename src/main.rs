@@ -28,6 +28,7 @@ mod github;
 mod governance;
 mod hooks;
 mod impact;
+mod prverify;
 mod insight;
 mod integrations;
 mod invocation;

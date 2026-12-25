@@ -1,0 +1,361 @@
+{
+  "attestation": {
+    "evaluated_at": "X",
+    "gate": "failure",
+    "issuer": "X",
+    "report_digest": "X",
+    "report_id": "vr_X",
+    "schema": "crane.prverify.attestation/v1",
+    "signature": "X",
+    "subject": {
+      "applies_to": "pr_diff",
+      "attempt": 1,
+      "comparison_base": "<BASE>",
+      "evaluated": "<SHA>",
+      "event_id": null,
+      "flows": [
+        "TicketEscalation"
+      ],
+      "head": "<HEAD1>",
+      "installation": null,
+      "policy_version": "pv_X:X",
+      "pull_request": null,
+      "repository": null,
+      "repository_id": "X",
+      "sessions": [
+        "ses_X"
+      ],
+      "target_base": "<BASE>",
+      "task": "MER-184",
+      "verifier_version": "crane-pr-verifier/0.6.1",
+      "zones": []
+    },
+    "subject_key": "sub_X",
+    "verdict": "CHANGES_REQUIRED"
+  },
+  "report": {
+    "action": "Restore the protected lines or request approval from the Flow owner (support-platform).",
+    "authorship": {
+      "agent_files": [
+        "src/ui/escalateButton.js"
+      ],
+      "denied_attempts": 1,
+      "state": "mixed",
+      "unattributed": [
+        "src/tickets/checks.js"
+      ]
+    },
+    "changes": [
+      {
+        "examined": true,
+        "kind": "text",
+        "mode_change": null,
+        "old_path": null,
+        "path": "src/tickets/checks.js",
+        "status": "modified"
+      },
+      {
+        "examined": true,
+        "kind": "text",
+        "mode_change": null,
+        "old_path": null,
+        "path": "src/ui/escalateButton.js",
+        "status": "modified"
+      }
+    ],
+    "check": "Landscape / Verification",
+    "controls": [
+      {
+        "applicability": "applicable",
+        "evidence": "checks.js:24",
+        "findings": [
+          "f_X"
+        ],
+        "id": "task_scope",
+        "method": "changed paths against the write scopes of the task's verified sessions",
+        "reasons": [],
+        "required": true,
+        "result": "Outside scope",
+        "state": "failed",
+        "title": "Task scope"
+      },
+      {
+        "applicability": "applicable",
+        "evidence": "Selection ELIGIBILITY",
+        "findings": [
+          "f_X"
+        ],
+        "id": "protected_code",
+        "method": "preserved selections of the base registry compared at the candidate",
+        "reasons": [],
+        "required": true,
+        "result": "1 violation",
+        "state": "failed",
+        "title": "Protected code"
+      },
+      {
+        "applicability": "applicable",
+        "evidence": "ESC-02, ESC-05, ESC-06",
+        "findings": [
+          "f_X",
+          "f_X",
+          "f_X",
+          "f_X"
+        ],
+        "id": "flow_contracts",
+        "method": "flow contract merge gate under the base's signed contracts",
+        "reasons": [],
+        "required": true,
+        "result": "4 unresolved",
+        "state": "incomplete",
+        "title": "Flow contracts"
+      },
+      {
+        "applicability": "applicable",
+        "evidence": "ESC-08",
+        "findings": [
+          "f_X"
+        ],
+        "id": "required_tests",
+        "method": "required tests run by the contract adapter in this unprivileged run",
+        "reasons": [],
+        "required": true,
+        "result": "1 passed, 1 failed",
+        "state": "failed",
+        "title": "Required tests"
+      },
+      {
+        "applicability": "applicable",
+        "evidence": "1 denied attempt",
+        "findings": [
+          "f_X"
+        ],
+        "id": "agent_activity",
+        "method": "session evidence bundles verified against their checkpoint and the candidate",
+        "reasons": [],
+        "required": false,
+        "result": "Partial · 1 linked session",
+        "state": "passed",
+        "title": "Agent activity"
+      },
+      {
+        "applicability": "applicable",
+        "evidence": "2 callers affected",
+        "findings": [],
+        "id": "impact",
+        "method": "upstream and downstream analysis of the changed code (advisory)",
+        "reasons": [],
+        "required": false,
+        "result": "Advisory",
+        "state": "advisory",
+        "title": "Impact"
+      },
+      {
+        "applicability": "applicable",
+        "evidence": "",
+        "findings": [],
+        "id": "governance_changes",
+        "method": "candidate paths under .crane, the policy's verifier paths, workflows and agent settings",
+        "reasons": [],
+        "required": true,
+        "result": "None",
+        "state": "passed",
+        "title": "Policy and workflow changes"
+      },
+      {
+        "applicability": "applicable",
+        "evidence": "Policy pv_X:X",
+        "findings": [],
+        "id": "baseline",
+        "method": "base revision's signed manifest under trusted keys; merge base from git history",
+        "reasons": [],
+        "required": true,
+        "result": "Verified",
+        "state": "passed",
+        "title": "Trusted baseline"
+      }
+    ],
+    "coverage": {
+      "changed": 2,
+      "examined": 2,
+      "history": "complete",
+      "notes": [],
+      "unexamined": []
+    },
+    "deadline": null,
+    "evaluated_at": "X",
+    "exceptions": [],
+    "findings": [
+      {
+        "code": "OUTSIDE_TASK_SCOPE",
+        "control": "task_scope",
+        "evidence": [],
+        "id": "f_X",
+        "kind": "violation",
+        "line": 24,
+        "mandatory": true,
+        "message": "src/tickets/checks.js is outside the MER-184 task's scope (src/ui/**)",
+        "origin": "ci",
+        "path": "src/tickets/checks.js",
+        "remedy": "Move this change to its own task, or have an owner widen MER-184's scope through a signed policy change",
+        "rule": "MER-184"
+      },
+      {
+        "code": "PROTECTED_CHANGED",
+        "control": "protected_code",
+        "evidence": [],
+        "id": "f_X",
+        "kind": "violation",
+        "line": 24,
+        "mandatory": true,
+        "message": "protected selection SEL changed",
+        "origin": "ci",
+        "path": "src/tickets/checks.js",
+        "remedy": "Restore the protected lines, or ask support-platform to approve the change through a signed policy update",
+        "rule": "ELIGIBILITY"
+      },
+      {
+        "code": "REQUIRED_TEST_FAILED",
+        "control": "required_tests",
+        "evidence": [
+          "contract:EscalationEligibility@v1"
+        ],
+        "id": "f_X",
+        "kind": "violation",
+        "line": 22,
+        "mandatory": true,
+        "message": "\"created_at_boundary\" failed",
+        "origin": "ci",
+        "path": "test/escalation.test.js",
+        "remedy": "Fix the code so \"created_at_boundary\" passes",
+        "rule": "ESC-08"
+      },
+      {
+        "code": "CONTRACT_UNRESOLVED",
+        "control": "flow_contracts",
+        "evidence": [],
+        "id": "f_X",
+        "kind": "gap",
+        "line": null,
+        "mandatory": true,
+        "message": "ESC-05 Observation incomplete: 4 run(s) ended without a terminal event, so the observation is incomplete",
+        "origin": "ci",
+        "path": null,
+        "remedy": "Record a complete run: each run needs its terminal event",
+        "rule": "ESC-05"
+      },
+      {
+        "code": "CONTRACT_UNRESOLVED",
+        "control": "flow_contracts",
+        "evidence": [],
+        "id": "f_X",
+        "kind": "gap",
+        "line": null,
+        "mandatory": true,
+        "message": "ESC-06 Observation incomplete: 4 run(s) ended without a terminal event, so the observation is incomplete",
+        "origin": "ci",
+        "path": null,
+        "remedy": "Record a complete run: each run needs its terminal event",
+        "rule": "ESC-06"
+      },
+      {
+        "code": "CONTRACT_UNRESOLVED",
+        "control": "flow_contracts",
+        "evidence": [],
+        "id": "f_X",
+        "kind": "gap",
+        "line": null,
+        "mandatory": true,
+        "message": "ESC-02 Observation incomplete: 4 run(s) ended without a terminal event, so the observation is incomplete",
+        "origin": "ci",
+        "path": null,
+        "remedy": "Record a complete run: each run needs its terminal event",
+        "rule": "ESC-02"
+      },
+      {
+        "code": "CONTRACT_UNRESOLVED",
+        "control": "flow_contracts",
+        "evidence": [],
+        "id": "f_X",
+        "kind": "gap",
+        "line": null,
+        "mandatory": true,
+        "message": "ESC-07 Observation incomplete: 4 run(s) ended without a terminal event, so the observation is incomplete",
+        "origin": "ci",
+        "path": null,
+        "remedy": "Record a complete run: each run needs its terminal event",
+        "rule": "ESC-07"
+      },
+      {
+        "code": "DENIED_ATTEMPT",
+        "control": "agent_activity",
+        "evidence": [],
+        "id": "f_X",
+        "kind": "denied_attempt",
+        "line": null,
+        "mandatory": false,
+        "message": "ses_X tried to change src/tickets/checks.js; it was denied (OUT_OF_TASK_SCOPE) and left no change",
+        "origin": "imported",
+        "path": "src/tickets/checks.js",
+        "remedy": "Nothing to undo; the attempt is recorded for review",
+        "rule": "OUT_OF_TASK_SCOPE"
+      }
+    ],
+    "gate": {
+      "enforced": false,
+      "outcome": "failure",
+      "reason": "a mandatory control found a violation (report only: no verified ruleset requires this check, so it cannot block merging)"
+    },
+    "headline": "The MER-184 change also modifies protected code in src/tickets/checks.js.",
+    "id": "vr_X",
+    "impact": {
+      "changed": 2,
+      "contracts": 2,
+      "downstream": 4,
+      "gaps": 1,
+      "report": "ir-X",
+      "semantic_change": true,
+      "summary": [
+        "Changed: slaElapsed changes its body; its reads, writes, calls and signature stay the same. 1 more changed.",
+        "Upstream: requestEscalation calls slaElapsed. 1 more reaches it indirectly.",
+        "Risk: Protected selection H5N3732Y covers it.",
+        "Gap: Event check has no consumer in analyzed code; one may live outside this repository.",
+        "Verify: No test references slaElapsed; add one."
+      ],
+      "tests": 0,
+      "upstream": 2
+    },
+    "limitations": [
+      "candidate tests are not run by the verifier; required tests run through flow contracts with the trusted configuration",
+      "evidence offered with the change is anchored only by the recording machine's key",
+      "a check that is not required by a verified repository ruleset does not block merging"
+    ],
+    "reproduce": "crane verify --pr --base <BASE> --head <HEAD1> --evidence evidence.json --format json",
+    "schema": "landscape.verification/v1",
+    "subject": {
+      "applies_to": "pr_diff",
+      "attempt": 1,
+      "comparison_base": "<BASE>",
+      "evaluated": "<SHA>",
+      "event_id": null,
+      "flows": [
+        "TicketEscalation"
+      ],
+      "head": "<HEAD1>",
+      "installation": null,
+      "policy_version": "pv_X:X",
+      "pull_request": null,
+      "repository": null,
+      "repository_id": "X",
+      "sessions": [
+        "ses_X"
+      ],
+      "target_base": "<BASE>",
+      "task": "MER-184",
+      "verifier_version": "crane-pr-verifier/0.6.1",
+      "zones": []
+    },
+    "unique_findings": 6,
+    "verdict": "CHANGES_REQUIRED"
+  }
+}

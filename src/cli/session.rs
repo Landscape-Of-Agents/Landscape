@@ -1477,6 +1477,7 @@ pub(crate) fn verify(args: &[String]) -> Result<(), String> {
             .map(PathBuf::from)
             .collect(),
         require_evidence: args.flag("require-evidence"),
+        no_candidate_code: false,
     };
     let verdict = verifier::verify(&workspace, &request)?;
     let text = serde_json::to_string_pretty(&verdict).map_err(|error| error.to_string())?;

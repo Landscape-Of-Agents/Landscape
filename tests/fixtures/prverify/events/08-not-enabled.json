@@ -1,0 +1,39 @@
+{
+  "event": "pull_request",
+  "delivery": "11111111-0000-4000-8000-000000000008",
+  "payload": {
+    "action": "opened",
+    "number": 5,
+    "pull_request": {
+      "number": 5,
+      "draft": false,
+      "state": "open",
+      "base": {
+        "ref": "main",
+        "sha": "{{BASE}}"
+      },
+      "head": {
+        "ref": "mer-184",
+        "sha": "{{HEAD1}}"
+      },
+      "user": {
+        "login": "author",
+        "type": "User"
+      },
+      "title": "[redacted]",
+      "body": "[redacted]"
+    },
+    "repository": {
+      "id": 9999,
+      "full_name": "acme/other",
+      "private": true
+    },
+    "installation": {
+      "id": 77
+    },
+    "sender": {
+      "login": "author",
+      "type": "User"
+    }
+  }
+}

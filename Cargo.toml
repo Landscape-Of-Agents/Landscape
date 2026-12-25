@@ -13,6 +13,8 @@ homepage = "https://agentslandscape.cloud"
 default = []
 # The DataSea ingestion service ('crane server'), the only component that holds MongoDB credentials
 server = ["dep:mongodb", "dep:tiny_http"]
+# The GitHub App webhook receiver of PR verification ('crane app serve')
+github-app = ["dep:tiny_http"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -29,6 +31,11 @@ chacha20poly1305 = "0.10"
 # HTTPS client of the DataSea ingestion service
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
 tiny_http = { version = "0.12", optional = true }
+# PR verification: webhook HMAC (constant-time) and the GitHub App's RS256 JWT, from the ring that
+# rustls already uses; base64 for PEM keys and JWT encoding
+ring = "0.17"
+base64 = "0.22"
+
 # TLS of the agent network broker (the same rustls and ring ureq already uses)
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-pki-types = { version = "1", features = ["std"] }

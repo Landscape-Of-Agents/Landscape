@@ -29,5 +29,6 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
         "contracts": crate::contract::report::collect(workspace),
         "protection": crate::protection::report::collect(workspace),
         "impact": crate::impact::store::collect(workspace),
+        "verification": crate::prverify::store::collect(workspace),
     })
 }

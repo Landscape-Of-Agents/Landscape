@@ -34,6 +34,7 @@ mod permission;
 mod precondition;
 mod protocol;
 mod provenance;
+mod prverify;
 mod recovery;
 mod repo;
 mod resident;
@@ -130,7 +131,10 @@ fn dispatch(arguments: &[String]) -> Result<(), String> {
         ["task", ..] => runtime::task(&rest(1)),
         ["session", ..] => session::session(&rest(1)),
         ["doctor", ..] => session::doctor(&rest(1)),
+        ["verify", ..] if words.contains(&"--pr") => prverify::verify(&rest(1)),
         ["verify", ..] => session::verify(&rest(1)),
+        ["report", ..] => prverify::report(&rest(1)),
+        ["app", ..] => prverify::app(&rest(1)),
         ["evidence", ..] => session::evidence(&rest(1)),
         ["agent", ..] => agent::run(&rest(1)),
         ["integrate", ..] => repo::integrate(&rest(1)),
@@ -240,6 +244,14 @@ Change impact (what changed, who uses it, what it touches, what to verify; offli
                [--why] [--all] [--markdown FILE] [--report FILE] [--format json]
   crane impact explain ID   (a finding, test, changed entity, or evidence entry of the last report)
   (--at without a patch is hypothetical; the report decides nothing and runs no test)
+
+PR verification (one report per pull request and revision: "Landscape / Verification")
+  crane verify --pr --base SHA --head SHA [--merge-group SHA] [--evidence F,F] [--test-evidence F,F]
+               [--no-candidate-code] [--report FILE] [--markdown FILE] [--format json|markdown]
+  crane report render FILE --format markdown|text|json|annotations | report verify FILE
+  crane app init --app-id N | repo enable OWNER/NAME ... | status | history KEY | replay FILE
+  crane app work | reconcile | ruleset check OWNER/NAME --branch B | manifest --url U | serve
+  (the gate passes only when every applicable mandatory control passed; report-only never blocks)
 
 Agent network (every agent behind a Crane wrapper; edges permit only their declared messages)
   crane network init --preset review [--task ID] [--tenant T] [--write GLOBS] [--suite CMD]

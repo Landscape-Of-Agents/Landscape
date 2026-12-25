@@ -1,0 +1,20 @@
+version: 1
+context_packs:
+  - id: escalation-rules
+    version: 1
+    content:
+      - A ticket unlocks its next escalation level only after the SLA has elapsed since it was created; the escalate button only changes its label.
+zones:
+  - id: jobs
+    description: Background jobs; agents may not read or change them
+    selectors:
+      paths: ["src/jobs/**"]
+    criticality: restricted
+    autonomy_ceiling: observe
+flows:
+  - id: TicketEscalation
+    description: A merchant escalates a ticket to its next level once the SLA allows
+    entry_points: ["src/tickets/handlers.js:requestEscalation"]
+    include: ["src/tickets/**", "src/ui/**"]
+    owner: support-platform
+    context_packs: [escalation-rules]

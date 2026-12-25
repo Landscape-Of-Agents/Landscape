@@ -1,0 +1,40 @@
+{
+  "event": "pull_request",
+  "delivery": "11111111-0000-4000-8000-000000000009",
+  "payload": {
+    "action": "opened",
+    "number": 1,
+    "pull_request": {
+      "number": 1,
+      "draft": false,
+      "state": "open",
+      "base": {
+        "ref": "main",
+        "sha": "{{BASE}}"
+      },
+      "head": {
+        "ref": "mer-184",
+        "sha": "{{HEAD1}}"
+      },
+      "user": {
+        "login": "author",
+        "type": "User"
+      },
+      "title": "[redacted]",
+      "body": "[redacted]"
+    },
+    "repository": {
+      "id": 4242,
+      "full_name": "acme/merchant",
+      "private": true
+    },
+    "installation": {
+      "id": 77
+    },
+    "sender": {
+      "login": "author",
+      "type": "User"
+    }
+  },
+  "signature": "sha256=0000000000000000000000000000000000000000000000000000000000000000"
+}

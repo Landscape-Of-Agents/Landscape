@@ -412,7 +412,8 @@ pub(crate) fn verify(workspace: &Workspace, request: &Request) -> Result<Verdict
             findings: Vec::new(),
         }
     } else {
-        let (check, report) = contracts_check(workspace, &merge_base, &head, request.no_candidate_code);
+        let (check, report) =
+            contracts_check(workspace, &merge_base, &head, request.no_candidate_code);
         contract_report = report;
         check
     });
@@ -525,7 +526,12 @@ pub(crate) fn verify(workspace: &Workspace, request: &Request) -> Result<Verdict
  * Output
     - (Check, Value) - the check and the gate's full JSON report (Null when it did not run)
 */
-fn contracts_check(workspace: &Workspace, base: &str, head: &str, no_tests: bool) -> (Check, Value) {
+fn contracts_check(
+    workspace: &Workspace,
+    base: &str,
+    head: &str,
+    no_tests: bool,
+) -> (Check, Value) {
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
         Err(error) => {

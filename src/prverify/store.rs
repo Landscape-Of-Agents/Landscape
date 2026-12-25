@@ -37,9 +37,23 @@ fn dir(workspace: &Workspace) -> Result<PathBuf, String> {
 pub(crate) fn save(workspace: &Workspace, report: &Report) -> Result<(), String> {
     let dir = dir(workspace)?;
     std::fs::create_dir_all(&dir).map_err(crate::platform::io_error)?;
-    let path = dir.join(format!("{:012}-{}-{}.json", report.evaluated_at, report.subject.key(), report.subject.attempt));
-    crate::platform::files::write_atomic(&path, serde_json::to_string(report).map_err(|error| error.to_string())?.as_bytes())?;
-    let mut files = std::fs::read_dir(&dir).map_err(crate::platform::io_error)?.flatten().map(|entry| entry.path()).collect::<Vec<_>>();
+    let path = dir.join(format!(
+        "{:012}-{}-{}.json",
+        report.evaluated_at,
+        report.subject.key(),
+        report.subject.attempt
+    ));
+    crate::platform::files::write_atomic(
+        &path,
+        serde_json::to_string(report)
+            .map_err(|error| error.to_string())?
+            .as_bytes(),
+    )?;
+    let mut files = std::fs::read_dir(&dir)
+        .map_err(crate::platform::io_error)?
+        .flatten()
+        .map(|entry| entry.path())
+        .collect::<Vec<_>>();
     files.sort();
     while files.len() > MAX_REPORTS {
         let _ = std::fs::remove_file(files.remove(0));
@@ -54,11 +68,22 @@ pub(crate) fn save(workspace: &Workspace, report: &Report) -> Result<(), String>
     - Vec<Report>
 */
 pub(crate) fn reports(workspace: &Workspace) -> Vec<Report> {
-    let Ok(dir) = dir(workspace) else { return Vec::new() };
-    let mut files = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()).collect::<Vec<_>>();
+    let Ok(dir) = dir(workspace) else {
+        return Vec::new();
+    };
+    let mut files = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .collect::<Vec<_>>();
     files.sort();
     files.reverse();
-    files.iter().filter_map(|path| std::fs::read(path).ok()).filter_map(|bytes| serde_json::from_slice(&bytes).ok()).collect()
+    files
+        .iter()
+        .filter_map(|path| std::fs::read(path).ok())
+        .filter_map(|bytes| serde_json::from_slice(&bytes).ok())
+        .collect()
 }
 
 /** The verification section of the status upload

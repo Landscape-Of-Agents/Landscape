@@ -70,7 +70,10 @@ impl Subject {
             "crane.prverify.subject",
             &[
                 self.repository_id.as_bytes(),
-                self.pull_request.map(|number| number.to_string()).unwrap_or_default().as_bytes(),
+                self.pull_request
+                    .map(|number| number.to_string())
+                    .unwrap_or_default()
+                    .as_bytes(),
                 self.target_base.as_bytes(),
                 self.head.as_bytes(),
                 self.evaluated.as_bytes(),
@@ -287,12 +290,18 @@ impl Report {
             for volatile in ["id", "evaluated_at", "deadline"] {
                 object.remove(volatile);
             }
-            if let Some(subject) = object.get_mut("subject").and_then(|subject| subject.as_object_mut()) {
+            if let Some(subject) = object
+                .get_mut("subject")
+                .and_then(|subject| subject.as_object_mut())
+            {
                 subject.remove("event_id");
                 subject.remove("attempt");
             }
         }
-        format!("vr_{}", &crate::trust::crypto::digest_json("crane.prverify.report", &value)[..24])
+        format!(
+            "vr_{}",
+            &crate::trust::crypto::digest_json("crane.prverify.report", &value)[..24]
+        )
     }
 
     /** The exit code of the report (0 verified or permitted, 3 changes required, 5 incomplete or
@@ -319,7 +328,13 @@ impl Report {
  * Output
     - String "f_" and 16 hex digits
 */
-pub(crate) fn finding_id(control: &str, code: &str, rule: Option<&str>, path: Option<&str>, line: Option<u32>) -> String {
+pub(crate) fn finding_id(
+    control: &str,
+    code: &str,
+    rule: Option<&str>,
+    path: Option<&str>,
+    line: Option<u32>,
+) -> String {
     let digest = crate::trust::crypto::digest(
         "crane.prverify.finding",
         &[
@@ -327,7 +342,9 @@ pub(crate) fn finding_id(control: &str, code: &str, rule: Option<&str>, path: Op
             code.as_bytes(),
             rule.unwrap_or("").as_bytes(),
             path.unwrap_or("").as_bytes(),
-            line.map(|line| line.to_string()).unwrap_or_default().as_bytes(),
+            line.map(|line| line.to_string())
+                .unwrap_or_default()
+                .as_bytes(),
         ],
     );
     format!("f_{}", &digest[..16])

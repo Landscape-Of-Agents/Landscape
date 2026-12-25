@@ -22,7 +22,10 @@ const DOMAIN: &str = "crane.prverify.attestation";
     - String
 */
 pub(crate) fn report_digest(report: &Report) -> String {
-    digest_json("crane.prverify.report.full", &serde_json::to_value(report).unwrap_or_default())
+    digest_json(
+        "crane.prverify.report.full",
+        &serde_json::to_value(report).unwrap_or_default(),
+    )
 }
 
 /** Sign a report
@@ -57,27 +60,45 @@ pub(crate) fn attest(report: &Report, identity: &SigningIdentity) -> Value {
  * Output
     - Result<String, String> - the issuer key; Error names what failed
 */
-pub(crate) fn verify(report: &Report, attestation: &Value, trusted: &[String]) -> Result<String, String> {
+pub(crate) fn verify(
+    report: &Report,
+    attestation: &Value,
+    trusted: &[String],
+) -> Result<String, String> {
     if attestation["schema"] != ATTESTATION_SCHEMA {
         return Err("ATTESTATION_MALFORMED: unknown schema".into());
     }
-    let issuer = attestation["issuer"].as_str().unwrap_or_default().to_ascii_lowercase();
+    let issuer = attestation["issuer"]
+        .as_str()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     if !trusted.iter().any(|key| key.eq_ignore_ascii_case(&issuer)) {
         return Err("ATTESTATION_UNTRUSTED: the issuer is not a trusted key".into());
     }
     let mut statement = attestation.clone();
-    let signature = statement["signature"].as_str().unwrap_or_default().to_string();
+    let signature = statement["signature"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
     if let Some(object) = statement.as_object_mut() {
         object.remove("signature");
     }
-    verify_signature(&issuer, DOMAIN, canonical_json(&statement).as_bytes(), &signature).map_err(|_| "ATTESTATION_SIGNATURE_INVALID: the signature does not verify".to_string())?;
+    verify_signature(
+        &issuer,
+        DOMAIN,
+        canonical_json(&statement).as_bytes(),
+        &signature,
+    )
+    .map_err(|_| "ATTESTATION_SIGNATURE_INVALID: the signature does not verify".to_string())?;
     if attestation["report_digest"] != json!(report_digest(report)) {
         return Err("REPORT_ALTERED: the report does not match the attested digest".into());
     }
     if report.id != report.content_id() || attestation["report_id"] != json!(report.id) {
         return Err("REPORT_ALTERED: the report's content does not match its ID".into());
     }
-    if attestation["subject_key"] != json!(report.subject.key()) || attestation["verdict"] != json!(report.verdict) {
+    if attestation["subject_key"] != json!(report.subject.key())
+        || attestation["verdict"] != json!(report.verdict)
+    {
         return Err("REPORT_ALTERED: the subject or verdict differs from the attestation".into());
     }
     Ok(issuer)

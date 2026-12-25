@@ -1729,6 +1729,10 @@ fn introduces_no_soil_or_new_infrastructure() {
         "rustls-pki-types",
         "tiny_http",
         "mongodb",
+        // PR verification: HMAC webhooks and the App's RS256 token (ring), the token encoding
+        // (base64); both were already built as dependencies of rustls and ureq
+        "ring",
+        "base64",
     ]
     .iter()
     .map(|name| name.to_string())

@@ -90,7 +90,10 @@ impl Repository {
         - bool
     */
     pub(crate) fn enforced(&self) -> bool {
-        self.mode == "required" && self.ruleset_verified_at.is_some_and(|at| crate::platform::now_unix().saturating_sub(at) <= RULESET_VALID_DAYS * 86_400)
+        self.mode == "required"
+            && self.ruleset_verified_at.is_some_and(|at| {
+                crate::platform::now_unix().saturating_sub(at) <= RULESET_VALID_DAYS * 86_400
+            })
     }
 
     /** The evaluation settings of this repository
@@ -169,13 +172,26 @@ impl Config {
         - Result<Config, String> - Error APP_NOT_CONFIGURED or CONFIG_TAMPERED
     */
     pub(crate) fn load(dir: &std::path::Path) -> Result<Self, String> {
-        let bytes = std::fs::read(dir.join("config.json")).map_err(|_| "APP_NOT_CONFIGURED: run 'crane app init --app-id ID' first".to_string())?;
-        let config: Config = serde_json::from_slice(&bytes).map_err(|error| format!("CONFIG_TAMPERED: {error}"))?;
+        let bytes = std::fs::read(dir.join("config.json")).map_err(|_| {
+            "APP_NOT_CONFIGURED: run 'crane app init --app-id ID' first".to_string()
+        })?;
+        let config: Config =
+            serde_json::from_slice(&bytes).map_err(|error| format!("CONFIG_TAMPERED: {error}"))?;
         let own = crate::trust::installation_key()?.public_hex();
         if config.signer != own {
-            return Err("CONFIG_TAMPERED: the configuration was not signed by this machine's key".into());
+            return Err(
+                "CONFIG_TAMPERED: the configuration was not signed by this machine's key".into(),
+            );
         }
-        crate::trust::crypto::verify_signature(&config.signer, CONFIG_DOMAIN, &config.message(), &config.signature).map_err(|_| "CONFIG_TAMPERED: the configuration's signature does not verify".to_string())?;
+        crate::trust::crypto::verify_signature(
+            &config.signer,
+            CONFIG_DOMAIN,
+            &config.message(),
+            &config.signature,
+        )
+        .map_err(|_| {
+            "CONFIG_TAMPERED: the configuration's signature does not verify".to_string()
+        })?;
         Ok(config)
     }
 
@@ -204,7 +220,9 @@ impl Config {
         - Option<&Repository>
     */
     pub(crate) fn repository(&self, installation: u64, github_id: u64) -> Option<&Repository> {
-        self.repositories.iter().find(|repo| repo.installation == installation && repo.github_id == github_id && repo.active)
+        self.repositories.iter().find(|repo| {
+            repo.installation == installation && repo.github_id == github_id && repo.active
+        })
     }
 }
 
@@ -217,13 +235,17 @@ impl Config {
     - Result<(), String> - Error SIGNATURE_INVALID
 */
 pub(crate) fn verify_signature(secret: &[u8], body: &[u8], header: &str) -> Result<(), String> {
-    let hex = header.strip_prefix("sha256=").ok_or("SIGNATURE_INVALID: the signature header is not sha256=")?;
-    let tag = crate::trust::crypto::unhex(hex).map_err(|_| "SIGNATURE_INVALID: the signature is not hex".to_string())?;
+    let hex = header
+        .strip_prefix("sha256=")
+        .ok_or("SIGNATURE_INVALID: the signature header is not sha256=")?;
+    let tag = crate::trust::crypto::unhex(hex)
+        .map_err(|_| "SIGNATURE_INVALID: the signature is not hex".to_string())?;
     if secret.is_empty() {
         return Err("SIGNATURE_INVALID: no webhook secret is configured".into());
     }
     let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, secret);
-    ring::hmac::verify(&key, body, &tag).map_err(|_| "SIGNATURE_INVALID: the signature does not match the body".to_string())
+    ring::hmac::verify(&key, body, &tag)
+        .map_err(|_| "SIGNATURE_INVALID: the signature does not match the body".to_string())
 }
 
 /** The webhook secret from the environment
@@ -237,8 +259,11 @@ pub(crate) fn webhook_secret() -> Result<Vec<u8>, String> {
     if let Ok(secret) = std::env::var("CRANE_GITHUB_WEBHOOK_SECRET") {
         return Ok(secret.into_bytes());
     }
-    let path = std::env::var("CRANE_GITHUB_WEBHOOK_SECRET_FILE").map_err(|_| "SECRET_MISSING: set CRANE_GITHUB_WEBHOOK_SECRET_FILE".to_string())?;
-    std::fs::read_to_string(path).map(|text| text.trim().as_bytes().to_vec()).map_err(|error| format!("SECRET_MISSING: {error}"))
+    let path = std::env::var("CRANE_GITHUB_WEBHOOK_SECRET_FILE")
+        .map_err(|_| "SECRET_MISSING: set CRANE_GITHUB_WEBHOOK_SECRET_FILE".to_string())?;
+    std::fs::read_to_string(path)
+        .map(|text| text.trim().as_bytes().to_vec())
+        .map_err(|error| format!("SECRET_MISSING: {error}"))
 }
 
 /** What handling a delivery decided
@@ -266,7 +291,11 @@ pub(crate) struct Handled {
     - String - empty when missing
 */
 fn text(value: &Value, pointer: &str) -> String {
-    value.pointer(pointer).and_then(Value::as_str).unwrap_or_default().to_string()
+    value
+        .pointer(pointer)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
 }
 
 /** Whether a value is a full commit ID
@@ -289,9 +318,25 @@ fn is_commit(text: &str) -> bool {
  * Output
     - Handled - never panics on hostile input
 */
-pub(crate) fn handle(config: &Config, ledger: &Ledger, secret: &[u8], headers: &[(String, String)], body: &[u8]) -> Handled {
-    let header = |name: &str| headers.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value.trim().to_string()).unwrap_or_default();
-    let refuse = |status: u16, message: String| Handled { status, message, ..Handled::default() };
+pub(crate) fn handle(
+    config: &Config,
+    ledger: &Ledger,
+    secret: &[u8],
+    headers: &[(String, String)],
+    body: &[u8],
+) -> Handled {
+    let header = |name: &str| {
+        headers
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.trim().to_string())
+            .unwrap_or_default()
+    };
+    let refuse = |status: u16, message: String| Handled {
+        status,
+        message,
+        ..Handled::default()
+    };
     if body.len() > MAX_BODY {
         return refuse(413, "BODY_TOO_LARGE".into());
     }
@@ -300,8 +345,16 @@ pub(crate) fn handle(config: &Config, ledger: &Ledger, secret: &[u8], headers: &
     }
     let event = header("X-GitHub-Event");
     let delivery = header("X-GitHub-Delivery");
-    if delivery.is_empty() || delivery.len() > 100 || !delivery.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-        return refuse(400, "DELIVERY_MISSING: X-GitHub-Delivery is missing or malformed".into());
+    if delivery.is_empty()
+        || delivery.len() > 100
+        || !delivery
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
+        return refuse(
+            400,
+            "DELIVERY_MISSING: X-GitHub-Delivery is missing or malformed".into(),
+        );
     }
     let Ok(payload) = serde_json::from_slice::<Value>(body) else {
         return refuse(400, "PAYLOAD_MALFORMED".into());
@@ -309,31 +362,88 @@ pub(crate) fn handle(config: &Config, ledger: &Ledger, secret: &[u8], headers: &
     if event == "ping" {
         return refuse(200, "pong".into());
     }
-    let installation = payload.pointer("/installation/id").and_then(Value::as_u64).unwrap_or(0);
+    let installation = payload
+        .pointer("/installation/id")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     if matches!(event.as_str(), "installation" | "installation_repositories") {
         let action = text(&payload, "/action");
-        let names = |pointer: &str| payload.pointer(pointer).and_then(Value::as_array).into_iter().flatten().filter_map(|repo| repo["full_name"].as_str().map(str::to_string)).collect::<Vec<_>>();
-        let known = |name: &String| config.repositories.iter().any(|repo| &repo.full_name == name && repo.installation == installation);
+        let names = |pointer: &str| {
+            payload
+                .pointer(pointer)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|repo| repo["full_name"].as_str().map(str::to_string))
+                .collect::<Vec<_>>()
+        };
+        let known = |name: &String| {
+            config
+                .repositories
+                .iter()
+                .any(|repo| &repo.full_name == name && repo.installation == installation)
+        };
         return match action.as_str() {
-            "created" | "added" | "unsuspend" => Handled { status: 202, message: format!("{event}.{action}: backfill"), backfill: names(if event == "installation" { "/repositories" } else { "/repositories_added" }).into_iter().filter(known).collect(), ..Handled::default() },
-            "deleted" | "removed" | "suspend" => Handled { status: 202, message: format!("{event}.{action}: access lost"), lost: names(if event == "installation" { "/repositories" } else { "/repositories_removed" }).into_iter().filter(known).collect(), ..Handled::default() },
+            "created" | "added" | "unsuspend" => Handled {
+                status: 202,
+                message: format!("{event}.{action}: backfill"),
+                backfill: names(if event == "installation" {
+                    "/repositories"
+                } else {
+                    "/repositories_added"
+                })
+                .into_iter()
+                .filter(known)
+                .collect(),
+                ..Handled::default()
+            },
+            "deleted" | "removed" | "suspend" => Handled {
+                status: 202,
+                message: format!("{event}.{action}: access lost"),
+                lost: names(if event == "installation" {
+                    "/repositories"
+                } else {
+                    "/repositories_removed"
+                })
+                .into_iter()
+                .filter(known)
+                .collect(),
+                ..Handled::default()
+            },
             _ => refuse(202, format!("{event}.{action} is not used")),
         };
     }
-    let github_id = payload.pointer("/repository/id").and_then(Value::as_u64).unwrap_or(0);
+    let github_id = payload
+        .pointer("/repository/id")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     let Some(repo) = config.repository(installation, github_id) else {
         return refuse(202, "NOT_ENABLED: the repository is not enabled for this installation; nothing was evaluated".into());
     };
     if text(&payload, "/repository/full_name") != repo.full_name {
-        return refuse(202, "REPOSITORY_MISMATCH: the repository name does not match its enabled ID".into());
+        return refuse(
+            202,
+            "REPOSITORY_MISMATCH: the repository name does not match its enabled ID".into(),
+        );
     }
     match ledger.claim_delivery(&delivery) {
         Ok(true) => {}
-        Ok(false) => return refuse(200, format!("DUPLICATE_DELIVERY: {delivery} was already handled")),
+        Ok(false) => {
+            return refuse(
+                200,
+                format!("DUPLICATE_DELIVERY: {delivery} was already handled"),
+            )
+        }
         Err(error) => return refuse(503, format!("LEDGER_UNAVAILABLE: {error}")),
     }
     let repository_id = repository_identity(repo);
-    let base = Trigger { repository: repo.full_name.clone(), repository_id, installation, event_id: delivery.clone(), ..Trigger::default() };
+    let base = Trigger {
+        repository: repo.full_name.clone(),
+        repository_id,
+        installation,
+        event_id: delivery.clone(),
+        ..Trigger::default()
+    };
     let action = text(&payload, "/action");
     let from_pull = |pull: &Value, kind: &str| -> Option<Trigger> {
         let trigger = Trigger {
@@ -344,9 +454,14 @@ pub(crate) fn handle(config: &Config, ledger: &Ledger, secret: &[u8], headers: &
             head: pull["head"]["sha"].as_str()?.to_string(),
             ..base.clone()
         };
-        (is_commit(&trigger.target_base) && is_commit(&trigger.head) && trigger.number.is_some()).then_some(trigger)
+        (is_commit(&trigger.target_base) && is_commit(&trigger.head) && trigger.number.is_some())
+            .then_some(trigger)
     };
-    let mut handled = Handled { status: 202, message: format!("{event}.{action}"), ..Handled::default() };
+    let mut handled = Handled {
+        status: 202,
+        message: format!("{event}.{action}"),
+        ..Handled::default()
+    };
     match event.as_str() {
         "pull_request" => {
             let kind = match action.as_str() {
@@ -360,7 +475,10 @@ pub(crate) fn handle(config: &Config, ledger: &Ledger, secret: &[u8], headers: &
             };
             match kind.and_then(|kind| from_pull(&payload["pull_request"], kind)) {
                 Some(trigger) => handled.triggers.push(trigger),
-                None => handled.message = format!("pull_request.{action} does not change what is verified"),
+                None => {
+                    handled.message =
+                        format!("pull_request.{action} does not change what is verified")
+                }
             }
         }
         "check_run" | "check_suite" => {
@@ -371,18 +489,33 @@ pub(crate) fn handle(config: &Config, ledger: &Ledger, secret: &[u8], headers: &
                 handled.message = format!("{event}.{action} is not for this check");
             } else {
                 let kind = if rerun { "rerun" } else { "open" };
-                let pulls = object["pull_requests"].as_array().cloned().unwrap_or_default();
+                let pulls = object["pull_requests"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
                 if pulls.is_empty() {
                     // Fork pull requests are not listed: rerun the open records using this head
                     let head = text(object, "/head_sha");
                     for (record, visible) in ledger.sharing(&repo.full_name, &head) {
                         if let Some(visible) = visible {
-                            handled.triggers.push(Trigger { kind: kind.into(), number: record.number, base_ref: record.base_ref.clone(), target_base: visible.target_base.clone(), head: visible.head.clone(), merge_group: visible.merge_group.clone(), ..base.clone() });
+                            handled.triggers.push(Trigger {
+                                kind: kind.into(),
+                                number: record.number,
+                                base_ref: record.base_ref.clone(),
+                                target_base: visible.target_base.clone(),
+                                head: visible.head.clone(),
+                                merge_group: visible.merge_group.clone(),
+                                ..base.clone()
+                            });
                         }
                     }
                 }
                 for pull in pulls {
-                    let head = if is_commit(&text(&pull, "/head/sha")) { text(&pull, "/head/sha") } else { text(object, "/head_sha") };
+                    let head = if is_commit(&text(&pull, "/head/sha")) {
+                        text(&pull, "/head/sha")
+                    } else {
+                        text(object, "/head_sha")
+                    };
                     let mut pull = pull.clone();
                     pull["head"]["sha"] = json!(head);
                     if let Some(trigger) = from_pull(&pull, kind) {
@@ -393,28 +526,56 @@ pub(crate) fn handle(config: &Config, ledger: &Ledger, secret: &[u8], headers: &
         }
         "push" => {
             // The target branch moved: every open pull request on it is evaluated again
-            let branch = text(&payload, "/ref").strip_prefix("refs/heads/").unwrap_or_default().to_string();
+            let branch = text(&payload, "/ref")
+                .strip_prefix("refs/heads/")
+                .unwrap_or_default()
+                .to_string();
             let after = text(&payload, "/after");
             if !branch.is_empty() && is_commit(&after) && after.chars().any(|c| c != '0') {
-                for record in ledger.records().into_iter().filter(|record| record.open && record.repository == repo.full_name && record.base_ref == branch && record.number.is_some()) {
+                for record in ledger.records().into_iter().filter(|record| {
+                    record.open
+                        && record.repository == repo.full_name
+                        && record.base_ref == branch
+                        && record.number.is_some()
+                }) {
                     if let Some(visible) = record.visible() {
-                        handled.triggers.push(Trigger { kind: "base_moved".into(), number: record.number, base_ref: branch.clone(), target_base: after.clone(), head: visible.head.clone(), ..base.clone() });
+                        handled.triggers.push(Trigger {
+                            kind: "base_moved".into(),
+                            number: record.number,
+                            base_ref: branch.clone(),
+                            target_base: after.clone(),
+                            head: visible.head.clone(),
+                            ..base.clone()
+                        });
                     }
                 }
             }
-            handled.message = format!("push to {branch}: {} pull request(s) to re-evaluate", handled.triggers.len());
+            handled.message = format!(
+                "push to {branch}: {} pull request(s) to re-evaluate",
+                handled.triggers.len()
+            );
         }
         "merge_group" => {
             let group = &payload["merge_group"];
             let trigger = Trigger {
-                kind: if action == "destroyed" { "destroy" } else { "merge_group" }.into(),
-                base_ref: text(group, "/base_ref").trim_start_matches("refs/heads/").to_string(),
+                kind: if action == "destroyed" {
+                    "destroy"
+                } else {
+                    "merge_group"
+                }
+                .into(),
+                base_ref: text(group, "/base_ref")
+                    .trim_start_matches("refs/heads/")
+                    .to_string(),
                 target_base: text(group, "/base_sha"),
                 head: text(group, "/head_sha"),
                 merge_group: Some(text(group, "/head_sha")),
                 ..base.clone()
             };
-            if matches!(action.as_str(), "checks_requested" | "destroyed") && is_commit(&trigger.target_base) && is_commit(&trigger.head) {
+            if matches!(action.as_str(), "checks_requested" | "destroyed")
+                && is_commit(&trigger.target_base)
+                && is_commit(&trigger.head)
+            {
                 handled.triggers.push(trigger);
             } else {
                 handled.message = format!("merge_group.{action} is not used");

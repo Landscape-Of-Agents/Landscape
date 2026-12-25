@@ -35,7 +35,11 @@ pub(crate) struct Links {
 */
 pub(crate) fn escape(text: &str) -> String {
     let mut out = String::new();
-    for character in text.chars().filter(|character| !character.is_control()).take(MAX_VALUE) {
+    for character in text
+        .chars()
+        .filter(|character| !character.is_control())
+        .take(MAX_VALUE)
+    {
         match character {
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
@@ -48,7 +52,12 @@ pub(crate) fn escape(text: &str) -> String {
             _ => out.push(character),
         }
     }
-    if text.chars().filter(|character| !character.is_control()).count() > MAX_VALUE {
+    if text
+        .chars()
+        .filter(|character| !character.is_control())
+        .count()
+        > MAX_VALUE
+    {
         out.push('…');
     }
     out
@@ -61,8 +70,16 @@ pub(crate) fn escape(text: &str) -> String {
     - String
 */
 fn plain(text: &str) -> String {
-    let kept = text.chars().filter(|character| !character.is_control()).take(MAX_VALUE).collect::<String>();
-    if text.chars().count() > MAX_VALUE { format!("{kept}…") } else { kept }
+    let kept = text
+        .chars()
+        .filter(|character| !character.is_control())
+        .take(MAX_VALUE)
+        .collect::<String>();
+    if text.chars().count() > MAX_VALUE {
+        format!("{kept}…")
+    } else {
+        kept
+    }
 }
 
 /** The first characters of a commit and an ellipsis
@@ -108,9 +125,15 @@ fn subject_line(report: &Report) -> String {
     }
     parts.push(format!("Base {}", abbrev(&report.subject.comparison_base)));
     parts.push(format!("Head {}", abbrev(&report.subject.head)));
-    parts.push(format!("Policy {}", short_policy(&report.subject.policy_version)));
+    parts.push(format!(
+        "Policy {}",
+        short_policy(&report.subject.policy_version)
+    ));
     if report.subject.applies_to == "merge_candidate" {
-        parts.push(format!("Merge candidate {}", abbrev(&report.subject.evaluated)));
+        parts.push(format!(
+            "Merge candidate {}",
+            abbrev(&report.subject.evaluated)
+        ));
     }
     parts.join(" · ")
 }
@@ -124,28 +147,56 @@ fn subject_line(report: &Report) -> String {
 */
 fn actions(report: &Report, links: &Links) -> Vec<String> {
     let mut found = Vec::new();
-    let repository = report.subject.repository.as_deref().filter(|name| valid_repository(name));
+    let repository = report
+        .subject
+        .repository
+        .as_deref()
+        .filter(|name| valid_repository(name));
     let web = links.web.trim_end_matches('/');
     if let (Some(repository), true) = (repository, web.starts_with("https://")) {
-        if let Some(item) = report.findings.iter().find(|item| item.mandatory && item.path.is_some() && item.line.is_some()) {
+        if let Some(item) = report
+            .findings
+            .iter()
+            .find(|item| item.mandatory && item.path.is_some() && item.line.is_some())
+        {
             let path = item.path.clone().unwrap_or_default();
             if valid_path(&path) {
-                found.push(format!("[View failing path]({web}/{repository}/blob/{}/{}#L{})", report.subject.head, path, item.line.unwrap_or(1)));
+                found.push(format!(
+                    "[View failing path]({web}/{repository}/blob/{}/{}#L{})",
+                    report.subject.head,
+                    path,
+                    item.line.unwrap_or(1)
+                ));
             }
         }
         if let Some(number) = report.subject.pull_request {
-            found.push(format!("[Inspect diff]({web}/{repository}/pull/{number}/files)"));
+            found.push(format!(
+                "[Inspect diff]({web}/{repository}/pull/{number}/files)"
+            ));
         } else {
-            found.push(format!("[Inspect diff]({web}/{repository}/compare/{}...{})", report.subject.comparison_base, report.subject.head));
+            found.push(format!(
+                "[Inspect diff]({web}/{repository}/compare/{}...{})",
+                report.subject.comparison_base, report.subject.head
+            ));
         }
     }
     found.push("Reproduce locally: see below".into());
-    if let (Some(repository), Some(number), true) = (repository, report.subject.pull_request, report.verdict == "CHANGES_REQUIRED" || report.verdict == "INCOMPLETE") {
+    if let (Some(repository), Some(number), true) = (
+        repository,
+        report.subject.pull_request,
+        report.verdict == "CHANGES_REQUIRED" || report.verdict == "INCOMPLETE",
+    ) {
         if web.starts_with("https://") {
-            found.push(format!("[Request review]({web}/{repository}/pull/{number})"));
+            found.push(format!(
+                "[Request review]({web}/{repository}/pull/{number})"
+            ));
         }
     }
-    if let Some(url) = links.evidence_url.as_deref().filter(|url| url.starts_with("https://") && !url.contains(['(', ')', ' ', '<', '>'])) {
+    if let Some(url) = links
+        .evidence_url
+        .as_deref()
+        .filter(|url| url.starts_with("https://") && !url.contains(['(', ')', ' ', '<', '>']))
+    {
         found.push(format!("[Evidence (sign-in required)]({url})"));
     }
     found
@@ -159,7 +210,16 @@ fn actions(report: &Report, links: &Links) -> Vec<String> {
 */
 fn valid_repository(name: &str) -> bool {
     let mut parts = name.split('/');
-    let ok = |part: Option<&str>| part.is_some_and(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')) && part != ".." && part != ".");
+    let ok = |part: Option<&str>| {
+        part.is_some_and(|part| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+                && part != ".."
+                && part != "."
+        })
+    };
     ok(parts.next()) && ok(parts.next()) && parts.next().is_none()
 }
 
@@ -170,7 +230,11 @@ fn valid_repository(name: &str) -> bool {
     - bool
 */
 fn valid_path(path: &str) -> bool {
-    !path.is_empty() && !path.split('/').any(|part| part == ".." || part.is_empty()) && path.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.'))
+    !path.is_empty()
+        && !path.split('/').any(|part| part == ".." || part.is_empty())
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.'))
 }
 
 /** The report as Markdown: reason and action first, the control table, then collapsed details
@@ -201,9 +265,21 @@ pub(crate) fn markdown(report: &Report, links: &Links) -> String {
     text.push('\n');
     text.push_str(&actions(report, links).join("  ·  "));
     text.push_str("\n\n");
-    text.push_str(&format!("Gate: **{}**{}\n\n", report.gate.outcome, if report.gate.enforced { "" } else { " (report only; this check is not required by a verified ruleset)" }));
+    text.push_str(&format!(
+        "Gate: **{}**{}\n\n",
+        report.gate.outcome,
+        if report.gate.enforced {
+            ""
+        } else {
+            " (report only; this check is not required by a verified ruleset)"
+        }
+    ));
     if !report.findings.is_empty() {
-        text.push_str(&format!("<details><summary>Findings ({}; {} unique mandatory)</summary>\n\n", report.findings.len(), report.unique_findings));
+        text.push_str(&format!(
+            "<details><summary>Findings ({}; {} unique mandatory)</summary>\n\n",
+            report.findings.len(),
+            report.unique_findings
+        ));
         for item in &report.findings {
             let place = match (&item.path, item.line) {
                 (Some(path), Some(line)) => format!("{path}:{line}"),
@@ -213,7 +289,10 @@ pub(crate) fn markdown(report: &Report, links: &Links) -> String {
             text.push_str(&format!(
                 "- **{}** {}{} — {} ({})\n  Remedy: {}\n",
                 escape(&item.code),
-                item.rule.as_deref().map(|rule| format!("{} · ", escape(rule))).unwrap_or_default(),
+                item.rule
+                    .as_deref()
+                    .map(|rule| format!("{} · ", escape(rule)))
+                    .unwrap_or_default(),
                 escape(&place),
                 escape(&item.message),
                 match (item.mandatory, item.kind.as_str()) {
@@ -231,7 +310,14 @@ pub(crate) fn markdown(report: &Report, links: &Links) -> String {
     if !report.exceptions.is_empty() {
         text.push_str("<details><summary>Exceptions in effect</summary>\n\n");
         for exception in &report.exceptions {
-            text.push_str(&format!("- {} · {} · scope {} · expires {} · {}\n", escape(&exception.id), escape(&exception.rule), escape(&exception.scope), escape(exception.expires.as_deref().unwrap_or("never")), escape(&exception.source)));
+            text.push_str(&format!(
+                "- {} · {} · scope {} · expires {} · {}\n",
+                escape(&exception.id),
+                escape(&exception.rule),
+                escape(&exception.scope),
+                escape(exception.expires.as_deref().unwrap_or("never")),
+                escape(&exception.source)
+            ));
         }
         text.push_str("\n</details>\n");
     }
@@ -242,7 +328,12 @@ pub(crate) fn markdown(report: &Report, links: &Links) -> String {
         report.coverage.examined,
         escape(&report.coverage.history),
     ));
-    for line in report.coverage.unexamined.iter().chain(report.coverage.notes.iter()) {
+    for line in report
+        .coverage
+        .unexamined
+        .iter()
+        .chain(report.coverage.notes.iter())
+    {
         text.push_str(&format!("- {}\n", escape(line)));
     }
     text.push_str(&format!(
@@ -260,7 +351,10 @@ pub(crate) fn markdown(report: &Report, links: &Links) -> String {
     for limitation in &report.limitations {
         text.push_str(&format!("- Limitation: {}\n", escape(limitation)));
     }
-    text.push_str(&format!("\n</details>\n\nReproduce locally:\n\n```\n{}\n```\n", report.reproduce.replace('`', "'")));
+    text.push_str(&format!(
+        "\n</details>\n\nReproduce locally:\n\n```\n{}\n```\n",
+        report.reproduce.replace('`', "'")
+    ));
     if text.chars().count() > MAX_SUMMARY {
         let mut cut = text.chars().take(MAX_SUMMARY - 200).collect::<String>();
         cut.push_str("\n\n…the report was shortened; the full JSON report is in the evidence.\n");
@@ -276,21 +370,60 @@ pub(crate) fn markdown(report: &Report, links: &Links) -> String {
     - String
 */
 pub(crate) fn text(report: &Report) -> String {
-    let mut out = format!("{:<48} {}\n{}\n\n{}\n{}\n\n", report.check, verdict_label(&report.verdict), plain(&subject_line(report)), plain(&report.headline), plain(&report.action));
-    out.push_str(&format!("{:<30}{:<22}{}\n", "Control", "Result", "Evidence"));
+    let mut out = format!(
+        "{:<48} {}\n{}\n\n{}\n{}\n\n",
+        report.check,
+        verdict_label(&report.verdict),
+        plain(&subject_line(report)),
+        plain(&report.headline),
+        plain(&report.action)
+    );
+    out.push_str(&format!(
+        "{:<30}{:<22}{}\n",
+        "Control", "Result", "Evidence"
+    ));
     for control in &report.controls {
-        out.push_str(&format!("{:<30}{:<22}{}\n", plain(&format!("{}{}", control.title, if control.required { "" } else { " (advisory)" })), plain(&control.result), plain(&control.evidence)));
+        out.push_str(&format!(
+            "{:<30}{:<22}{}\n",
+            plain(&format!(
+                "{}{}",
+                control.title,
+                if control.required { "" } else { " (advisory)" }
+            )),
+            plain(&control.result),
+            plain(&control.evidence)
+        ));
     }
-    out.push_str(&format!("\nGate: {}{}\n", report.gate.outcome, if report.gate.enforced { "" } else { " (report only)" }));
+    out.push_str(&format!(
+        "\nGate: {}{}\n",
+        report.gate.outcome,
+        if report.gate.enforced {
+            ""
+        } else {
+            " (report only)"
+        }
+    ));
     for item in &report.findings {
         let place = match (&item.path, item.line) {
             (Some(path), Some(line)) => format!("{path}:{line}"),
             (Some(path), None) => path.clone(),
             _ => "-".into(),
         };
-        out.push_str(&format!("  {} {} {}: {}\n    remedy: {}\n", if item.mandatory { "●" } else { "○" }, plain(&item.code), plain(&place), plain(&item.message), plain(&item.remedy)));
+        out.push_str(&format!(
+            "  {} {} {}: {}\n    remedy: {}\n",
+            if item.mandatory { "●" } else { "○" },
+            plain(&item.code),
+            plain(&place),
+            plain(&item.message),
+            plain(&item.remedy)
+        ));
     }
-    for line in report.coverage.unexamined.iter().chain(report.coverage.notes.iter()) {
+    for line in report
+        .coverage
+        .unexamined
+        .iter()
+        .chain(report.coverage.notes.iter())
+    {
         out.push_str(&format!("  coverage: {}\n", plain(line)));
     }
     out.push_str(&format!("\nReproduce: {}\n", plain(&report.reproduce)));

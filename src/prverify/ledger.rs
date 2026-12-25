@@ -123,7 +123,10 @@ impl Record {
     */
     pub(crate) fn visible(&self) -> Option<&Attempt> {
         let current = self.current.as_ref()?;
-        self.attempts.iter().rev().find(|attempt| &attempt.subject_key == current)
+        self.attempts
+            .iter()
+            .rev()
+            .find(|attempt| &attempt.subject_key == current)
     }
 }
 
@@ -184,8 +187,16 @@ impl Trigger {
             pull_request: self.number,
             target_base: self.target_base.clone(),
             head: self.head.clone(),
-            evaluated: self.merge_group.clone().unwrap_or_else(|| self.head.clone()),
-            applies_to: if self.merge_group.is_some() { "merge_candidate" } else { "pr_diff" }.into(),
+            evaluated: self
+                .merge_group
+                .clone()
+                .unwrap_or_else(|| self.head.clone()),
+            applies_to: if self.merge_group.is_some() {
+                "merge_candidate"
+            } else {
+                "pr_diff"
+            }
+            .into(),
             ..super::model::Subject::default()
         }
     }
@@ -212,14 +223,14 @@ pub(crate) struct Job {
 
 /** What scheduling decided
  * Variants
-    - Queued(Job) - a new attempt was queued
+    - Queued(Box<Job>) - a new attempt was queued
     - Duplicate(String) - the subject is already evaluated or queued (why)
     - Closed(Vec<Attempt>) - the record was closed; these attempts were cancelled
     - Ignored(String) - nothing to do (why)
 */
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Scheduled {
-    Queued(Job),
+    Queued(Box<Job>),
     Duplicate(String),
     Closed(Vec<Attempt>),
     Ignored(String),
@@ -262,8 +273,21 @@ impl Drop for Lock {
     - String
 */
 fn file_name(key: &str) -> String {
-    let safe = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '.' { c } else { '_' }).take(80).collect::<String>();
-    format!("{safe}-{}", &crate::trust::crypto::digest("crane.prverify.file", &[key.as_bytes()])[..12])
+    let safe = key
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(80)
+        .collect::<String>();
+    format!(
+        "{safe}-{}",
+        &crate::trust::crypto::digest("crane.prverify.file", &[key.as_bytes()])[..12]
+    )
 }
 
 impl Ledger {
@@ -274,10 +298,20 @@ impl Ledger {
         - Result<Ledger, String>
     */
     pub(crate) fn open(root: &Path) -> Result<Self, String> {
-        for directory in ["deliveries", "prs", "jobs/queue", "jobs/claimed", "jobs/done", "reports", "heads"] {
+        for directory in [
+            "deliveries",
+            "prs",
+            "jobs/queue",
+            "jobs/claimed",
+            "jobs/done",
+            "reports",
+            "heads",
+        ] {
             fs::create_dir_all(root.join(directory)).map_err(io_error)?;
         }
-        Ok(Self { root: root.to_path_buf() })
+        Ok(Self {
+            root: root.to_path_buf(),
+        })
     }
 
     /** Record a delivery; false when it was seen before (a redelivery)
@@ -287,7 +321,11 @@ impl Ledger {
         - Result<bool, String>
     */
     pub(crate) fn claim_delivery(&self, delivery: &str) -> Result<bool, String> {
-        match OpenOptions::new().write(true).create_new(true).open(self.root.join("deliveries").join(file_name(delivery))) {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(self.root.join("deliveries").join(file_name(delivery)))
+        {
             Ok(_) => Ok(true),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(false),
             Err(error) => Err(io_error(error)),
@@ -301,12 +339,19 @@ impl Ledger {
         - Result<Lock, String> - Error LOCK_BUSY when another worker holds it
     */
     pub(crate) fn lock(&self, key: &str) -> Result<Lock, String> {
-        let path = self.root.join("prs").join(format!("{}.lock", file_name(key)));
+        let path = self
+            .root
+            .join("prs")
+            .join(format!("{}.lock", file_name(key)));
         for _ in 0..100 {
             match OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(_) => return Ok(Lock { path }),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                    let age = fs::metadata(&path).ok().and_then(|meta| meta.modified().ok()).and_then(|time| time.elapsed().ok()).map_or(0, |elapsed| elapsed.as_secs());
+                    let age = fs::metadata(&path)
+                        .ok()
+                        .and_then(|meta| meta.modified().ok())
+                        .and_then(|time| time.elapsed().ok())
+                        .map_or(0, |elapsed| elapsed.as_secs());
                     if age > LOCK_STALE_SECONDS {
                         let _ = fs::remove_file(&path);
                         continue;
@@ -316,7 +361,9 @@ impl Ledger {
                 Err(error) => return Err(io_error(error)),
             }
         }
-        Err(format!("LOCK_BUSY: {key} is being updated by another worker"))
+        Err(format!(
+            "LOCK_BUSY: {key} is being updated by another worker"
+        ))
     }
 
     /** Read a record
@@ -326,8 +373,14 @@ impl Ledger {
         - Result<Option<Record>, String>
     */
     pub(crate) fn record(&self, key: &str) -> Result<Option<Record>, String> {
-        match fs::read(self.root.join("prs").join(format!("{}.json", file_name(key)))) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|error| format!("record {key}: {error}")),
+        match fs::read(
+            self.root
+                .join("prs")
+                .join(format!("{}.json", file_name(key))),
+        ) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map(Some)
+                .map_err(|error| format!("record {key}: {error}")),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
             Err(error) => Err(io_error(error)),
         }
@@ -341,7 +394,13 @@ impl Ledger {
     */
     pub(crate) fn save(&self, record: &Record) -> Result<(), String> {
         let text = serde_json::to_string_pretty(record).map_err(|error| error.to_string())?;
-        write_atomic(&self.root.join("prs").join(format!("{}.json", file_name(&record.key))), text.as_bytes())
+        write_atomic(
+            &self
+                .root
+                .join("prs")
+                .join(format!("{}.json", file_name(&record.key))),
+            text.as_bytes(),
+        )
     }
 
     /** Every record
@@ -351,8 +410,16 @@ impl Ledger {
         - Vec<Record> - sorted by key
     */
     pub(crate) fn records(&self) -> Vec<Record> {
-        let mut found = fs::read_dir(self.root.join("prs")).into_iter().flatten().flatten()
-            .filter(|entry| entry.path().extension().is_some_and(|extension| extension == "json"))
+        let mut found = fs::read_dir(self.root.join("prs"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .path()
+                    .extension()
+                    .is_some_and(|extension| extension == "json")
+            })
             .filter_map(|entry| fs::read(entry.path()).ok())
             .filter_map(|bytes| serde_json::from_slice::<Record>(&bytes).ok())
             .collect::<Vec<_>>();
@@ -382,7 +449,11 @@ impl Ledger {
         if matches!(trigger.kind.as_str(), "close" | "destroy") {
             record.open = false;
             let mut cancelled = Vec::new();
-            for attempt in record.attempts.iter_mut().filter(|attempt| matches!(attempt.state.as_str(), "queued" | "in_progress")) {
+            for attempt in record
+                .attempts
+                .iter_mut()
+                .filter(|attempt| matches!(attempt.state.as_str(), "queued" | "in_progress"))
+            {
                 attempt.state = "cancelled".into();
                 attempt.finished_at = Some(now);
                 cancelled.push(attempt.clone());
@@ -397,15 +468,32 @@ impl Ledger {
             return Ok(Scheduled::Ignored(format!("{key} is closed")));
         }
         let subject_key = trigger.subject().key();
-        let previous = record.attempts.iter().filter(|attempt| attempt.subject_key == subject_key).map(|attempt| attempt.attempt).max();
-        let active = record.attempts.iter().any(|attempt| attempt.subject_key == subject_key && matches!(attempt.state.as_str(), "queued" | "in_progress" | "completed"));
+        let previous = record
+            .attempts
+            .iter()
+            .filter(|attempt| attempt.subject_key == subject_key)
+            .map(|attempt| attempt.attempt)
+            .max();
+        let active = record.attempts.iter().any(|attempt| {
+            attempt.subject_key == subject_key
+                && matches!(
+                    attempt.state.as_str(),
+                    "queued" | "in_progress" | "completed"
+                )
+        });
         let rerun = trigger.kind == "rerun";
         if active && !rerun && record.current.as_deref() == Some(&subject_key) {
-            return Ok(Scheduled::Duplicate(format!("{subject_key} is already evaluated or queued")));
+            return Ok(Scheduled::Duplicate(format!(
+                "{subject_key} is already evaluated or queued"
+            )));
         }
         // A new current subject (or a rerun of the current one): older attempts are superseded
         for attempt in record.attempts.iter_mut() {
-            if matches!(attempt.state.as_str(), "queued" | "in_progress" | "completed") && (attempt.subject_key != subject_key || rerun) {
+            if matches!(
+                attempt.state.as_str(),
+                "queued" | "in_progress" | "completed"
+            ) && (attempt.subject_key != subject_key || rerun)
+            {
                 if attempt.state != "completed" {
                     attempt.finished_at = Some(now);
                 }
@@ -427,14 +515,23 @@ impl Ledger {
             target_base: trigger.target_base.clone(),
             merge_group: trigger.merge_group.clone(),
             state: "queued".into(),
-            publication: Publication { state: "queued".into(), ..Publication::default() },
+            publication: Publication {
+                state: "queued".into(),
+                ..Publication::default()
+            },
             created_at: now,
             ..Attempt::default()
         });
         self.save(&record)?;
         self.share_head(trigger, &subject_key)?;
         let job = Job {
-            id: format!("job_{}", &crate::trust::crypto::digest("crane.prverify.job", &[subject_key.as_bytes(), attempt.to_string().as_bytes()])[..20]),
+            id: format!(
+                "job_{}",
+                &crate::trust::crypto::digest(
+                    "crane.prverify.job",
+                    &[subject_key.as_bytes(), attempt.to_string().as_bytes()]
+                )[..20]
+            ),
             record: key,
             subject_key,
             attempt,
@@ -442,8 +539,15 @@ impl Ledger {
             enqueued_at: now,
         };
         let text = serde_json::to_string_pretty(&job).map_err(|error| error.to_string())?;
-        write_atomic(&self.root.join("jobs/queue").join(format!("{:020}-{}.json", crate::platform::now_millis(), job.id)), text.as_bytes())?;
-        Ok(Scheduled::Queued(job))
+        write_atomic(
+            &self.root.join("jobs/queue").join(format!(
+                "{:020}-{}.json",
+                crate::platform::now_millis(),
+                job.id
+            )),
+            text.as_bytes(),
+        )?;
+        Ok(Scheduled::Queued(Box::new(job)))
     }
 
     /** Note that a subject uses a head commit (for shared-head decisions)
@@ -454,9 +558,18 @@ impl Ledger {
         - Result<(), String>
     */
     fn share_head(&self, trigger: &Trigger, subject_key: &str) -> Result<(), String> {
-        let commit = trigger.merge_group.clone().unwrap_or_else(|| trigger.head.clone());
-        let path = self.root.join("heads").join(format!("{}.json", file_name(&format!("{}-{commit}", trigger.repository))));
-        let mut value: Value = fs::read(&path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_else(|| serde_json::json!({}));
+        let commit = trigger
+            .merge_group
+            .clone()
+            .unwrap_or_else(|| trigger.head.clone());
+        let path = self.root.join("heads").join(format!(
+            "{}.json",
+            file_name(&format!("{}-{commit}", trigger.repository))
+        ));
+        let mut value: Value = fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_else(|| serde_json::json!({}));
         value[trigger.record_key()] = serde_json::json!(subject_key);
         write_atomic(&path, value.to_string().as_bytes())
     }
@@ -469,15 +582,28 @@ impl Ledger {
         - Vec<(Record, Option<Attempt>)> - each open record whose current subject uses the commit
     */
     pub(crate) fn sharing(&self, repository: &str, commit: &str) -> Vec<(Record, Option<Attempt>)> {
-        let path = self.root.join("heads").join(format!("{}.json", file_name(&format!("{repository}-{commit}"))));
-        let value: Value = fs::read(&path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
-        value.as_object().into_iter().flatten().filter_map(|(key, subject)| {
-            let record = self.record(key).ok().flatten()?;
-            (record.open && record.current.as_ref() == subject.as_str().map(str::to_string).as_ref()).then(|| {
-                let visible = record.visible().cloned();
-                (record, visible)
+        let path = self.root.join("heads").join(format!(
+            "{}.json",
+            file_name(&format!("{repository}-{commit}"))
+        ));
+        let value: Value = fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        value
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, subject)| {
+                let record = self.record(key).ok().flatten()?;
+                (record.open
+                    && record.current.as_ref() == subject.as_str().map(str::to_string).as_ref())
+                .then(|| {
+                    let visible = record.visible().cloned();
+                    (record, visible)
+                })
             })
-        }).collect()
+            .collect()
     }
 
     /** Claim the oldest queued job (claims abandoned longer than CLAIM_STALE_SECONDS are queued
@@ -488,24 +614,49 @@ impl Ledger {
         - Result<Option<(PathBuf, Job)>, String> - the claimed file and job
     */
     pub(crate) fn claim(&self) -> Result<Option<(PathBuf, Job)>, String> {
-        for entry in fs::read_dir(self.root.join("jobs/claimed")).map_err(io_error)?.flatten() {
-            let age = entry.metadata().ok().and_then(|meta| meta.modified().ok()).and_then(|time| time.elapsed().ok()).map_or(0, |elapsed| elapsed.as_secs());
+        for entry in fs::read_dir(self.root.join("jobs/claimed"))
+            .map_err(io_error)?
+            .flatten()
+        {
+            let age = entry
+                .metadata()
+                .ok()
+                .and_then(|meta| meta.modified().ok())
+                .and_then(|time| time.elapsed().ok())
+                .map_or(0, |elapsed| elapsed.as_secs());
             if age > CLAIM_STALE_SECONDS {
-                let _ = fs::rename(entry.path(), self.root.join("jobs/queue").join(entry.file_name()));
+                let _ = fs::rename(
+                    entry.path(),
+                    self.root.join("jobs/queue").join(entry.file_name()),
+                );
             }
         }
-        let mut queued = fs::read_dir(self.root.join("jobs/queue")).map_err(io_error)?.flatten().map(|entry| entry.path()).collect::<Vec<_>>();
+        let mut queued = fs::read_dir(self.root.join("jobs/queue"))
+            .map_err(io_error)?
+            .flatten()
+            .map(|entry| entry.path())
+            .collect::<Vec<_>>();
         queued.sort();
         for path in queued {
-            let claimed = self.root.join("jobs/claimed").join(path.file_name().unwrap_or_default());
+            let claimed = self
+                .root
+                .join("jobs/claimed")
+                .join(path.file_name().unwrap_or_default());
             if fs::rename(&path, &claimed).is_err() {
                 continue;
             }
-            let job = fs::read(&claimed).ok().and_then(|bytes| serde_json::from_slice::<Job>(&bytes).ok());
+            let job = fs::read(&claimed)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Job>(&bytes).ok());
             match job {
                 Some(job) => return Ok(Some((claimed, job))),
                 None => {
-                    let _ = fs::rename(&claimed, self.root.join("jobs/done").join(path.file_name().unwrap_or_default()));
+                    let _ = fs::rename(
+                        &claimed,
+                        self.root
+                            .join("jobs/done")
+                            .join(path.file_name().unwrap_or_default()),
+                    );
                 }
             }
         }
@@ -519,7 +670,12 @@ impl Ledger {
         - None
     */
     pub(crate) fn done(&self, claimed: &Path) {
-        let _ = fs::rename(claimed, self.root.join("jobs/done").join(claimed.file_name().unwrap_or_default()));
+        let _ = fs::rename(
+            claimed,
+            self.root
+                .join("jobs/done")
+                .join(claimed.file_name().unwrap_or_default()),
+        );
     }
 
     /** Number of queued jobs
@@ -529,7 +685,9 @@ impl Ledger {
         - usize
     */
     pub(crate) fn queued(&self) -> usize {
-        fs::read_dir(self.root.join("jobs/queue")).map(|entries| entries.count()).unwrap_or(0)
+        fs::read_dir(self.root.join("jobs/queue"))
+            .map(|entries| entries.count())
+            .unwrap_or(0)
     }
 
     /** Update one attempt of a record under its lock
@@ -541,10 +699,22 @@ impl Ledger {
      * Output
         - Result<R, String> - Error when the attempt is unknown
     */
-    pub(crate) fn update<R>(&self, key: &str, subject_key: &str, attempt: u32, change: impl FnOnce(&mut Record, usize) -> R) -> Result<R, String> {
+    pub(crate) fn update<R>(
+        &self,
+        key: &str,
+        subject_key: &str,
+        attempt: u32,
+        change: impl FnOnce(&mut Record, usize) -> R,
+    ) -> Result<R, String> {
         let _lock = self.lock(key)?;
-        let mut record = self.record(key)?.ok_or_else(|| format!("unknown record {key}"))?;
-        let index = record.attempts.iter().position(|item| item.subject_key == subject_key && item.attempt == attempt).ok_or_else(|| format!("unknown attempt {subject_key}#{attempt}"))?;
+        let mut record = self
+            .record(key)?
+            .ok_or_else(|| format!("unknown record {key}"))?;
+        let index = record
+            .attempts
+            .iter()
+            .position(|item| item.subject_key == subject_key && item.attempt == attempt)
+            .ok_or_else(|| format!("unknown attempt {subject_key}#{attempt}"))?;
         let result = change(&mut record, index);
         self.save(&record)?;
         Ok(result)
@@ -559,9 +729,21 @@ impl Ledger {
      * Output
         - Result<PathBuf, String> - the stored file
     */
-    pub(crate) fn store_report(&self, subject_key: &str, attempt: u32, report: &super::model::Report, attestation: &Value) -> Result<PathBuf, String> {
-        let path = self.root.join("reports").join(format!("{subject_key}-{attempt}.json"));
-        let text = serde_json::to_string_pretty(&serde_json::json!({"report": report, "attestation": attestation})).map_err(|error| error.to_string())?;
+    pub(crate) fn store_report(
+        &self,
+        subject_key: &str,
+        attempt: u32,
+        report: &super::model::Report,
+        attestation: &Value,
+    ) -> Result<PathBuf, String> {
+        let path = self
+            .root
+            .join("reports")
+            .join(format!("{subject_key}-{attempt}.json"));
+        let text = serde_json::to_string_pretty(
+            &serde_json::json!({"report": report, "attestation": attestation}),
+        )
+        .map_err(|error| error.to_string())?;
         write_atomic(&path, text.as_bytes())?;
         Ok(path)
     }
@@ -574,6 +756,12 @@ impl Ledger {
         - Option<Value> - {report, attestation}
     */
     pub(crate) fn report(&self, subject_key: &str, attempt: u32) -> Option<Value> {
-        fs::read(self.root.join("reports").join(format!("{subject_key}-{attempt}.json"))).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        fs::read(
+            self.root
+                .join("reports")
+                .join(format!("{subject_key}-{attempt}.json")),
+        )
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
     }
 }

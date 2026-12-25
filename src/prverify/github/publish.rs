@@ -28,7 +28,8 @@ pub(crate) trait Authorize {
      * Output
         - Result<String, String>
     */
-    fn authorization(&self, transport: &dyn Transport, installation: u64) -> Result<String, String>;
+    fn authorization(&self, transport: &dyn Transport, installation: u64)
+        -> Result<String, String>;
 }
 
 impl Authorize for super::client::Tokens {
@@ -38,7 +39,11 @@ impl Authorize for super::client::Tokens {
      * Output
         - Result<String, String>
     */
-    fn authorization(&self, transport: &dyn Transport, installation: u64) -> Result<String, String> {
+    fn authorization(
+        &self,
+        transport: &dyn Transport,
+        installation: u64,
+    ) -> Result<String, String> {
         super::client::Tokens::authorization(self, transport, installation)
     }
 }
@@ -49,8 +54,13 @@ impl Authorize for super::client::Tokens {
     - Artifact - files in a directory (the CI artifact fallback; not publication)
 */
 pub(crate) enum Target<'a> {
-    GitHub { transport: &'a dyn Transport, auth: &'a dyn Authorize },
-    Artifact { dir: PathBuf },
+    GitHub {
+        transport: &'a dyn Transport,
+        auth: &'a dyn Authorize,
+    },
+    Artifact {
+        dir: PathBuf,
+    },
 }
 
 /** Where a check run is published
@@ -76,7 +86,11 @@ pub(crate) struct Place {
     - String
 */
 pub(crate) fn title(report: &Report, note: Option<&str>) -> String {
-    let mut title = format!("{} — {}", render::verdict_label(&report.verdict), report.headline);
+    let mut title = format!(
+        "{} — {}",
+        render::verdict_label(&report.verdict),
+        report.headline
+    );
     if note.is_some() {
         title = format!("Shared head: {title}");
     }
@@ -92,8 +106,17 @@ pub(crate) fn title(report: &Report, note: Option<&str>) -> String {
  * Output
     - Result<Option<(u64, usize)>, String> - run ID and its annotation count
 */
-fn find(transport: &dyn Transport, authorization: &str, place: &Place) -> Result<Option<(u64, usize)>, String> {
-    let mut path = Some(format!("/repos/{}/commits/{}/check-runs?check_name={}&filter=all&per_page=100", place.repository, place.head, CHECK_NAME.replace(' ', "%20").replace('/', "%2F")));
+fn find(
+    transport: &dyn Transport,
+    authorization: &str,
+    place: &Place,
+) -> Result<Option<(u64, usize)>, String> {
+    let mut path = Some(format!(
+        "/repos/{}/commits/{}/check-runs?check_name={}&filter=all&per_page=100",
+        place.repository,
+        place.head,
+        CHECK_NAME.replace(' ', "%20").replace('/', "%2F")
+    ));
     let mut pages = 0;
     while let Some(current) = path.take() {
         pages += 1;
@@ -103,7 +126,12 @@ fn find(transport: &dyn Transport, authorization: &str, place: &Place) -> Result
         }
         for run in response.body["check_runs"].as_array().into_iter().flatten() {
             if run["external_id"] == json!(place.external_id) {
-                return Ok(run["id"].as_u64().map(|id| (id, run["output"]["annotations_count"].as_u64().unwrap_or(0) as usize)));
+                return Ok(run["id"].as_u64().map(|id| {
+                    (
+                        id,
+                        run["output"]["annotations_count"].as_u64().unwrap_or(0) as usize,
+                    )
+                }));
             }
         }
         if pages < 20 {
@@ -121,7 +149,11 @@ fn find(transport: &dyn Transport, authorization: &str, place: &Place) -> Result
  * Output
     - Result<(), String> - Error as classified by client::failure
 */
-pub(crate) fn begin(target: &Target, place: &Place, publication: &mut Publication) -> Result<(), String> {
+pub(crate) fn begin(
+    target: &Target,
+    place: &Place,
+    publication: &mut Publication,
+) -> Result<(), String> {
     let Target::GitHub { transport, auth } = target else {
         publication.state = "artifact_only".into();
         return Ok(());
@@ -134,7 +166,12 @@ pub(crate) fn begin(target: &Target, place: &Place, publication: &mut Publicatio
     if publication.check_run_id.is_none() {
         let body = json!({"name": CHECK_NAME, "head_sha": place.head, "status": "in_progress", "external_id": place.external_id,
             "output": {"title": "Verification in progress", "summary": "Landscape is evaluating this revision with the trusted verifier."}});
-        let response = transport.send("POST", &format!("/repos/{}/check-runs", place.repository), &authorization, Some(&body))?;
+        let response = transport.send(
+            "POST",
+            &format!("/repos/{}/check-runs", place.repository),
+            &authorization,
+            Some(&body),
+        )?;
         if response.status != 201 {
             return Err(failure(&response, "creating the check run"));
         }
@@ -160,24 +197,53 @@ pub(crate) fn begin(target: &Target, place: &Place, publication: &mut Publicatio
     - Result<(), String>
 */
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn complete(target: &Target, place: &Place, report: &Report, links: &Links, note: Option<&str>, conclusion: &str, publication: &mut Publication, save: &mut dyn FnMut(&Publication)) -> Result<(), String> {
+pub(crate) fn complete(
+    target: &Target,
+    place: &Place,
+    report: &Report,
+    links: &Links,
+    note: Option<&str>,
+    conclusion: &str,
+    publication: &mut Publication,
+    save: &mut dyn FnMut(&Publication),
+) -> Result<(), String> {
     let summary = match note {
-        Some(note) => format!("> {}\n\n{}", render::escape(note), render::markdown(report, links)),
+        Some(note) => format!(
+            "> {}\n\n{}",
+            render::escape(note),
+            render::markdown(report, links)
+        ),
         None => render::markdown(report, links),
     };
     let annotations = render::annotations(report);
     let title = title(report, note);
     match target {
         Target::Artifact { dir } => {
-            let folder = dir.join(format!("{}-{}", report.subject.key(), report.subject.attempt));
+            let folder = dir.join(format!(
+                "{}-{}",
+                report.subject.key(),
+                report.subject.attempt
+            ));
             std::fs::create_dir_all(&folder).map_err(crate::platform::io_error)?;
             let payload = json!({"name": CHECK_NAME, "head_sha": place.head, "external_id": place.external_id, "status": "completed", "conclusion": conclusion,
                 "output": {"title": title, "summary": summary, "annotations": annotations}});
-            crate::platform::files::write_atomic(&folder.join("check-run.json"), serde_json::to_string_pretty(&payload).unwrap_or_default().as_bytes())?;
+            crate::platform::files::write_atomic(
+                &folder.join("check-run.json"),
+                serde_json::to_string_pretty(&payload)
+                    .unwrap_or_default()
+                    .as_bytes(),
+            )?;
             crate::platform::files::write_atomic(&folder.join("summary.md"), summary.as_bytes())?;
-            crate::platform::files::write_atomic(&folder.join("report.json"), serde_json::to_string_pretty(report).unwrap_or_default().as_bytes())?;
+            crate::platform::files::write_atomic(
+                &folder.join("report.json"),
+                serde_json::to_string_pretty(report)
+                    .unwrap_or_default()
+                    .as_bytes(),
+            )?;
             publication.state = "artifact_only".into();
-            publication.last_error = Some("ARTIFACT_ONLY: written as a CI artifact; this is not a published check".into());
+            publication.last_error = Some(
+                "ARTIFACT_ONLY: written as a CI artifact; this is not a published check".into(),
+            );
             save(publication);
             Ok(())
         }
@@ -202,15 +268,21 @@ pub(crate) fn complete(target: &Target, place: &Place, report: &Report, links: &
             let mut first = true;
             loop {
                 let start = publication.annotations_sent.min(annotations.len());
-                let batch = annotations[start..(start + ANNOTATION_BATCH).min(annotations.len())].to_vec();
+                let batch =
+                    annotations[start..(start + ANNOTATION_BATCH).min(annotations.len())].to_vec();
                 if !first && batch.is_empty() {
                     break;
                 }
-                let mut body = json!({"output": {"title": title, "summary": summary, "annotations": batch}});
+                let mut body =
+                    json!({"output": {"title": title, "summary": summary, "annotations": batch}});
                 if first {
                     body["status"] = json!("completed");
                     body["conclusion"] = json!(conclusion);
-                    if let Some(url) = links.evidence_url.as_deref().filter(|url| url.starts_with("https://")) {
+                    if let Some(url) = links
+                        .evidence_url
+                        .as_deref()
+                        .filter(|url| url.starts_with("https://"))
+                    {
                         body["details_url"] = json!(url);
                     }
                 }
@@ -245,14 +317,24 @@ pub(crate) fn complete(target: &Target, place: &Place, report: &Report, links: &
  * Output
     - Result<(), String>
 */
-pub(crate) fn cancel(target: &Target, place: &Place, publication: &mut Publication, reason: &str) -> Result<(), String> {
+pub(crate) fn cancel(
+    target: &Target,
+    place: &Place,
+    publication: &mut Publication,
+    reason: &str,
+) -> Result<(), String> {
     let (Target::GitHub { transport, auth }, Some(id)) = (target, publication.check_run_id) else {
         publication.state = "superseded".into();
         return Ok(());
     };
     let authorization = auth.authorization(*transport, place.installation)?;
     let body: Value = json!({"status": "completed", "conclusion": "cancelled", "output": {"title": "Superseded", "summary": render::escape(reason)}});
-    let response = transport.send("PATCH", &format!("/repos/{}/check-runs/{id}", place.repository), &authorization, Some(&body))?;
+    let response = transport.send(
+        "PATCH",
+        &format!("/repos/{}/check-runs/{id}", place.repository),
+        &authorization,
+        Some(&body),
+    )?;
     if response.status != 200 {
         return Err(failure(&response, "cancelling the check run"));
     }

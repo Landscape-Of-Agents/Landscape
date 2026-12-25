@@ -41,7 +41,13 @@ pub(crate) trait Transport {
      * Output
         - Result<Response, String> - Error only when nothing came back (network, TLS)
     */
-    fn send(&self, method: &str, path: &str, authorization: &str, body: Option<&Value>) -> Result<Response, String>;
+    fn send(
+        &self,
+        method: &str,
+        path: &str,
+        authorization: &str,
+        body: Option<&Value>,
+    ) -> Result<Response, String>;
 }
 
 /** The live API
@@ -62,7 +68,12 @@ impl Live {
         - Live
     */
     pub(crate) fn new(api: &str) -> Self {
-        Self { api: api.trim_end_matches('/').to_string(), agent: ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(30)).build() }
+        Self {
+            api: api.trim_end_matches('/').to_string(),
+            agent: ureq::AgentBuilder::new()
+                .timeout(std::time::Duration::from_secs(30))
+                .build(),
+        }
     }
 }
 
@@ -73,12 +84,33 @@ impl Live {
  * Output
     - (Option<u64>, Option<u64>, Option<u64>, Option<String>) - retry-after, remaining, reset, next
 */
-fn headers(response: &ureq::Response, api: &str) -> (Option<u64>, Option<u64>, Option<u64>, Option<String>) {
-    let number = |name: &str| response.header(name).and_then(|value| value.trim().parse::<u64>().ok());
+fn headers(
+    response: &ureq::Response,
+    api: &str,
+) -> (Option<u64>, Option<u64>, Option<u64>, Option<String>) {
+    let number = |name: &str| {
+        response
+            .header(name)
+            .and_then(|value| value.trim().parse::<u64>().ok())
+    };
     let next = response.header("link").and_then(|link| {
-        link.split(',').find(|part| part.contains("rel=\"next\"")).and_then(|part| part.split(';').next()).map(|url| url.trim().trim_start_matches('<').trim_end_matches('>').trim_start_matches(api).to_string())
+        link.split(',')
+            .find(|part| part.contains("rel=\"next\""))
+            .and_then(|part| part.split(';').next())
+            .map(|url| {
+                url.trim()
+                    .trim_start_matches('<')
+                    .trim_end_matches('>')
+                    .trim_start_matches(api)
+                    .to_string()
+            })
     });
-    (number("retry-after"), number("x-ratelimit-remaining"), number("x-ratelimit-reset"), next)
+    (
+        number("retry-after"),
+        number("x-ratelimit-remaining"),
+        number("x-ratelimit-reset"),
+        next,
+    )
 }
 
 impl Transport for Live {
@@ -88,7 +120,13 @@ impl Transport for Live {
      * Output
         - Result<Response, String>
     */
-    fn send(&self, method: &str, path: &str, authorization: &str, body: Option<&Value>) -> Result<Response, String> {
+    fn send(
+        &self,
+        method: &str,
+        path: &str,
+        authorization: &str,
+        body: Option<&Value>,
+    ) -> Result<Response, String> {
         let request = self
             .agent
             .request(method, &format!("{}{path}", self.api))
@@ -103,12 +141,24 @@ impl Transport for Live {
         let response = match result {
             Ok(response) => response,
             Err(ureq::Error::Status(_, response)) => response,
-            Err(error) => return Err(format!("TRANSIENT: {}", crate::telemetry::redact::strip_url_credentials(&error.to_string()))),
+            Err(error) => {
+                return Err(format!(
+                    "TRANSIENT: {}",
+                    crate::telemetry::redact::strip_url_credentials(&error.to_string())
+                ))
+            }
         };
         let status = response.status();
         let (retry_after, remaining, reset, next) = headers(&response, &self.api);
         let text = response.into_string().unwrap_or_default();
-        Ok(Response { status, body: serde_json::from_str(&text).unwrap_or(Value::Null), retry_after, remaining, reset, next })
+        Ok(Response {
+            status,
+            body: serde_json::from_str(&text).unwrap_or(Value::Null),
+            retry_after,
+            remaining,
+            reset,
+            next,
+        })
     }
 }
 
@@ -122,14 +172,28 @@ impl Transport for Live {
 */
 pub(crate) fn failure(response: &Response, what: &str) -> String {
     let now = crate::platform::now_unix();
-    let limited = response.status == 429 || (response.status == 403 && (response.remaining == Some(0) || response.retry_after.is_some()));
+    let limited = response.status == 429
+        || (response.status == 403
+            && (response.remaining == Some(0) || response.retry_after.is_some()));
     if limited {
-        let at = response.retry_after.map(|seconds| now + seconds).or(response.reset).unwrap_or(now + 60);
+        let at = response
+            .retry_after
+            .map(|seconds| now + seconds)
+            .or(response.reset)
+            .unwrap_or(now + 60);
         return format!("RATE_LIMITED:{at}");
     }
-    let message = response.body["message"].as_str().unwrap_or("").chars().take(200).collect::<String>();
+    let message = response.body["message"]
+        .as_str()
+        .unwrap_or("")
+        .chars()
+        .take(200)
+        .collect::<String>();
     match response.status {
-        401 | 403 | 404 => format!("PERMISSION_LOST: {what} returned {} ({message}); check the installation's access", response.status),
+        401 | 403 | 404 => format!(
+            "PERMISSION_LOST: {what} returned {} ({message}); check the installation's access",
+            response.status
+        ),
         500..=599 => format!("TRANSIENT: {what} returned {}", response.status),
         status => format!("REJECTED: {what} returned {status} ({message})"),
     }
@@ -153,8 +217,13 @@ fn b64url(bytes: &[u8]) -> String {
     - Result<String, String>
 */
 pub(crate) fn app_jwt(app_id: u64, pem: &str) -> Result<String, String> {
-    let body = pem.lines().filter(|line| !line.starts_with("-----")).collect::<String>();
-    let der = base64::engine::general_purpose::STANDARD.decode(body.trim()).map_err(|_| "APP_KEY_INVALID: the private key is not PEM".to_string())?;
+    let body = pem
+        .lines()
+        .filter(|line| !line.starts_with("-----"))
+        .collect::<String>();
+    let der = base64::engine::general_purpose::STANDARD
+        .decode(body.trim())
+        .map_err(|_| "APP_KEY_INVALID: the private key is not PEM".to_string())?;
     let pair = if pem.contains("BEGIN RSA PRIVATE KEY") {
         ring::signature::RsaKeyPair::from_der(&der)
     } else {
@@ -163,10 +232,20 @@ pub(crate) fn app_jwt(app_id: u64, pem: &str) -> Result<String, String> {
     .map_err(|_| "APP_KEY_INVALID: the private key is not an RSA key ring accepts".to_string())?;
     let now = crate::platform::now_unix();
     let header = b64url(br#"{"alg":"RS256","typ":"JWT"}"#);
-    let claims = b64url(json!({"iat": now.saturating_sub(60), "exp": now + 540, "iss": app_id.to_string()}).to_string().as_bytes());
+    let claims = b64url(
+        json!({"iat": now.saturating_sub(60), "exp": now + 540, "iss": app_id.to_string()})
+            .to_string()
+            .as_bytes(),
+    );
     let message = format!("{header}.{claims}");
     let mut signature = vec![0; pair.public().modulus_len()];
-    pair.sign(&ring::signature::RSA_PKCS1_SHA256, &ring::rand::SystemRandom::new(), message.as_bytes(), &mut signature).map_err(|_| "APP_KEY_INVALID: signing failed".to_string())?;
+    pair.sign(
+        &ring::signature::RSA_PKCS1_SHA256,
+        &ring::rand::SystemRandom::new(),
+        message.as_bytes(),
+        &mut signature,
+    )
+    .map_err(|_| "APP_KEY_INVALID: signing failed".to_string())?;
     Ok(format!("{message}.{}", b64url(&signature)))
 }
 
@@ -190,9 +269,17 @@ impl Tokens {
         - Result<Tokens, String> - Error APP_KEY_MISSING
     */
     pub(crate) fn from_environment(app_id: u64) -> Result<Self, String> {
-        let path = std::env::var("CRANE_GITHUB_APP_PRIVATE_KEY_FILE").map_err(|_| "APP_KEY_MISSING: set CRANE_GITHUB_APP_PRIVATE_KEY_FILE to the App's private key".to_string())?;
-        let pem = std::fs::read_to_string(&path).map_err(|error| format!("APP_KEY_MISSING: {path}: {error}"))?;
-        Ok(Self { app_id, pem, cache: Mutex::new(BTreeMap::new()) })
+        let path = std::env::var("CRANE_GITHUB_APP_PRIVATE_KEY_FILE").map_err(|_| {
+            "APP_KEY_MISSING: set CRANE_GITHUB_APP_PRIVATE_KEY_FILE to the App's private key"
+                .to_string()
+        })?;
+        let pem = std::fs::read_to_string(&path)
+            .map_err(|error| format!("APP_KEY_MISSING: {path}: {error}"))?;
+        Ok(Self {
+            app_id,
+            pem,
+            cache: Mutex::new(BTreeMap::new()),
+        })
     }
 
     /** The Authorization header for an installation
@@ -202,20 +289,40 @@ impl Tokens {
      * Output
         - Result<String, String> - "token ..."; Error as classified by failure()
     */
-    pub(crate) fn authorization(&self, transport: &dyn Transport, installation: u64) -> Result<String, String> {
+    pub(crate) fn authorization(
+        &self,
+        transport: &dyn Transport,
+        installation: u64,
+    ) -> Result<String, String> {
         let now = crate::platform::now_unix();
-        if let Some((token, expires)) = self.cache.lock().map_err(|_| "token cache poisoned".to_string())?.get(&installation) {
+        if let Some((token, expires)) = self
+            .cache
+            .lock()
+            .map_err(|_| "token cache poisoned".to_string())?
+            .get(&installation)
+        {
             if *expires > now + 120 {
                 return Ok(format!("token {token}"));
             }
         }
         let jwt = app_jwt(self.app_id, &self.pem)?;
-        let response = transport.send("POST", &format!("/app/installations/{installation}/access_tokens"), &format!("Bearer {jwt}"), None)?;
+        let response = transport.send(
+            "POST",
+            &format!("/app/installations/{installation}/access_tokens"),
+            &format!("Bearer {jwt}"),
+            None,
+        )?;
         if response.status != 201 {
             return Err(failure(&response, "creating an installation token"));
         }
-        let token = response.body["token"].as_str().ok_or("REJECTED: no token in the response")?.to_string();
-        self.cache.lock().map_err(|_| "token cache poisoned".to_string())?.insert(installation, (token.clone(), now + 3000));
+        let token = response.body["token"]
+            .as_str()
+            .ok_or("REJECTED: no token in the response")?
+            .to_string();
+        self.cache
+            .lock()
+            .map_err(|_| "token cache poisoned".to_string())?
+            .insert(installation, (token.clone(), now + 3000));
         Ok(format!("token {token}"))
     }
 }

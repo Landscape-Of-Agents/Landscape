@@ -107,8 +107,8 @@ async function step(name, body) {
     await browser.eval(`document.querySelectorAll('[data-test="press"]').forEach((el) => el.removeAttribute("data-test"))`);
   };
   const openFlow = async () => {
-    await browser.until(`document.querySelector('.fx-node[data-key="flow:TicketEscalation"]')`, "the TicketEscalation node");
-    await browser.eval(`document.querySelector('.fx-node[data-key="flow:TicketEscalation"]').focus()`);
+    // Find and focus in one step, so a redraw between the two cannot leave nothing to focus
+    await browser.until(`(() => { const el = document.querySelector('.fx-node[data-key="flow:TicketEscalation"]'); if (!el) return false; el.focus(); return document.activeElement === el; })()`, "the TicketEscalation node");
     await browser.key("Enter", 13);
     await browser.until(`[...document.querySelectorAll(".fx-inspect .fx-chip")].some((b) => b.textContent.startsWith("Impact"))`, "the Impact chip");
   };

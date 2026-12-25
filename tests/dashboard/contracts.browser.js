@@ -159,10 +159,12 @@ async function step(name, body) {
 
     await step("a machine whose Crane predates contracts gets a note, not an empty pass", async () => {
       mode = "old-crane";
+      // A hash change keeps the document: the old graph stays until the new view arrives, so the
+      // old nodes are marked and only an unmarked node (drawn from the new view) is used
+      await browser.eval(`document.querySelectorAll(".fx-node").forEach((el) => el.setAttribute("data-stale", "1"))`);
       await browser.open(base + "#/");
       await browser.open(base + "#/engineering/flows");
-      await browser.until(`document.querySelector('.fx-node[data-key="flow:TicketEscalation"]')`, "the node again");
-      await browser.eval(`document.querySelector('.fx-node[data-key="flow:TicketEscalation"]').focus()`);
+      await browser.until(`(() => { const el = document.querySelector('.fx-node[data-key="flow:TicketEscalation"]:not([data-stale])'); if (!el) return false; el.focus(); return document.activeElement === el; })()`, "the node from the new view");
       await browser.key("Enter", 13);
       await browser.until(`[...document.querySelectorAll(".fx-inspect .fx-chip")].some((b) => b.textContent.startsWith("Runs"))`, "the chips");
       await chip("Runs");

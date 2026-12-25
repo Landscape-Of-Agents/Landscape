@@ -658,6 +658,7 @@ pub(crate) fn rule(code: &str) -> (&'static str, &'static str) {
         "ZONE_ASSISTED" => ("approval", "the code is in an area where every agent change needs a person's approval"),
         "ZONE_RESTRICTED" => ("approval", "the code is restricted, so every agent change needs a person's approval"),
         "MODE_ASSISTED" => ("approval", "the session is in assisted mode, so every change needs a person's approval"),
+        "OWNER_APPROVED" => ("approval", "an owner approved this exact operation once (crane session approve)"),
         "SAFETY_DEGRADED" => ("approval", "the session broke a rule earlier, so its changes need a person's approval"),
         "SCRIPT_HISTORY_REWRITE" => ("approval", "the command rewrites Git history, which needs a person's approval"),
         "SCRIPT_TREE_DELETION" => ("approval", "the command deletes a directory tree, which needs a person's approval"),

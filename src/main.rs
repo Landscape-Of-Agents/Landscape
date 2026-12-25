@@ -32,6 +32,7 @@ mod integrations;
 mod invocation;
 mod network;
 mod platform;
+mod protection;
 mod resident;
 mod runbook;
 mod scope;

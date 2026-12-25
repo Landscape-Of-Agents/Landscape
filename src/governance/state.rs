@@ -49,6 +49,9 @@ const MANIFEST_DOMAIN: &str = "registry/manifest/v1";
     - contracts_digest: String - digest of .crane/contracts.json (the signed flow contracts, their
       versions, exceptions, and sign-offs); empty while there is none, so older manifests keep
       their heads
+    - protection_digest: String - digest of .crane/protection.json (the signed session protection
+      policy: minimum mode, ceilings, tools, scopes, isolation limits, and its version history);
+      empty while there is none, so older manifests keep their heads
     - updated_at: u64 - Unix seconds
     - updated_by: String - actor
     - head: String - SHA-512 of this manifest without head and signature
@@ -80,6 +83,8 @@ pub(crate) struct Manifest {
     pub(crate) network_digest: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) contracts_digest: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) protection_digest: String,
     pub(crate) updated_at: u64,
     pub(crate) updated_by: String,
     pub(crate) head: String,
@@ -135,6 +140,9 @@ pub(crate) struct RegistryFile {
     - network_digest: String - its digest ("" when absent, "unreadable" when malformed)
     - contracts: Option<Value> - .crane/contracts.json (the signed flow contracts), None when absent
     - contracts_digest: String - its digest ("" when absent, "unreadable" when malformed)
+    - protection: Option<Value> - .crane/protection.json (the signed session protection policy),
+      None when absent
+    - protection_digest: String - its digest ("" when absent, "unreadable" when malformed)
 */
 #[derive(Debug, Clone, Default)]
 pub(crate) struct State {
@@ -157,6 +165,8 @@ pub(crate) struct State {
     pub(crate) network_digest: String,
     pub(crate) contracts: Option<Value>,
     pub(crate) contracts_digest: String,
+    pub(crate) protection: Option<Value>,
+    pub(crate) protection_digest: String,
 }
 
 /** File of the shared skill store inside .crane */
@@ -204,6 +214,24 @@ pub(crate) const CONTRACTS_CHANGED: &str = "contracts_store_changed";
 pub(crate) fn contracts_digest(contracts: Option<&Value>) -> String {
     contracts.map_or_else(String::new, |value| {
         digest_json("contracts/store/v1", value)
+    })
+}
+
+/** File of the signed session protection policy inside .crane */
+pub(crate) const PROTECTION_FILE: &str = "protection.json";
+
+/** Finding code of a .crane/protection.json that differs from the signed manifest */
+pub(crate) const PROTECTION_CHANGED: &str = "protection_store_changed";
+
+/** Digest the signed session protection policy
+ * Input
+    - protection: Option<&Value> - the store
+ * Output
+    - String, "" when there is no store
+*/
+pub(crate) fn protection_digest(protection: Option<&Value>) -> String {
+    protection.map_or_else(String::new, |value| {
+        digest_json("protection/store/v1", value)
     })
 }
 
@@ -390,6 +418,8 @@ impl State {
         let (network, network_digest) = read_store(workspace, NETWORK_FILE, self::network_digest)?;
         let (contracts, contracts_digest) =
             read_store(workspace, CONTRACTS_FILE, self::contracts_digest)?;
+        let (protection, protection_digest) =
+            read_store(workspace, PROTECTION_FILE, self::protection_digest)?;
         Ok(Self {
             config: read_json(workspace, "config.json")?,
             checkpoints: read_json(workspace, "checkpoints.json")?,
@@ -410,6 +440,8 @@ impl State {
             network_digest,
             contracts,
             contracts_digest,
+            protection,
+            protection_digest,
         })
     }
 
@@ -445,7 +477,7 @@ impl State {
      * Output
         - [String; 5] records, checkpoints, config, context digests and the audit head
     */
-    fn covered(&self) -> [String; 5] {
+    pub(crate) fn covered(&self) -> [String; 5] {
         let mut records = self
             .registry
             .selections
@@ -689,6 +721,19 @@ pub(crate) fn integrity(workspace: &Workspace, state: &State, trust: &TrustStore
             format!(".crane/{CONTRACTS_FILE} (the flow contracts) changed since it was signed; restore it with 'git checkout .crane/{CONTRACTS_FILE}'"),
         ));
     }
+    if manifest.protection_digest.is_empty() {
+        if state.protection.is_some() {
+            findings.push(critical(
+                PROTECTION_CHANGED,
+                format!(".crane/{PROTECTION_FILE} (the session protection policy) is not covered by the signed manifest; it is written only by 'crane session policy approve|disable', so restore it with 'git checkout .crane/{PROTECTION_FILE}' or remove it"),
+            ));
+        }
+    } else if manifest.protection_digest != state.protection_digest {
+        findings.push(critical(
+            PROTECTION_CHANGED,
+            format!(".crane/{PROTECTION_FILE} (the session protection policy) changed since it was signed; restore it with 'git checkout .crane/{PROTECTION_FILE}'"),
+        ));
+    }
     let mut seen = std::collections::BTreeSet::new();
     for record in &state.registry.selections {
         if !seen.insert(record.id.as_str()) {
@@ -904,6 +949,7 @@ pub(crate) fn commit(
         anchors_digest: anchors_digest(state.anchors.as_ref()),
         network_digest: network_digest(state.network.as_ref()),
         contracts_digest: contracts_digest(state.contracts.as_ref()),
+        protection_digest: protection_digest(state.protection.as_ref()),
         updated_at: now_unix(),
         updated_by: who,
         head: String::new(),
@@ -952,6 +998,13 @@ pub(crate) fn commit(
     } else if workspace.file(CONTRACTS_FILE).exists() {
         // 'crane flow contract disable': the signed state no longer has contracts
         fs::remove_file(workspace.file(CONTRACTS_FILE)).map_err(io_error)?;
+    }
+    if let Some(protection) = &state.protection {
+        let text = pretty(protection.clone()).map_err(io_error)?;
+        write_atomic(&workspace.file(PROTECTION_FILE), text.as_bytes())?;
+    } else if workspace.file(PROTECTION_FILE).exists() {
+        // 'crane session policy disable': the signed state no longer has a protection policy
+        fs::remove_file(workspace.file(PROTECTION_FILE)).map_err(io_error)?;
     }
     write_atomic(
         &workspace.file("map"),

@@ -289,6 +289,76 @@ pub(crate) fn network(context: &Context) -> Result<Value, (u16, String)> {
     Ok(view)
 }
 
+/** The Sessions section of a repository: the protected sessions every member's machine reported
+ * (newest first, each with the member that reported it), the latest policy, evidence, isolation,
+ * and independent verdict. A machine whose Crane predates session protection reports nothing here
+ * Input
+    - context: &Context - the repository's data
+ * Output
+    - Result<Value, (u16, String)> the view, or the status and message for the page
+*/
+pub(crate) fn sessions(context: &Context) -> Result<Value, (u16, String)> {
+    let Some(latest) = context.latest_status() else {
+        return Err((
+            404,
+            "no member has reported the repository yet; sessions are sent with the next upload"
+                .into(),
+        ));
+    };
+    let reporting = context
+        .statuses
+        .iter()
+        .filter(|status| status["protection"].is_object())
+        .collect::<Vec<_>>();
+    if reporting.is_empty() {
+        return Err((
+            404,
+            "no reporting machine runs a Crane with session protection; update Crane on those machines"
+                .into(),
+        ));
+    }
+    let mut sessions = Vec::new();
+    let mut errors = Vec::new();
+    for status in &reporting {
+        let protection = &status["protection"];
+        if let Some(error) = protection.get("error") {
+            errors.push(json!({"reported_by": context.member(status["installation"].as_str().map(String::from).as_ref()), "error": error}));
+            continue;
+        }
+        for row in protection["sessions"].as_array().into_iter().flatten() {
+            let mut row = row.clone();
+            row["reported_by"] =
+                context.member(status["installation"].as_str().map(String::from).as_ref());
+            row["reported_at"] = status["collected_at"].clone();
+            sessions.push(row);
+        }
+    }
+    sessions.sort_by(|left, right| {
+        right["created_at"]
+            .as_u64()
+            .cmp(&left["created_at"].as_u64())
+            .then(left["id"].as_str().cmp(&right["id"].as_str()))
+    });
+    let newest = reporting
+        .iter()
+        .max_by_key(|status| status["collected_at"].as_u64().unwrap_or(0))
+        .map_or(latest, |status| *status);
+    let protection = &newest["protection"];
+    Ok(json!({
+        "enabled": reporting.iter().any(|status| status["protection"]["enabled"] == true),
+        "policy": protection["policy"],
+        "coverage": protection["coverage"],
+        "evidence": protection["evidence"],
+        "isolation": protection["isolation"],
+        "last_verdict": protection["last_verdict"],
+        "sessions": sessions,
+        "errors": errors,
+        "machines": reporting.len(),
+        "reported_by": context.member(newest["installation"].as_str().map(String::from).as_ref()),
+        "reported_at": newest["collected_at"],
+    }))
+}
+
 /** The Flows section of a repository: the flows, zones, drafts, watchers, and incidents the latest
  * reporting member sent, with its Bricks and agent assignments, and the flow and integration
  * requests made on the dashboard

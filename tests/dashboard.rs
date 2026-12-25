@@ -386,6 +386,35 @@ fn sign_in_scopes_personal_and_organization_accounts() {
         assert!(body["enabled"].is_boolean(), "{body}");
         assert!(!answered.body.contains("\"payload\""), "{}", answered.body);
     }
+    // The Sessions section is scoped the same way; no worktree, baseline, or reasons reach it
+    let sessions = |cookie: &str, id: &str| {
+        get(
+            &format!("{base}/api/sessions?repository={id}"),
+            Some(cookie),
+        )
+    };
+    assert_eq!(sessions(&carol, &world.widgets).status, 403);
+    assert_eq!(sessions(&mallory, &world.widgets).status, 403);
+    assert_eq!(sessions(&alice, "nope").status, 400);
+    let answered = sessions(&alice, &world.widgets);
+    assert!(
+        answered.status == 200
+            || (answered.status == 404
+                && answered.json()["error"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .contains("session")),
+        "{}",
+        answered.body
+    );
+    if answered.status == 200 {
+        assert!(!answered.body.contains("\"baseline\""), "{}", answered.body);
+        assert!(
+            !answered.body.contains("\"state_reason\""),
+            "{}",
+            answered.body
+        );
+    }
     assert_eq!(
         flows(&alice, &world.notes),
         403,

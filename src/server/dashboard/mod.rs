@@ -6,10 +6,11 @@
 // link or the owner key, and the change requests made in the Flows section, which GitHub authorizes
 // and a person applies on a machine. The GitHub token of a sign-in is used once and never kept.
 //
-// Routes: GET /, /app.js, /flows.js, /contracts.js, /anchors.js, /network.js, /logo.png, /favicon.png, /auth/login, /auth/approve,
+// Routes: GET /, /app.js, /flows.js, /contracts.js, /anchors.js, /network.js, /sessions.js, /logo.png, /favicon.png, /auth/login, /auth/approve,
 // /auth/bricks, /auth/callback, /auth/logout, /api/me (the viewer, accounts, and repositories),
 // /api/flows?repository=ID, /api/anchors?repository=ID (the review queue, structure only),
-// /api/network?repository=ID (the Agents section: topology, presence, inbox, runs; no payloads), and
+// /api/network?repository=ID (the Agents section: topology, presence, inbox, runs; no payloads),
+// /api/sessions?repository=ID (the Sessions section: protected sessions and their timelines), and
 // POST /api/flows?repository=ID (probe an address, stage or cancel a request). Responses carry a strict Content-Security-Policy; the page loads only its own scripts.
 
 pub(crate) mod approve;
@@ -46,6 +47,9 @@ const CONTRACTS: &str = include_str!("contracts.js");
 
 /** The Agents section (Network, Inbox, Runs of the governed agent network) */
 const NETWORK: &str = include_str!("network.js");
+
+/** The Sessions section (session protection: sessions, outcomes, and correlated timelines) */
+const SESSIONS: &str = include_str!("sessions.js");
 
 /** The fox logo (256 px, transparent background) */
 const LOGO: &[u8] = include_bytes!("logo.png");
@@ -183,6 +187,7 @@ impl Dashboard {
             "/flows.js" => Reply::script(FLOWS),
             "/anchors.js" => Reply::script(ANCHORS),
             "/network.js" => Reply::script(NETWORK),
+            "/sessions.js" => Reply::script(SESSIONS),
             "/contracts.js" => Reply::script(CONTRACTS),
             "/logo.png" => Reply::image(LOGO, "image/png"),
             "/favicon.png" | "/favicon.ico" => Reply::image(FAVICON, "image/png"),
@@ -196,6 +201,7 @@ impl Dashboard {
             "/api/flows" => self.flows(request, &query),
             "/api/anchors" => self.anchors(request, &query),
             "/api/network" => self.network(request, &query),
+            "/api/sessions" => self.sessions(request, &query),
             _ => Reply::json(404, json!({"error": "not found"})),
         }
     }
@@ -674,6 +680,40 @@ impl Dashboard {
                 "repositories": repositories.iter().map(|(id, remote)| json!({"id": id, "remote": remote, "account": auth::account(remote)})).collect::<Vec<_>>(),
             }),
         )
+    }
+
+    /** The Sessions section of a repository the viewer may see: every member machine's protected
+     * sessions with their outcomes and timelines (structure and state only; scoped like Flows)
+     * Input
+        - request: &Request - request
+        - query: &BTreeMap<String, String> - repository
+     * Output
+        - Reply
+    */
+    fn sessions(&self, request: &Request, query: &BTreeMap<String, String>) -> Reply {
+        let (_, repositories) = match self.viewer(request) {
+            Ok(found) => found,
+            Err(reply) => return reply,
+        };
+        let repository = query.get("repository").cloned().unwrap_or_default();
+        if !repositories.iter().any(|(id, _)| *id == repository) {
+            return Reply::json(
+                if is_digest(&repository) { 403 } else { 400 },
+                json!({"error": "choose a repository owned by your account or one of your organizations"}),
+            );
+        }
+        match data::load(&self.read, &repository)
+            .map_err(|_| {
+                (
+                    503,
+                    "the database is unavailable; try again shortly".to_string(),
+                )
+            })
+            .and_then(|context| data::sessions(&context))
+        {
+            Ok(view) => Reply::json(200, view),
+            Err((status, message)) => Reply::json(status, json!({"error": message})),
+        }
     }
 
     /** The Anchors section of a repository the viewer may see (scoped like Flows: only a

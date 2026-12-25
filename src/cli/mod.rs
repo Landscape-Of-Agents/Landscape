@@ -42,6 +42,7 @@ mod runtime;
 mod scope;
 mod secret;
 mod selection;
+mod session;
 mod skill;
 mod verification;
 
@@ -126,7 +127,10 @@ fn dispatch(arguments: &[String]) -> Result<(), String> {
         ["data", ..] => data::data(&rest(1)),
         ["github", ..] => repo::github(&rest(1)),
         ["task", ..] => runtime::task(&rest(1)),
-        ["session", ..] => runtime::session(&rest(1)),
+        ["session", ..] => session::session(&rest(1)),
+        ["doctor", ..] => session::doctor(&rest(1)),
+        ["verify", ..] => session::verify(&rest(1)),
+        ["evidence", ..] => session::evidence(&rest(1)),
         ["agent", ..] => agent::run(&rest(1)),
         ["integrate", ..] => repo::integrate(&rest(1)),
         ["alert", ..] => alert::alert(&rest(1)),

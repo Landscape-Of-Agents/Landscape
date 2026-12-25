@@ -278,6 +278,30 @@ and enforced at a gate. See [features/flow-contracts.md](../features/flow-contra
   `disable --reason TEXT` (removes the signed store once nothing is active): admin actions, each a
   new signed state.
 
+## Session protection
+
+Leased agent sessions under a signed policy, checked before each tool call, isolated on Linux,
+verified before promotion and in CI, with chained evidence. See
+[features/session-protection.md](../features/session-protection.md).
+
+- `session policy init | show | diff`, then `session policy approve --confirm VERSION --reason TEXT`
+  (an owner signs it), `retire --reason TEXT`, `disable --reason TEXT` (the rollback). Agents are
+  refused.
+- `session start --agent A --task T [--mode observe|enforce|isolated] [--ttl 2h] [--scope GLOBS]`
+  (a person only; never weaker than the policy's minimum mode), `status [ID] | list |
+  capabilities | report`, `renew | pause | resume | revoke | close ID --reason TEXT`, `reconcile ID`.
+- `session approvals`, `approve OP --reason TEXT`, `deny OP --reason TEXT`: an owner decides one
+  exact operation, once.
+- `session run ID [--no-promote] -- COMMAND` (isolated, Linux), `promote ID`, `quarantine [list] |
+  show QID [--diff] | discard QID --reason TEXT | review QID --reason TEXT`.
+- `doctor`: proves the isolation controls on an inert fixture (exit 5 when unhealthy).
+- `verify --base REF --head REF [--evidence FILES] [--require-evidence] [--markdown FILE]`: the
+  independent verdict (0 compliant, 3 violation, 4 suspicious, 5 unresolved).
+- `evidence verify [--file BUNDLE] | show [--session ID] | export --session ID`.
+- `session bench [--runs N]`: local pre-check and sandbox startup timings.
+
+`session current` and `session .` keep their earlier meaning.
+
 ## Agent network
 
 Coding agents working together under a signed topology: each agent runs behind a Crane wrapper,

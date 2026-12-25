@@ -133,6 +133,49 @@ impl Hook {
             }
             crate::network::hook::record(&self.workspace, &node, &action, restriction.as_ref());
         }
+        // Session protection (repositories with .crane/protection.json): the lease's limits, the
+        // owner's approval of this exact operation, and evidence; it only tightens, except that
+        // an owner's approval bound to this operation answers a REQUIRE_APPROVAL once
+        let protection = crate::protection::hook::decide(
+            &self.workspace,
+            &self.state,
+            self.adapter.kind().name(),
+            &action,
+            decided.verdict.decision,
+            &|raw: &str| guard.relative(raw),
+            &decided.network,
+        );
+        let mut owner_approval = false;
+        let mut owner_approved = false;
+        if let Some(outcome) = &protection {
+            let protected = outcome
+                .mode
+                .is_some_and(|mode| mode != crate::protection::model::Mode::Observe);
+            match &outcome.restriction {
+                Some(found) => {
+                    if !matches!(
+                        decided.verdict.decision,
+                        Decision::Deny | Decision::Quarantine
+                    ) {
+                        decided.verdict.decision = found.decision;
+                    }
+                    owner_approval = found.owner_approval
+                        && decided.verdict.decision == Decision::RequireApproval;
+                    decided.verdict.reasons.push(format!(
+                        "{}: {} Next: {}",
+                        found.rule, found.reason, found.next
+                    ));
+                    decided.rules.push(found.rule);
+                }
+                None if protected && decided.verdict.decision == Decision::RequireApproval => {
+                    // The owner approved this exact operation through Crane
+                    decided.verdict.decision = Decision::Allow;
+                    decided.rules.push("OWNER_APPROVED");
+                    owner_approved = true;
+                }
+                None => {}
+            }
+        }
         // The call counts in the session's Brick usage (caps, failures in a row); best effort
         decided.counted.denied |= matches!(
             decided.verdict.decision,
@@ -315,7 +358,12 @@ impl Hook {
             }
         }
         let mut reserved = 0;
-        if decided.verdict.decision == Decision::Allow && decided.verdict.cost > 0 {
+        // An owner's approval of this exact operation stands in for the credits, as a person's
+        // approval does
+        if decided.verdict.decision == Decision::Allow
+            && decided.verdict.cost > 0
+            && !owner_approved
+        {
             reserved = self.ledger(
                 session,
                 Some(&call),
@@ -597,11 +645,42 @@ impl Hook {
             })
             .collect::<Vec<_>>();
         let system_message = (!notices.is_empty()).then(|| notices.join("\n"));
-        let verdict = Verdict {
+        if let Some(outcome) = &protection {
+            // Expected contents, so the post-tool hook can compare the actual effect
+            let proposed = action
+                .files
+                .iter()
+                .filter_map(|change| {
+                    let path = guard.relative(&change.path)?;
+                    let before = fs::read_to_string(self.workspace.root.join(&path)).ok();
+                    let after =
+                        crate::hooks::action::apply(&change.proposed, before.as_deref()).ok()?;
+                    Some((
+                        path,
+                        after.map_or_else(
+                            || "missing".to_string(),
+                            |text| crate::protection::session::file_digest(text.as_bytes()),
+                        ),
+                    ))
+                })
+                .collect();
+            let _ = crate::protection::hook::remember(
+                &self.workspace,
+                outcome,
+                &call,
+                decided.verdict.decision,
+                proposed,
+            );
+        }
+        let mut verdict = Verdict {
             context: guidance,
             system_message,
             ..decided.verdict
         };
+        if owner_approval {
+            // Never the agent's own prompt: the operation waits for 'crane session approve'
+            verdict.decision = Decision::Deny;
+        }
         if self.event == HookEvent::PermissionRequest {
             self.adapter.respond_permission(&verdict)
         } else {
@@ -765,6 +844,14 @@ impl Hook {
         let (call, provided) = self.tool_call_id(session, &action);
         let record = self.with_calls(session, |calls| calls.calls.get(&call).cloned())?;
         let failed = self.provider.tool_failed;
+        // Session protection: the operation's execution outcome and its actual effect (best effort;
+        // a failure to record leaves it for reconciliation)
+        let _ = crate::protection::hook::observe(
+            &self.workspace,
+            self.adapter.kind().name(),
+            &call,
+            failed,
+        );
         // Failures in a row per target, for Recovery Bricks; best effort
         if let Some(failed) = failed {
             let _ = crate::brick::usage::outcome(

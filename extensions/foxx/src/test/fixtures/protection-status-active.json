@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "command": "session.status",
+  "request_id": "req_a9ee076a4144d4ba437e",
+  "status": "ok",
+  "reason_codes": [
+    "ENABLED"
+  ],
+  "summary": "ses_e50303df256806c0e3db is active",
+  "refs": {},
+  "data": {
+    "counts": {
+      "observed": 0,
+      "operations": 4,
+      "pending_approvals": 1,
+      "prevented": 4,
+      "quarantined": 0
+    },
+    "coverage": [
+      {
+        "fix": "",
+        "layer": 1,
+        "name": "Session administration",
+        "reason": "enforce · claude · MER-184 · 44m left · generation 5",
+        "status": "active"
+      },
+      {
+        "fix": "",
+        "layer": 2,
+        "name": "Pre-tool evaluation",
+        "reason": "claude: PreToolUse exit 2 / permissionDecision deny (every tool, including MCP)",
+        "status": "active"
+      },
+      {
+        "fix": "on Linux install bubblewrap and util-linux (apt install bubblewrap), allow unprivileged user namespaces, and run 'crane doctor'; elsewhere use enforce mode or run isolated sessions on a Linux machine or CI runner",
+        "layer": 3,
+        "name": "Sandboxed execution",
+        "reason": "not used; isolation needs Linux with bubblewrap and prlimit; this machine runs windows",
+        "status": "off"
+      },
+      {
+        "fix": "",
+        "layer": 4,
+        "name": "Post-execution verification",
+        "reason": "4 operation(s) observed; checked again at close",
+        "status": "active"
+      },
+      {
+        "fix": "crane verify --base main --head HEAD",
+        "layer": 5,
+        "name": "Independent CI verification",
+        "reason": "the last verdict (SUSPICIOUS) is for another commit",
+        "status": "not_run"
+      },
+      {
+        "fix": "",
+        "layer": 6,
+        "name": "Evidence",
+        "reason": "38 entries, chain and checkpoint verify (anchored locally)",
+        "status": "active"
+      }
+    ],
+    "enabled": true,
+    "evidence": {
+      "anchored": "local",
+      "checkpoint": {
+        "head": "ed5b365a7f84e07b",
+        "seq": 38
+      },
+      "entries": 38,
+      "findings": [],
+      "ok": true
+    },
+    "isolation": {
+      "backend": "none",
+      "checked_at": 0,
+      "checks": [],
+      "healthy": false,
+      "platform": "windows",
+      "reason": "isolation needs Linux with bubblewrap and prlimit; this machine runs windows",
+      "remediation": "on Linux install bubblewrap and util-linux (apt install bubblewrap), allow unprivileged user namespaces, and run 'crane doctor'; elsewhere use enforce mode or run isolated sessions on a Linux machine or CI runner",
+      "version": ""
+    },
+    "last_verdict": {
+      "assessment": "SUSPICIOUS",
+      "base": "5fa6778663b802a5014becc9eb9bed4f1521ebf2",
+      "head": "72ba6f8cab17b6d016b51fcf290317949f98e705",
+      "policy_digest": "pv_93f7f4df683276d0:37ee05f256031d73e1634f6e207f7b57",
+      "sessions": [
+        "ses_1f192c69def4fd005796"
+      ]
+    },
+    "notices": [
+      {
+        "authorization": "DENY",
+        "count": 1,
+        "first_seq": 38,
+        "last_seq": 38,
+        "next": "stay inside the task's files, or a person starts a session with a wider scope",
+        "ops": [
+          "op_9bf5606bd9d3234e5e00"
+        ],
+        "resources": [
+          "src/billing/RefundService.ts"
+        ],
+        "rule": "OUT_OF_TASK_SCOPE",
+        "tool": "Write",
+        "which_rule": "the file is outside the task's write scope"
+      },
+      {
+        "authorization": "REQUIRE_APPROVAL",
+        "count": 1,
+        "first_seq": 35,
+        "last_seq": 35,
+        "next": "an owner approves it: crane session approve op_f30920e59aa8c0670c4e",
+        "ops": [
+          "op_f30920e59aa8c0670c4e"
+        ],
+        "resources": [
+          "src/tickets/TicketCard.ts"
+        ],
+        "rule": "OWNER_APPROVAL",
+        "tool": "Edit",
+        "which_rule": "an owner approves this exact operation first"
+      },
+      {
+        "authorization": "DENY",
+        "count": 2,
+        "first_seq": 36,
+        "last_seq": 37,
+        "next": "use a known tool, or an owner changes the policy",
+        "ops": [
+          "op_0e1c3c00c8bdd8b9696c",
+          "op_09845a7e3b9042af8189"
+        ],
+        "resources": [],
+        "rule": "UNKNOWN_TOOL",
+        "tool": "FancyTool",
+        "which_rule": "the tool has no known effect, so the policy decides it"
+      }
+    ],
+    "pending_approvals": [
+      {
+        "agent": "claude",
+        "effect": "write",
+        "generation": 5,
+        "inputs": "10ebfc82bb305cf77386200ff24785fe",
+        "op": "op_f30920e59aa8c0670c4e",
+        "policy_version": "pv_93f7f4df683276d0",
+        "prestate": "7762757158f68414163fa654f8dc05ae",
+        "requested_at": 1798199786,
+        "resources": [
+          {
+            "before": "2abe99dc177b8d6ea158bc8533f3fc29",
+            "kind": "file",
+            "path": "src/tickets/TicketCard.ts"
+          }
+        ],
+        "session": "ses_e50303df256806c0e3db",
+        "summary": "src/tickets/TicketCard.ts",
+        "tool": "Edit"
+      }
+    ],
+    "policy": {
+      "approved_at": 1798199749,
+      "approved_by": "Demo",
+      "evidence": "mandatory",
+      "minimum_mode": "enforce",
+      "policy_version": "pv_93f7f4df683276d0",
+      "state": "active",
+      "version": 1,
+      "versions": 1
+    },
+    "quarantine": [],
+    "repository_id": "7213f5cf21a85cff717a07b6f54f4b335c6a6bdd66088061ce1d77ed10c3132e6f4f4d75d9fefd08185ba48af4c193db84614d1d125d17c9b6a15a2e4b343a6b",
+    "schema": "crane.protection/v1",
+    "session": {
+      "actor": "Demo",
+      "agent": "claude",
+      "approvals": [
+        "execute"
+      ],
+      "assessment": null,
+      "baseline": {
+        "digest": "400efdcce1513ec5e4beaab4c0e2f216",
+        "dirty": 0,
+        "head": "a1d22cacc81ff0ab14a2bbfb6f99946849c7c31a"
+      },
+      "closed_at": null,
+      "coverage_lost": [],
+      "created_at": 1798199785,
+      "effects": [
+        "read",
+        "write",
+        "execute"
+      ],
+      "expires_at": 1798202485,
+      "generation": 5,
+      "id": "ses_e50303df256806c0e3db",
+      "mode": "enforce",
+      "network": [],
+      "operations": {
+        "max": 500,
+        "used": 0
+      },
+      "policy_version": "pv_93f7f4df683276d0",
+      "reconcile": [],
+      "remaining_seconds": 2698,
+      "state": "active",
+      "state_reason": null,
+      "task": "MER-184",
+      "write_scopes": [
+        "src/tickets/**"
+      ]
+    },
+    "sessions": [
+      {
+        "actor": "Demo",
+        "agent": "claude",
+        "approvals": [
+          "execute"
+        ],
+        "assessment": null,
+        "baseline": {
+          "digest": "400efdcce1513ec5e4beaab4c0e2f216",
+          "dirty": 0,
+          "head": "a1d22cacc81ff0ab14a2bbfb6f99946849c7c31a"
+        },
+        "closed_at": null,
+        "coverage_lost": [],
+        "created_at": 1798199785,
+        "effects": [
+          "read",
+          "write",
+          "execute"
+        ],
+        "expires_at": 1798202485,
+        "generation": 5,
+        "id": "ses_e50303df256806c0e3db",
+        "mode": "enforce",
+        "network": [],
+        "operations": {
+          "max": 500,
+          "used": 0
+        },
+        "policy_version": "pv_93f7f4df683276d0",
+        "reconcile": [],
+        "remaining_seconds": 2698,
+        "state": "active",
+        "state_reason": null,
+        "task": "MER-184",
+        "write_scopes": [
+          "src/tickets/**"
+        ]
+      },
+      {
+        "actor": "Demo",
+        "agent": "claude",
+        "approvals": [
+          "execute"
+        ],
+        "assessment": null,
+        "baseline": {
+          "digest": "400efdcce1513ec5e4beaab4c0e2f216",
+          "dirty": 0,
+          "head": "a1d22cacc81ff0ab14a2bbfb6f99946849c7c31a"
+        },
+        "closed_at": null,
+        "coverage_lost": [],
+        "created_at": 1798199763,
+        "effects": [
+          "read",
+          "write",
+          "execute"
+        ],
+        "expires_at": 1798200363,
+        "generation": 3,
+        "id": "ses_fe8249cfb2e392a20024",
+        "mode": "enforce",
+        "network": [],
+        "operations": {
+          "max": 500,
+          "used": 0
+        },
+        "policy_version": "pv_93f7f4df683276d0",
+        "reconcile": [],
+        "remaining_seconds": 576,
+        "state": "revoked",
+        "state_reason": "revoke: emergency stop",
+        "task": "MER-185",
+        "write_scopes": [
+          "src/tickets/**"
+        ]
+      },
+      {
+        "actor": "Demo",
+        "agent": "claude",
+        "approvals": [
+          "execute"
+        ],
+        "assessment": "COMPLIANT",
+        "baseline": {
+          "digest": "acbce85e7bc3f91f5726a0fa41b8c60b",
+          "dirty": 0,
+          "head": "5fa6778663b802a5014becc9eb9bed4f1521ebf2"
+        },
+        "closed_at": 1798199756,
+        "coverage_lost": [],
+        "created_at": 1798199750,
+        "effects": [
+          "read",
+          "write",
+          "execute"
+        ],
+        "expires_at": 1798201550,
+        "generation": 2,
+        "id": "ses_1f192c69def4fd005796",
+        "mode": "enforce",
+        "network": [],
+        "operations": {
+          "max": 500,
+          "used": 1
+        },
+        "policy_version": "pv_93f7f4df683276d0",
+        "reconcile": [],
+        "remaining_seconds": 1763,
+        "state": "closed",
+        "state_reason": "close: MER-184 ticket card done",
+        "task": "MER-184",
+        "write_scopes": [
+          "src/tickets/**"
+        ]
+      }
+    ]
+  },
+  "created_at": 1798199787587
+}

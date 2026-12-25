@@ -53,7 +53,8 @@ test("every webview script parses", () => {
   const { AGENTS_PAGE } = load<{ AGENTS_PAGE: unknown }>("agentsPanel.js");
   const { NETWORK_PAGE } = load<{ NETWORK_PAGE: unknown }>("networkPanel.js");
   const { CONTRACTS_PAGE } = load<{ CONTRACTS_PAGE: unknown }>("contractsPanel.js");
-  const pages: [string, unknown[] | undefined][] = [["panel.js", undefined], ["sidebar.js", undefined], ["graphView.js", undefined], ["workbench.js", ["vscode-resource:", BRICKS_PAGE]], ["workbench.js", ["vscode-resource:", AGENTS_PAGE]], ["workbench.js", ["vscode-resource:", NETWORK_PAGE]], ["workbench.js", ["vscode-resource:", CONTRACTS_PAGE]]];
+  const { PROTECTION_PAGE } = load<{ PROTECTION_PAGE: unknown }>("protectionPanel.js");
+  const pages: [string, unknown[] | undefined][] = [["panel.js", undefined], ["sidebar.js", undefined], ["graphView.js", undefined], ["workbench.js", ["vscode-resource:", BRICKS_PAGE]], ["workbench.js", ["vscode-resource:", AGENTS_PAGE]], ["workbench.js", ["vscode-resource:", NETWORK_PAGE]], ["workbench.js", ["vscode-resource:", CONTRACTS_PAGE]], ["workbench.js", ["vscode-resource:", PROTECTION_PAGE]]];
   for (const [file, args] of pages) {
     const page = render(file, args);
     const script = page.split(/<script nonce="[^"]+">/)[1]?.split("</script>")[0];

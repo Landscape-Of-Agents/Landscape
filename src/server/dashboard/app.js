@@ -85,13 +85,15 @@ const PATHS = {
   network: "M5 5h4v4H5zM15 5h4v4h-4zM10 15h4v4h-4zM9 7h6M7 9l4.5 6M17 9l-4.5 6",
   inbox: "M4 13l2.5-8h11l2.5 8v6H4zM4 13h5l1 2h4l1-2h5",
   runs: "M5 6h14M5 12h10M5 18h6M18 15l3 3-3 3",
+  sessions: "M12 3l7 3v5c0 5-3 8-7 10c-4-2-7-5-7-10V6zM9 12l2 2 4-4",
 };
 /** The organization's sections: id, name, icon, what it holds, and its subsections (id, name,
  * icon, what it shows, the page that draws it) */
 const SECTIONS = [
   { id: "engineering", name: "Engineering", icon: "engineering", text: "How the software works and who keeps it running: the repository's flows, the zones they cross, their context, tests, people, and the subagents that watch them.",
     subs: [{ id: "flows", name: "Flows", icon: "flows", text: "Every flow and zone of a repository as one map, each flow's traced call graph, context, tests, people, and subagents. Every change is a request a person applies on a machine." },
-      { id: "anchors", name: "Anchors", icon: "anchors", text: "What engineers wrote about specific code and whether it still holds: current, stale, ambiguous, missing, or waiting for review, with the reviewed and current definitions side by side." }] },
+      { id: "anchors", name: "Anchors", icon: "anchors", text: "What engineers wrote about specific code and whether it still holds: current, stale, ambiguous, missing, or waiting for review, with the reviewed and current definitions side by side." },
+      { id: "sessions", name: "Sessions", icon: "sessions", text: "Protected agent sessions: who ran what under which policy, what was prevented, observed, quarantined, applied, failed, or left unverified, and each session's timeline through the CI verdict." }] },
   { id: "agents", name: "Agents", icon: "agents", text: "The coding agents of a repository working together under signed policy: who may send what to whom, what is waiting for each agent, and every handoff with the decision behind it.",
     subs: [{ id: "network", name: "Network", icon: "network", text: "The agents as a graph and a table: role, provider, presence, work, queue, and the permitted connections. Without a network, create a review workflow draft." },
       { id: "inbox", name: "Inbox", icon: "inbox", text: "Messages waiting for each agent, with their delivery state, and the ones that expired or could not be delivered, with the reason." },

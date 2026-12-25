@@ -54,6 +54,11 @@ without evidence.
 | **Witness** | The shortest path, with file and line per step, that shows a contract violated. |
 | **Gap** | Something the checker could not settle (a computed call, a loop, an external call). It is unresolved, never a pass, and names the evidence it needs. |
 | **Exception (contract)** | An admin-signed, time-bound waiver for one rule, one file glob, and one revision. Shown apart from a pass. |
+| **Session protection** | Optional enforcement for one agent's task: a signed policy (`.crane/protection.json`), a lease, pre-tool checks, isolation on Linux, verified promotion, a CI verdict, and evidence. Modes: observe, enforce, isolated. |
+| **Lease** | A protected session's signed grant on one machine: agent, task, mode, scope, effects, expiry, budget, and a generation that changes on resume or revoke. |
+| **Operation ID** | `op_…`: one exact tool call (session, generation, tool, arguments, current file digests). Approvals, evidence, and timelines refer to it. |
+| **Quarantine (session)** | An isolated worker's patch that failed verification. It is kept apart, never applied, and can be viewed, discarded, or sent for review. |
+| **Verdict** | The deterministic result of `crane verify` for a base and head: COMPLIANT, SUSPICIOUS, VIOLATION, or UNRESOLVED, bound to the repository, commits, tree, policy, and verifier version. |
 
 ## 3. Agents at work
 

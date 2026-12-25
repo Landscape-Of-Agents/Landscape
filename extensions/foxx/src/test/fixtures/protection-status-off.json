@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "command": "session.status",
+  "request_id": "req_9c673d808503ba7338d0",
+  "status": "ok",
+  "reason_codes": [
+    "NOT_ENABLED"
+  ],
+  "summary": "session protection is not enabled in this repository",
+  "refs": {},
+  "data": {
+    "counts": {
+      "observed": 0,
+      "operations": 0,
+      "pending_approvals": 0,
+      "prevented": 0,
+      "quarantined": 0
+    },
+    "coverage": [
+      {
+        "fix": "an owner runs 'crane session policy init', then approves it",
+        "layer": 1,
+        "name": "Session administration",
+        "reason": "session protection is not enabled in this repository",
+        "status": "off"
+      },
+      {
+        "fix": "crane agent install --profile claude",
+        "layer": 2,
+        "name": "Pre-tool evaluation",
+        "reason": "claude hooks are not registered, so its tool calls are not decided",
+        "status": "missing"
+      },
+      {
+        "fix": "on Linux install bubblewrap and util-linux (apt install bubblewrap), allow unprivileged user namespaces, and run 'crane doctor'; elsewhere use enforce mode or run isolated sessions on a Linux machine or CI runner",
+        "layer": 3,
+        "name": "Sandboxed execution",
+        "reason": "not used; isolation needs Linux with bubblewrap and prlimit; this machine runs windows",
+        "status": "off"
+      },
+      {
+        "fix": "",
+        "layer": 4,
+        "name": "Post-execution verification",
+        "reason": "no session to verify",
+        "status": "off"
+      },
+      {
+        "fix": "crane verify --base main --head HEAD",
+        "layer": 5,
+        "name": "Independent CI verification",
+        "reason": "no verdict on this machine; CI runs it on every pull request",
+        "status": "not_run"
+      },
+      {
+        "fix": "",
+        "layer": 6,
+        "name": "Evidence",
+        "reason": "0 entries, chain and checkpoint verify (anchored locally)",
+        "status": "active"
+      }
+    ],
+    "enabled": false,
+    "evidence": {
+      "anchored": "local",
+      "checkpoint": null,
+      "entries": 0,
+      "findings": [],
+      "ok": true
+    },
+    "isolation": {
+      "backend": "none",
+      "checked_at": 0,
+      "checks": [],
+      "healthy": false,
+      "platform": "windows",
+      "reason": "isolation needs Linux with bubblewrap and prlimit; this machine runs windows",
+      "remediation": "on Linux install bubblewrap and util-linux (apt install bubblewrap), allow unprivileged user namespaces, and run 'crane doctor'; elsewhere use enforce mode or run isolated sessions on a Linux machine or CI runner",
+      "version": ""
+    },
+    "last_verdict": null,
+    "notices": [],
+    "pending_approvals": [],
+    "policy": {
+      "state": "not_enabled"
+    },
+    "quarantine": [],
+    "repository_id": "e456fec35595b92a6b9d675a2f3a9610cd6ad5105c2a1ddbf53271883f9575789e6474b0dae21a02326a523f66c6ddbb07f9f6564d36a0611ae30ee6bde20b3e",
+    "schema": "crane.protection/v1",
+    "session": null,
+    "sessions": []
+  },
+  "created_at": 1798199794277
+}

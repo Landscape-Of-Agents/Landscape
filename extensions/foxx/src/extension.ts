@@ -26,6 +26,8 @@ import { BRICKS_PAGE, BRICKS_PANEL, bricksHost, BricksLauncher } from "./bricksP
 import { NETWORK_PAGE, networkHost } from "./networkPanel";
 import { CONTRACTS_PAGE, CONTRACTS_PANEL, contractsHost } from "./contractsPanel";
 import { ContractEditor } from "./contracts";
+import { PROTECTION_PAGE, PROTECTION_PANEL, protectionHost } from "./protectionPanel";
+import { newNotices, Notice, ProtectionStatus, statusItem } from "./core/protection";
 import { Dialogs, PanelDeps, showMarkdown, Workbench } from "./workbench";
 import { Anchors } from "./anchors";
 import { Network } from "./network";
@@ -1799,6 +1801,67 @@ export function activate(context: vscode.ExtensionContext): void {
     diagnostics: () => contractEditor.refresh(),
   });
   register("foxx.contracts.openPanel", () => Workbench.show(extensionUri, CONTRACTS_PAGE, contractsPanel));
+  // Session protection: a compact status item (mode · agent · task · time left) for repositories
+  // that enabled it, which opens the Session protection panel. Newly blocked actions are announced
+  // once per rule and tool, so repeats do not stack up. Older Crane releases have no 'crane session
+  // status': the item stays hidden.
+  const protectionItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 48);
+  protectionItem.command = { command: "foxx.protection.openPanel", title: "Open Session protection" };
+  let protectionStatus: ProtectionStatus | undefined;
+  let shownNotices: Notice[] | undefined;
+  const drawProtection = () => {
+    const item = statusItem(protectionStatus, Math.floor(Date.now() / 1000));
+    if (!item.visible) {
+      protectionItem.hide();
+      return;
+    }
+    protectionItem.text = item.text;
+    protectionItem.tooltip = item.tooltip;
+    protectionItem.accessibilityInformation = { label: item.tooltip.split("\n")[0], role: "button" };
+    protectionItem.backgroundColor = item.tone === "error" ? new vscode.ThemeColor("statusBarItem.errorBackground") : item.tone === "warning" ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
+    protectionItem.show();
+  };
+  const readProtection = async () => {
+    if (!root() || craneKnown?.state !== "ok") {
+      protectionStatus = undefined;
+      drawProtection();
+      return;
+    }
+    const result = await crane(["session", "status", "--format", "json"]);
+    let data: ProtectionStatus | undefined;
+    try {
+      const envelope = result && result.code === 0 ? (JSON.parse(result.stdout) as { data?: ProtectionStatus }) : undefined;
+      data = envelope?.data && typeof envelope.data.enabled === "boolean" ? envelope.data : undefined;
+    } catch {
+      data = undefined;
+    }
+    protectionStatus = data;
+    const notices = data?.notices ?? [];
+    if (shownNotices) {
+      for (const line of newNotices(shownNotices, notices).slice(0, 3)) {
+        void vscode.window.showWarningMessage(line, "Open Session protection").then((choice) => {
+          if (choice) void vscode.commands.executeCommand("foxx.protection.openPanel");
+        });
+      }
+    }
+    shownNotices = notices;
+    drawProtection();
+  };
+  const protectionPanel = protectionHost({
+    ...panelDeps,
+    terminal: contractsTerminalLine,
+    changed: () => void readProtection(),
+  });
+  register("foxx.protection.openPanel", () => Workbench.show(extensionUri, PROTECTION_PAGE, protectionPanel));
+  register("foxx.protection.refresh", async () => {
+    await readProtection();
+    Workbench.update(PROTECTION_PANEL);
+  });
+  // The time left changes every minute; the status is read again every 20 seconds
+  const protectionTimer = setInterval(() => void readProtection(), 20_000);
+  const protectionClock = setInterval(drawProtection, 60_000);
+  context.subscriptions.push(protectionItem, { dispose: () => { clearInterval(protectionTimer); clearInterval(protectionClock); } });
+  setTimeout(() => void readProtection(), 1500);
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(BricksLauncher.id, new BricksLauncher()));
   const agentsView = vscode.window.createTreeView("foxx.agents", { treeDataProvider: agents });
   // Showing the Agents view opens the Resident Agents panel beside the editor

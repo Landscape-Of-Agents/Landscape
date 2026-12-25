@@ -38,7 +38,7 @@ pub(crate) struct Entry {
  * Output
     - String of 128 hex characters
 */
-fn entry_digest(entry: &Entry) -> String {
+pub(crate) fn entry_digest(entry: &Entry) -> String {
     digest_json(
         AUDIT_DOMAIN,
         &json!({

@@ -279,6 +279,18 @@ pub(crate) fn finish(args: &Args, mut response: Response, detail: &[String]) -> 
     }
 }
 
+/** Build the error that makes the process exit with a code (for commands that print their own
+ * output instead of a Response)
+ * Input
+    - code: i32 - exit code
+    - message: &str - summary
+ * Output
+    - String
+*/
+pub(crate) fn exit_error(code: i32, message: &str) -> String {
+    format!("{EXIT_PREFIX}{code}:{message}")
+}
+
 /** Read the exit code and message of an error that carries one
  * Input
     - error: &str - error message

@@ -30,6 +30,12 @@
 #                                    approval, rollback, hooks), the contracts demo with its stable
 #                                    PR report, and the DataSea Contracts and Runs tabs (unit tests
 #                                    and headless Chrome)
+#   Feature: Session protection      the six layers of agent enforcement: leases, per-operation
+#                                    decisions and owner approvals, real isolation with bubblewrap
+#                                    (required here, never simulated), the delta check, the
+#                                    independent verifier, and the evidence chain; the MER-184 demo
+#                                    with its verdict in the job summary and the pre-check timings;
+#                                    the DataSea Sessions page (unit tests and headless Chrome)
 #   Feature: DataSea service         the ingestion service, hosted dashboard and operator service
 #                                    against a live MongoDB
 #   Feature: VS Code extension       the extension type-checks and its unit tests pass
@@ -74,6 +80,7 @@ jobs:
       bricks: ${{ steps.filter.outputs.bricks }}
       flows: ${{ steps.filter.outputs.flows }}
       contracts: ${{ steps.filter.outputs.contracts }}
+      protection: ${{ steps.filter.outputs.protection }}
       datasea: ${{ steps.filter.outputs.datasea }}
       extension: ${{ steps.filter.outputs.extension }}
     steps:
@@ -203,6 +210,18 @@ jobs:
               - tests/dashboard/cdp.js
               - tests/fixtures/contracts/**
               - scripts/demo-contracts.sh
+            protection:
+              - src/protection/**
+              - src/cli/session.rs
+              - src/foxx/status.rs
+              - src/server/dashboard/sessions.js
+              - src/server/dashboard/data.rs
+              - tests/protection.rs
+              - tests/dashboard/sessions.test.js
+              - tests/dashboard/sessions.browser.js
+              - tests/dashboard/cdp.js
+              - tests/fixtures/protection/**
+              - scripts/demo-protection.sh
             datasea:
               - src/server/**
               - src/brick/**
@@ -558,6 +577,68 @@ jobs:
       - name: Drive the DataSea Contracts and Runs tabs in headless Chrome (the checked-in fixture)
         run: REQUIRE_BROWSER=1 node tests/dashboard/contracts.browser.js
 
+  # Session protection: the sandbox tests and the isolated part of the demo must run here
+  # (CRANE_REQUIRE_SANDBOX / REQUIRE_SANDBOX turn a missing sandbox into a failure, never a skip).
+  # Ubuntu 24.04 runners restrict unprivileged user namespaces through AppArmor; bubblewrap needs
+  # them, so this job allows them on its own runner and records what the host supports.
+  protection:
+    name: "Feature: Session protection"
+    needs: [changes, build]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.core == 'true' || needs.changes.outputs.protection == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-feature-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install bubblewrap and allow unprivileged user namespaces
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          {
+            echo "### Isolation host"
+            echo "- $(bwrap --version), $(prlimit --version | head -1), kernel $(uname -r)"
+            if bwrap --unshare-user --unshare-pid --ro-bind / / true; then echo "- unprivileged user namespaces: allowed"; else echo "- unprivileged user namespaces: refused"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Run the session protection tests (sandbox tests required)
+        env:
+          CRANE_REQUIRE_SANDBOX: "1"
+        run: cargo test --locked --test protection
+      - name: Test the DataSea Sessions functions
+        run: node --test tests/dashboard/sessions.test.js
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: bin
+      - name: Run the session protection demo (MER-184, isolation included)
+        run: |
+          chmod +x bin/crane
+          CRANE="$PWD/bin/crane" REQUIRE_SANDBOX=1 OUT_DIR="$RUNNER_TEMP/protection" bash scripts/demo-protection.sh
+      - name: Put the independent verdict and the pre-check timings in the job summary
+        run: |
+          {
+            cat "$RUNNER_TEMP/protection/verdict.md"
+            echo
+            echo "### Local pre-check (release build, 30 runs; sandbox startup and verification measured apart, no network)"
+            python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; p=d["local_precheck"]; s=d.get("sandbox_startup",{}); print("- guard p50 %.3f ms, p95 %.3f ms" % (p["guard"]["p50_ms"], p["guard"]["p95_ms"])); print("- protection p50 %.3f ms, p95 %.3f ms" % (p["protection"]["p50_ms"], p["protection"]["p95_ms"])); print("- sandbox startup " + (("p50 %.1f ms, p95 %.1f ms" % (s["p50_ms"], s["p95_ms"])) if "p50_ms" in s else str(s)))' "$RUNNER_TEMP/protection/bench.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Drive the DataSea Sessions page in headless Chrome (the demo's report)
+        run: REQUIRE_BROWSER=1 SESSION_REPORT="$RUNNER_TEMP/protection/session-report.json" node tests/dashboard/sessions.browser.js
+      - name: Drive the DataSea Sessions page in headless Chrome (the checked-in fixture)
+        run: REQUIRE_BROWSER=1 node tests/dashboard/sessions.browser.js
+
   datasea:
     name: "Feature: DataSea service"
     needs: changes
@@ -609,7 +690,7 @@ jobs:
   result:
     name: CI result summary
     if: ${{ !cancelled() }}
-    needs: [changes, format, lint, lint_server, unit, build, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, contracts, datasea, extension]
+    needs: [changes, format, lint, lint_server, unit, build, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, contracts, protection, datasea, extension]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -623,7 +704,7 @@ jobs:
           FORMAT: ${{ needs.format.result }}
           LINT: ${{ needs.lint.result }} ${{ needs.lint_server.result }}
           TESTS: ${{ needs.unit.result }} ${{ needs.policy.result }} ${{ needs.hooks.result }} ${{ needs.cli.result }} ${{ needs.bricks.result }} ${{ needs.flows.result }} ${{ needs.datasea.result }}
-          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors.result }} ${{ needs.network.result }} ${{ needs.contracts.result }}
+          SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors.result }} ${{ needs.network.result }} ${{ needs.contracts.result }} ${{ needs.protection.result }}
           EXTENSION: ${{ needs.extension.result }} ${{ needs.extension_package.result }}
         run: |
           failed() { [[ "$1" == *failure* || "$1" == *cancelled* ]]; }
@@ -648,5 +729,5 @@ jobs:
           if failed "$EXTENSION"; then extension=EXTENSION; fi
           event CORE "$core" "CI checks"
           event EXTENSION "$extension" "Extension checks"
-          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, anchors, network, contracts: $SMOKE | extension: $EXTENSION"
+          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, anchors, network, contracts, protection: $SMOKE | extension: $EXTENSION"
           [ "$core" = NA ] && [ "$extension" = NA ]

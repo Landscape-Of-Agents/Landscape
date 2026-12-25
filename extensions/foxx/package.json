@@ -322,6 +322,18 @@
         "icon": "$(law)"
       },
       {
+        "command": "foxx.protection.openPanel",
+        "title": "Open Session Protection",
+        "category": "Landscape",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "foxx.protection.refresh",
+        "title": "Refresh Session Protection",
+        "category": "Landscape",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "foxx.contracts.refresh",
         "title": "Refresh Flow Contract Results",
         "category": "Landscape",

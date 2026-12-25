@@ -94,6 +94,24 @@ Tested: `npm test` covers the panel page and the pure helpers against real Crane
 diagnostics, the quick fixes, the panel, recompute on save and stale marking. It runs locally only;
 CI does not run it.
 
+## Session protection
+
+When the repository has enabled session protection ([features/session-protection.md](../features/session-protection.md)):
+- **Status item**: the active session's mode, agent, task and time left (for example
+  `enforce · claude · MER-184 · 27m`), or the reason none is active. It refreshes every 20 seconds.
+  Repositories without the feature show nothing.
+- **Notices**: newly blocked actions, at most three, grouped by rule and tool.
+- **Session protection** panel (click the item, or **Open Session Protection**): the six layers with
+  a reason and fix each, blocked actions answering "What was attempted?", "Which rule applied?" and
+  "What can I do next?", pending approvals, quarantined patches, and the last CI verdict.
+  - Approve once and Deny type `crane session approve|deny OP --reason` into a terminal; the person
+    presses Enter. The editor approves nothing itself.
+  - View diff, Discard isolated changes, Request review (quarantine); Pause, Resume, Revoke (after
+    asking for the reason); Run doctor.
+
+Tested: `npm test` covers the helpers and the panel page against real `crane session status`
+output. No real-VS Code end-to-end run exists for this panel.
+
 ## Bricks and controls
 
 - **Bricks view** (Landscape sidebar): drafts and active versions by type, Stacks, attachments per

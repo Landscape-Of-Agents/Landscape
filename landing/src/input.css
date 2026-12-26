@@ -334,6 +334,187 @@
   .bk-line.on { @apply text-ink-2; animation: line-in 0.4s ease-out both; }
   .bk-line b { @apply font-normal text-green-300; }
 
+  /* New in 0.6: five rows, each a numbered list of steps beside the scene that plays them
+     (newin06.js). The list says what is happening; the stage shows it. */
+  .rail-5 { @apply max-w-5xl sm:grid-cols-5; }
+  .fx-list { @apply mt-16 grid gap-20 sm:gap-24; }
+  .fx-row { @apply grid min-w-0 items-center lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-12; }
+  .fx-row:nth-child(even) { @apply lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]; }
+  .fx-row:nth-child(even) .fx-copy { @apply lg:order-2; }
+  /* On narrow screens the copy dissolves into the row so the order is heading, scene, steps:
+     a step and the scene playing it stay on screen together */
+  .fx-copy { @apply contents min-w-0 lg:flex lg:flex-col; }
+  .fx-copy > * { @apply order-1 lg:order-none; }
+  .fx-copy > .fx-steps, .fx-copy > .fx-play { @apply order-3 lg:order-none; }
+  .fx-row > .fx-stage { @apply order-2 mt-6 lg:order-none lg:mt-0; }
+  .fx-kicker { @apply flex items-center gap-3; }
+  .fx-ver { @apply rounded-md border border-white/15 bg-white/[0.06] px-1.5 py-px font-mono text-[11px] text-ink; }
+  .fx-title { @apply mt-4 text-balance text-2xl font-medium tracking-tight text-ink sm:text-3xl; }
+  .fx-lede { @apply mt-3 text-pretty text-[15px] leading-relaxed text-ink-2; }
+  .fx-lede code, .fx-steps code { @apply rounded bg-white/[0.07] px-1 text-[0.9em] text-ink; }
+  /* The steps: the current one is bright with a filling bar, done ones carry a check */
+  .fx-steps { @apply mt-5 grid gap-1 lg:mt-6; counter-reset: fx; }
+  .fx-steps li { counter-increment: fx; }
+  .fx-steps button { @apply relative flex w-full items-start gap-3 overflow-hidden rounded-lg px-2.5 py-2 text-left text-[13.5px] leading-snug text-ink-3 transition duration-300 hover:bg-white/[0.04] hover:text-ink-2; }
+  .fx-steps button::before { content: counter(fx); @apply mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full border border-white/15 font-mono text-[10px] text-ink-3 transition duration-300; }
+  .fx-steps button::after { content: ""; @apply absolute bottom-0 left-2.5 h-px bg-gradient-to-r from-white/30 to-white; width: calc((100% - 1.25rem) * var(--p, 0)); }
+  .fx-steps li.done button { @apply text-ink-2; }
+  .fx-steps li.done button::before { content: "\2713"; @apply border-green-300/50 text-green-300; }
+  .fx-steps li.on button { @apply bg-white/[0.05] text-ink; }
+  .fx-steps li.on button::before { @apply border-white bg-white text-night shadow-[0_0_12px_rgba(255,255,255,.6)]; }
+  .fx-play { @apply mt-4 inline-flex items-center gap-2 self-start justify-self-start rounded-lg border border-white/10 px-3 py-1.5 font-mono text-[11px] text-ink-3 transition hover:border-white/25 hover:text-ink; }
+  .fx-play::before { content: ""; @apply h-2 w-2 rounded-[2px] bg-current; }
+  .fx-play[aria-pressed="true"]::before { @apply rounded-none bg-transparent; border-left: 7px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; width: 0; height: 0; }
+  .fx-stage { @apply relative flex min-w-0 flex-col overflow-hidden !rounded-2xl; }
+  /* A band of light crosses the stage on every new step, so a change of step is visible */
+  .fx-stage::after { content: ""; @apply pointer-events-none absolute inset-0 z-10 opacity-0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.06) 48%, rgba(255, 255, 255, 0.1) 50%, transparent 65%) 0 0 / 250% 100% no-repeat; }
+  .fx-stage.sweep::after { animation: sweep 1.1s cubic-bezier(0.3, 0.6, 0.2, 1) both; }
+
+  /* Graphs shared by impact, contracts and the network */
+  .fx-graph { @apply block w-full; }
+  .fx-graph .fx-edge { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1.4; stroke-dasharray: 3 4; marker-end: url(#fx-arrow); transition: stroke 0.5s, opacity 0.5s; }
+  .fx-graph .fx-edge.on { stroke: rgba(255, 255, 255, 0.75); stroke-dasharray: none; marker-end: url(#fx-arrow-on); }
+  .fx-graph .fx-edge.warn { stroke: #fcd34d; stroke-dasharray: none; marker-end: url(#fx-arrow-warn); }
+  .fx-graph .fx-edge.bad { stroke: #f87171; stroke-dasharray: none; marker-end: url(#fx-arrow-bad); filter: drop-shadow(0 0 4px rgba(248, 113, 113, 0.7)); }
+  .fx-graph .fx-edge.ok { stroke: #86efac; stroke-dasharray: none; marker-end: url(#fx-arrow-ok); filter: drop-shadow(0 0 4px rgba(134, 239, 172, 0.6)); }
+  .fx-graph .fx-edge.hide { opacity: 0; }
+  .fx-graph .fx-edge.draw { stroke-dasharray: 400; animation: fx-draw 1.2s cubic-bezier(0.3, 0.6, 0.2, 1) both; }
+  .fx-graph .fx-node { transition: opacity 0.5s; }
+  .fx-graph .fx-node.hide { opacity: 0; }
+  .fx-graph .fx-node.dim { opacity: 0.35; }
+  .fx-graph .fx-node rect { fill: #111114; stroke: rgba(255, 255, 255, 0.2); stroke-width: 1.2; transition: stroke 0.4s, fill 0.4s, filter 0.4s; }
+  .fx-graph .fx-node text { fill: #a1a1a6; font: 500 10.5px "Geist Mono", ui-monospace, monospace; text-anchor: middle; transition: fill 0.4s; }
+  .fx-graph .fx-node text.sub { fill: #6b6b70; font-size: 8.5px; }
+  .fx-graph .fx-node.on rect { stroke: #fff; fill: #1a1a1e; filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.35)); }
+  .fx-graph .fx-node.on text:not(.sub) { fill: #fff; }
+  .fx-graph .fx-node.seen rect { stroke: rgba(255, 255, 255, 0.5); }
+  .fx-graph .fx-node.seen text:not(.sub) { fill: #d4d4d8; }
+  .fx-graph .fx-node.ok rect { stroke: #86efac; fill: rgba(134, 239, 172, 0.08); filter: drop-shadow(0 0 8px rgba(134, 239, 172, 0.45)); }
+  .fx-graph .fx-node.ok text:not(.sub) { fill: #86efac; }
+  .fx-graph .fx-node.warn rect { stroke: #fcd34d; fill: rgba(252, 211, 77, 0.08); filter: drop-shadow(0 0 8px rgba(252, 211, 77, 0.4)); }
+  .fx-graph .fx-node.warn text:not(.sub) { fill: #fde68a; }
+  .fx-graph .fx-node.bad rect { stroke: #f87171; fill: rgba(248, 113, 113, 0.1); filter: drop-shadow(0 0 10px rgba(248, 113, 113, 0.55)); }
+  .fx-graph .fx-node.bad text:not(.sub) { fill: #fca5a5; }
+  .fx-graph .fx-node.pulse rect { animation: fx-ring 1.4s ease-out infinite; }
+  .fx-graph .fx-elabel { fill: #a1a1a6; font: 500 9.5px "Geist Mono", ui-monospace, monospace; text-anchor: middle; opacity: 0; transition: opacity 0.5s; }
+  .fx-graph .fx-elabel.on { opacity: 1; }
+  .fx-graph .fx-elabel.bad { fill: #fca5a5; }
+  .fx-graph .fx-dot { fill: #fff; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.95)); }
+  .fx-graph .fx-dot.bad { fill: #f87171; filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.95)); }
+  .fx-graph .fx-dot.ok { fill: #86efac; filter: drop-shadow(0 0 6px rgba(134, 239, 172, 0.95)); }
+
+  /* Anchors: the code, the card bound to one method, and what the agent received */
+  .an-body { @apply grid min-h-0 flex-1 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]; }
+  .an-code { @apply relative border-b border-white/[0.06] py-3 md:border-b-0 md:border-r; }
+  .an-ins { @apply max-h-0 overflow-hidden opacity-0 transition-all duration-700; }
+  .an-ins.on { @apply max-h-[2em] opacity-100; background: rgba(255, 255, 255, 0.04); }
+  .an-method { @apply relative transition-colors duration-500; }
+  .an-method.on > .sh-line { border-color: rgba(196, 181, 253, 0.7); background: rgba(196, 181, 253, 0.06); }
+  .an-method.stale > .sh-line { border-color: rgba(252, 211, 77, 0.8); background: rgba(252, 211, 77, 0.07); }
+  .an-new { @apply hidden rounded-sm bg-amber-300/15 text-amber-200; }
+  .an-field.changed .an-old { @apply hidden; }
+  .an-field.changed .an-new { @apply inline; animation: line-in 0.4s ease-out both; }
+  .an-agent { @apply pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 opacity-0 transition duration-500; }
+  .an-agent.on { @apply opacity-100; }
+  .an-card { @apply m-3 flex flex-col gap-2 rounded-xl border border-white/10 bg-night-3/80 p-3 font-sans text-[11.5px] opacity-0 transition duration-700; transform: translateX(14px); }
+  .an-card.on { @apply opacity-100; transform: none; border-color: rgba(196, 181, 253, 0.45); box-shadow: 0 0 30px -10px rgba(196, 181, 253, 0.5); }
+  .an-card.stale { border-color: rgba(252, 211, 77, 0.6); box-shadow: 0 0 30px -10px rgba(252, 211, 77, 0.5); }
+  .an-card.send { animation: card-flash 0.9s ease-out; }
+  .an-card-head { @apply flex items-center justify-between gap-2 font-mono text-[11px] text-ink; }
+  .an-meaning { @apply font-serif text-[15px] italic leading-snug text-ink; }
+  .an-facts { @apply grid grid-cols-[3.6rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 font-mono text-[10.5px]; }
+  .an-facts dt { @apply text-ink-3; }
+  .an-facts dd { @apply truncate text-ink-2; }
+  .an-facts dd span { @apply rounded-sm transition-colors duration-500; }
+  .an-facts dd span.flash { @apply bg-white/[0.14] text-ink; }
+  .an-note { @apply min-h-[1.3em] font-mono text-[10.5px] text-ink-3; }
+  .an-note.ok { @apply text-green-300; animation: line-in 0.4s ease-out both; }
+  .an-note.warn { @apply text-amber-200; animation: line-in 0.4s ease-out both; }
+  .an-ctx { @apply flex min-h-[2.2rem] items-center gap-3 border-t border-white/[0.06] px-3 font-mono text-[10.5px] text-ink-3; }
+  .an-ctx span:last-child { @apply truncate; }
+  .an-ctx.on span:last-child { @apply text-ink; animation: line-in 0.4s ease-out both; }
+  .sh-tag.warn { @apply border-amber-300/40 bg-amber-300/10 text-amber-200; }
+
+  /* Change impact: the diff, the graph, and the five lines */
+  .im-diff { @apply grid gap-0.5 border-b border-white/[0.06] px-4 py-2.5 font-mono text-[11px]; }
+  .im-diff .bad { @apply text-red-300/90; }
+  .im-diff .ok { @apply text-green-300; }
+  .im-graph { @apply px-2 py-3; }
+  .im-lines { @apply grid gap-1 border-t border-white/[0.06] px-4 py-3 font-mono text-[10.5px] sm:text-[11px]; }
+  .im-lines li { @apply grid grid-cols-[5.6rem_minmax(0,1fr)] items-baseline gap-x-2 opacity-25 transition duration-500 sm:grid-cols-[5.6rem_minmax(0,1fr)_4.6rem]; }
+  .im-lines li b { @apply font-medium text-ink-3; }
+  .im-lines li span { @apply text-ink-2; }
+  .im-lines li em { @apply hidden text-right not-italic text-ink-3 sm:block; }
+  .im-lines li.on { @apply opacity-100; }
+  .im-lines li.now { @apply -mx-2 rounded-md bg-white/[0.05] px-2; }
+  .im-lines li.now b { @apply text-ink; }
+  .im-lines li.risk.on b, .im-lines li.risk.on span { @apply text-amber-200; }
+
+  /* Flow contracts: the rule, the paths a request can take, and the witness */
+  .ct-rule { @apply overflow-x-auto border-b border-white/[0.06] px-4 py-3 font-mono text-[11px] leading-[1.75] text-ink-2 transition-colors duration-500; }
+  .ct-rule.on { background: rgba(196, 181, 253, 0.06); box-shadow: inset 2px 0 0 rgba(196, 181, 253, 0.7); }
+  .ct-graph { @apply px-2 py-3; }
+  .ct-track { fill: none; stroke: none; }
+  .ct-gate rect { rx: 20; }
+  .ct-witness { @apply grid gap-1 border-t border-white/[0.06] px-4 py-3 font-mono text-[10.5px] text-ink-2 sm:text-[11px]; }
+  .ct-witness li { @apply flex gap-3 opacity-0 transition duration-500; transform: translateX(-6px); transition-delay: calc(var(--i, 0) * 0.35s); }
+  .ct-witness li i { @apply w-[6.6rem] shrink-0 not-italic text-red-300/80; }
+  .ct-witness li b { @apply font-normal text-red-300; }
+  .ct-witness.on li { @apply opacity-100; transform: none; }
+  .sh-foot.bad { @apply text-red-300; }
+  .sh-foot.ok { @apply text-green-300; }
+
+  /* Session protection: six layers, the lease, the fenced folder, and the decisions */
+  .ss-layers { @apply grid grid-cols-6 gap-1 border-b border-white/[0.06] px-3 py-2.5 font-mono text-[9px] text-ink-3 sm:text-[10px]; }
+  .ss-layers li { @apply flex min-w-0 flex-col items-center gap-1.5 truncate transition-colors duration-300; }
+  .ss-layers li::before { content: ""; @apply h-1 w-full rounded-full bg-white/10 transition duration-500; }
+  .ss-layers li.done { @apply text-ink-2; }
+  .ss-layers li.done::before { @apply bg-green-300/60; }
+  .ss-layers li.on { @apply text-ink; }
+  .ss-layers li.on::before { @apply bg-white shadow-[0_0_10px_rgba(255,255,255,.8)]; }
+  .ss-body { @apply grid gap-3 p-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]; }
+  .ss-lease { @apply rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 opacity-30 transition duration-700; }
+  .ss-lease.on { @apply opacity-100; border-color: rgba(134, 239, 172, 0.35); }
+  .ss-lease dl { @apply mt-2 grid grid-cols-[4.8rem_minmax(0,1fr)] gap-y-0.5 font-mono text-[10.5px]; }
+  .ss-lease dt { @apply text-ink-3; }
+  .ss-lease dd { @apply truncate text-ink-2; }
+  .ss-stamp { @apply ml-1 rounded bg-green-400/15 px-1 normal-case tracking-normal text-green-300 opacity-0 transition duration-500; }
+  .ss-lease.on .ss-stamp { @apply opacity-100; }
+  .ss-tree { @apply relative grid content-start gap-0.5 font-mono text-[11px] text-ink-2; }
+  .ss-dir { @apply px-2 py-0.5 text-ink-3; }
+  .ss-file { @apply flex items-center gap-2 rounded-md px-2 py-0.5 pl-5 transition duration-500; }
+  .ss-file.bad { @apply bg-red-400/15 text-red-300; animation: scene-shake 0.45s ease-in-out; }
+  .ss-file.ask { @apply bg-amber-300/10 text-amber-200; }
+  .ss-file.ok { @apply bg-green-400/10 text-green-300; }
+  .ss-fence { @apply relative my-1 rounded-lg border border-dashed border-white/10 py-1 transition duration-700; }
+  .ss-fence.on { border-color: rgba(134, 239, 172, 0.55); background: rgba(134, 239, 172, 0.03); }
+  .ss-fence-label { @apply absolute -top-2 right-2 bg-night-2 px-1 text-[9px] uppercase tracking-[0.14em] text-ink-3 opacity-0 transition duration-500; }
+  .ss-fence.on .ss-fence-label { @apply text-green-300/80 opacity-100; }
+  .ss-worker { @apply mt-2 grid gap-1 rounded-lg border border-white/[0.08] bg-black/40 p-2 opacity-0 transition duration-500; }
+  .ss-worker code { @apply truncate text-[10px] text-ink-2; }
+  .ss-worker.on { @apply opacity-100; }
+  .ss-worker.bad { border-color: rgba(248, 113, 113, 0.5); }
+  .ss-log, .nw-log { @apply min-h-[7.4rem] border-t border-white/[0.06]; }
+  .res-log li.bad > i { @apply text-red-300; }
+  .res-log li.bad > span b, .res-log li.ok > span b, .res-log li.ask > span b { @apply font-medium; }
+  .res-log li.bad > span b { @apply text-red-300; }
+  .res-log li.ok > span b { @apply text-green-300; }
+  .res-log li.ask > span b { @apply text-amber-200; }
+
+  /* Agent network: the signed graph, the join gate, and the run's counters */
+  .nw-graph { @apply px-2 pt-3; }
+  .nw-graph .nw-bad { opacity: 0; }
+  .nw-graph .nw-bad.bad { opacity: 1; stroke-dasharray: 4 4; }
+  .nw-join rect { fill: #111114; stroke: rgba(255, 255, 255, 0.3); stroke-width: 1.2; transition: stroke 0.4s, fill 0.4s; }
+  .nw-join text { fill: #a1a1a6; font: 500 9px "Geist Mono", ui-monospace, monospace; text-anchor: middle; }
+  .nw-join.open rect { stroke: #86efac; fill: rgba(134, 239, 172, 0.12); }
+  .nw-join.open text { fill: #86efac; }
+  .nw-meter { @apply flex flex-wrap gap-x-5 gap-y-1 px-4 pb-3 font-mono text-[10.5px] text-ink-3; }
+  .nw-meter b { @apply font-normal tabular-nums text-ink; }
+
+  @keyframes fx-draw { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
+  @keyframes fx-ring { 0% { filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0.9)); } 70% { filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0)); } 100% { filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0)); } }
+
   /* Sections fade up the first time they scroll into view (app.js adds .seen) */
   .reveal { opacity: 0; transform: translateY(18px); transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1); }
   .reveal.seen { opacity: 1; transform: none; }

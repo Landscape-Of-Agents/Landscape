@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body class="min-h-screen">
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-night">Skip to content</a>
@@ -70,7 +70,7 @@
     <img src="logo.png?v=3" alt="" width="88" height="88" class="h-20 w-20 animate-rise drop-shadow-[0_10px_40px_rgba(255,255,255,.18)] sm:h-[88px] sm:w-[88px]">
     <a href="#new" class="chip mt-6 animate-rise [animation-delay:.08s] hover:border-white/20">
       <span class="relative flex h-2 w-2"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/60"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-white"></span></span>
-      <span id="release-chip">New · Twelve Brick kinds</span>
+      <span id="release-chip">New · Anchors, contracts, sessions, impact</span>
     </a>
     <h1 class="mt-6 max-w-3xl animate-rise text-balance [text-shadow:0_4px_40px_rgba(5,5,6,.95)] text-[2.6rem] font-medium leading-[1.05] tracking-tight [animation-delay:.14s] sm:text-6xl md:text-7xl">
       Guardrails for<br> <span class="accent-shine pr-1">Intelligent Agents.</span>
@@ -173,11 +173,264 @@
     </div>
   </section>
 
-  <!-- What's new: the 0.5 releases, a resident agent waking and sleeping, and Bricks composing into stacks (whatsnew.js plays both) -->
+  <!-- What's new in 0.6: five features told through one ticket (MER-184, the SLA rule in
+       canEscalate). Each row pairs a numbered list of steps with a scene that plays exactly those
+       steps; newin06.js drives them, a step jumps there when clicked, and each row can be paused. -->
   <section id="new" class="reveal pt-24 sm:pt-32" aria-labelledby="new-title">
     <div class="mx-auto max-w-2xl text-center">
+      <p class="eyebrow">New in 0.6</p>
+      <h2 id="new-title" class="title mt-3">Know what code means. <span class="accent">Prove what changed.</span></h2>
+      <p class="mt-4 text-ink-2">Five features, one ticket. MER-184 asks an agent to touch the escalation code, where one rule matters: the SLA clock starts when a ticket is created, and updating a ticket must never restart it. Watch each feature defend that rule from a different side.</p>
+    </div>
+
+    <ol class="rail rail-5" aria-label="Releases">
+      <li style="--d:.2s"><span class="rail-v">0.6.0</span><b>Semantic anchors</b><span>Reviewed meaning bound to a method, not to a line number.</span></li>
+      <li style="--d:.45s"><span class="rail-v">0.6.1</span><b>Agent network</b><span>Agents hand work to each other along a signed graph.</span></li>
+      <li style="--d:.7s"><span class="rail-v">0.6.2</span><b>Change impact</b><span>What an edit may affect, in five lines with evidence.</span></li>
+      <li style="--d:.95s"><span class="rail-v">0.6.2</span><b>Flow contracts</b><span>Rules about the path a request takes, checked at merge.</span></li>
+      <li style="--d:1.2s"><span class="rail-v">0.6.2</span><b>Session protection</b><span>A lease, a fence, and a verdict for one agent's task.</span></li>
+    </ol>
+
+    <!-- Arrowheads shared by every graph below, so each edge shows its direction -->
+    <svg width="0" height="0" class="absolute" aria-hidden="true" focusable="false"><defs>
+      <marker id="fx-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#8e8e94"/></marker>
+      <marker id="fx-arrow-on" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#ededef"/></marker>
+      <marker id="fx-arrow-ok" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#86efac"/></marker>
+      <marker id="fx-arrow-warn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#fcd34d"/></marker>
+      <marker id="fx-arrow-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#f87171"/></marker>
+    </defs></svg>
+
+    <div class="fx-list">
+      <!-- 1. Semantic anchors -->
+      <article id="fx-anchor" class="fx-row" aria-labelledby="fx-anchor-title">
+        <div class="fx-copy">
+          <p class="fx-kicker"><span class="fx-ver">0.6.0</span><span class="eyebrow">Semantic anchors</span></p>
+          <h3 id="fx-anchor-title" class="fx-title">Meaning that stays with the code</h3>
+          <p class="fx-lede">A reviewer writes down why a method exists. The anchor follows that method through formatting and moves, and every agent that touches it is told first. If the logic really changes, the review goes stale out loud instead of drifting silently.</p>
+          <ol class="fx-steps" aria-label="Steps in this animation">
+            <li><button type="button">A reviewer binds the SLA rule to <code>canEscalate</code></button></li>
+            <li><button type="button">An agent opens the file and gets the card first</button></li>
+            <li><button type="button">A formatter moves the method; the anchor follows</button></li>
+            <li><button type="button">The logic changes, so the review is marked stale</button></li>
+          </ol>
+          <button type="button" class="fx-play" aria-pressed="false">Pause</button>
+        </div>
+        <div class="fx-stage glass" role="img" aria-label="An anchor card is bound to the canEscalate method. An agent opening the file receives the card in its context. A formatter adds lines above the method; the anchor's binding is relocated and stays current. Then createdAt is replaced by updatedAt, and the anchor's review becomes stale with the reason.">
+          <div class="sh-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="sh-bar-title">src/escalation/EscalationService.ts</span><span class="ml-auto flex gap-1.5"><span class="sh-tag" data-a="bind">RESOLVED</span><span class="sh-tag" data-a="review">no anchor</span></span></div>
+          <div class="an-body" aria-hidden="true">
+            <div class="sh-code an-code">
+              <div class="sh-line"><i>1</i><span><span class="sh-k">import</span> { policy } <span class="sh-k">from</span> <span class="sh-s">"../policy"</span>;</span></div>
+              <div class="sh-line an-ins"><i>2</i><span></span></div>
+              <div class="sh-line an-ins"><i>3</i><span><span class="sh-k">const</span> minutes = (ms) =&gt; ms / 60000;</span></div>
+              <div class="sh-line"><i data-n="2">2</i><span><span class="sh-k">export class</span> <span class="sh-f">EscalationService</span> {</span></div>
+              <div class="an-method">
+                <div class="sh-line"><i data-n="3">3</i><span>  <span class="sh-f">canEscalate</span>(ticket, now) {</span></div>
+                <div class="sh-line"><i data-n="4">4</i><span>    <span class="sh-k">const</span> age = now - ticket.<span class="an-field"><span class="an-old">createdAt</span><span class="an-new">updatedAt</span></span>;</span></div>
+                <div class="sh-line"><i data-n="5">5</i><span>    <span class="sh-k">return</span> age &gt;= policy.sla.minutes;</span></div>
+                <div class="sh-line"><i data-n="6">6</i><span>  }</span></div>
+              </div>
+              <div class="sh-line"><i data-n="7">7</i><span>}</span></div>
+              <div class="an-agent"><span class="sh-caret"></span><span class="scene-tag">Claude</span></div>
+            </div>
+            <div class="an-card">
+              <p class="an-card-head"><b>EscalationService.canEscalate</b><span class="sh-badge info">a-1 v1</span></p>
+              <p class="an-meaning">“Use createdAt for the SLA clock. Updating a ticket must never restart it.”</p>
+              <dl class="an-facts">
+                <dt>Reads</dt><dd>ticket.<span data-a="reads">createdAt</span> · policy.sla</dd>
+                <dt>Owner</dt><dd>Merchant Support</dd>
+                <dt>Test</dt><dd>eligibility_uses_creation_time</dd>
+                <dt>Source</dt><dd>…Service.ts:<span data-a="line">3</span></dd>
+              </dl>
+              <p class="an-note" data-a="note"></p>
+            </div>
+          </div>
+          <div class="an-ctx" aria-hidden="true"><span class="sh-label">agent context</span><span data-a="ctx">nothing injected yet</span></div>
+          <div class="sh-foot" aria-hidden="true"><span data-a="cmd">$ crane anchor add --at EscalationService.ts:3</span></div>
+        </div>
+      </article>
+
+      <!-- 2. Change impact -->
+      <article id="fx-impact" class="fx-row" aria-labelledby="fx-impact-title">
+        <div class="fx-copy">
+          <p class="fx-kicker"><span class="fx-ver">0.6.2</span><span class="eyebrow">Change impact</span></p>
+          <h3 id="fx-impact-title" class="fx-title">One edit, followed both ways</h3>
+          <p class="fx-lede"><code>crane impact</code> walks the code graph from what you changed: who depends on it, what it now reads, who else writes that, and which tests prove it. Five lines, each citing evidence. It never claims something broke; it shows where to look.</p>
+          <ol class="fx-steps" aria-label="Steps in this animation">
+            <li><button type="button">Stage a one-word change to <code>canEscalate</code></button></li>
+            <li><button type="button">Upstream: who uses this decision</button></li>
+            <li><button type="button">Downstream: what it reads now</button></li>
+            <li><button type="button">Risk: who else writes that field</button></li>
+            <li><button type="button">Verify: the tests that prove it</button></li>
+          </ol>
+          <button type="button" class="fx-play" aria-pressed="false">Pause</button>
+        </div>
+        <div class="fx-stage glass" role="img" aria-label="A dependency graph around canEscalate. The changed method lights up, then its two callers upstream, then the field updatedAt it now reads downstream, then TicketStore.touch, which writes that field, is flagged as the risk, and two tests are named. Five summary lines appear in step.">
+          <div class="sh-bar" aria-hidden="true"><span class="sh-bar-title">$ crane impact --staged</span><span class="sh-tag ml-auto" data-i="cov">reading the diff…</span></div>
+          <div aria-hidden="true">
+            <div class="im-diff"><span class="bad">- const age = now - ticket.createdAt;</span><span class="ok">+ const age = now - ticket.updatedAt;</span></div>
+            <svg class="fx-graph im-graph" viewBox="0 0 520 200" preserveAspectRatio="xMidYMid meet">
+              <path class="fx-edge" data-e="up1" d="M166 46 C 204 46, 204 100, 228 100"/>
+              <path class="fx-edge" data-e="up2" d="M166 156 C 204 156, 204 100, 228 100"/>
+              <path class="fx-edge" data-e="down" d="M332 100 C 360 100, 360 46, 378 46"/>
+              <path class="fx-edge" data-e="risk" d="M420 136 L 420 64"/>
+              <g class="fx-node" data-n="ctrl" transform="translate(2 30)"><rect width="164" height="32" rx="8"/><text x="82" y="20">TicketController.escalate</text></g>
+              <g class="fx-node" data-n="worker" transform="translate(2 140)"><rect width="164" height="32" rx="8"/><text x="82" y="20">EscalationWorker.run</text></g>
+              <g class="fx-node" data-n="core" transform="translate(228 82)"><rect width="104" height="36" rx="9"/><text x="52" y="22">canEscalate</text></g>
+              <g class="fx-node" data-n="field" transform="translate(378 30)"><rect width="132" height="32" rx="8"/><text x="66" y="20">Ticket.updatedAt</text></g>
+              <g class="fx-node" data-n="touch" transform="translate(360 136)"><rect width="150" height="32" rx="8"/><text x="75" y="20">TicketStore.touch</text></g>
+              <text class="fx-elabel" data-l="down" x="342" y="64">reads</text>
+              <text class="fx-elabel" data-l="risk" x="452" y="104">writes</text>
+              <circle class="fx-dot" r="4" cx="-20" cy="-20"/><circle class="fx-dot" r="4" cx="-20" cy="-20"/>
+            </svg>
+            <ul class="im-lines">
+              <li data-k="0"><b>Changed</b><span>canEscalate now reads updatedAt instead of createdAt.</span><em>ev-1 ev-2</em></li>
+              <li data-k="1"><b>Upstream</b><span>TicketController.escalate and EscalationWorker.run use this decision.</span><em>ev-3 ev-5</em></li>
+              <li data-k="2"><b>Downstream</b><span>canEscalate now reads Ticket.updatedAt.</span><em>ev-1 ev-2</em></li>
+              <li data-k="3" class="risk"><b>Risk</b><span>Writing updatedAt (TicketStore.touch) now changes this result.</span><em>ev-6 ev-7</em></li>
+              <li data-k="4"><b>Verify</b><span>Run eligibility_uses_creation_time and escalates_at_exact_sla_boundary.</span><em></em></li>
+            </ul>
+          </div>
+          <div class="sh-foot" aria-hidden="true"><span>read-only · decides nothing · every line cites its evidence</span></div>
+        </div>
+      </article>
+
+      <!-- 3. Flow contracts -->
+      <article id="fx-contract" class="fx-row" aria-labelledby="fx-contract-title">
+        <div class="fx-copy">
+          <p class="fx-kicker"><span class="fx-ver">0.6.2</span><span class="eyebrow">Flow contracts</span></p>
+          <h3 id="fx-contract-title" class="fx-title">Rules about the path, not the lines</h3>
+          <p class="fx-lede">Some rules aren't about any single line: <em>nothing may unlock a level before the SLA check passes.</em> A signed contract states that for a whole Flow. At merge, Crane searches every route. When one skips the check, it shows the exact path, file by file, and blocks the merge.</p>
+          <ol class="fx-steps" aria-label="Steps in this animation">
+            <li><button type="button">An owner signs rule ESC-02 for the Flow</button></li>
+            <li><button type="button">On main, every route passes the SLA check</button></li>
+            <li><button type="button">A branch adds a fast-track route</button></li>
+            <li><button type="button">Crane finds a path that skips the check</button></li>
+            <li><button type="button">The merge is blocked, with the fix</button></li>
+          </ol>
+          <button type="button" class="fx-play" aria-pressed="false">Pause</button>
+        </div>
+        <div class="fx-stage glass" role="img" aria-label="A signed contract requires slaElapsed before unlockLevel. A request on main travels through the slaElapsed check and reaches unlockLevel. A branch adds a fast-track route; a request on it reaches unlockLevel without the check, the path turns red, the witness lists the file and line of each step, and the merge gate answers VIOLATION with exit code 3.">
+          <div class="sh-bar" aria-hidden="true"><span class="sh-bar-title">.crane/contracts · EscalationEligibility</span><span class="sh-tag ml-auto" data-c="tag">draft</span></div>
+          <div aria-hidden="true">
+            <pre class="ct-rule"><span class="sh-k">rule</span> ESC-02 <span class="sh-s">"eligibility"</span> <span class="sh-k">before</span> <span class="sh-f">unlockLevel</span>
+  <span class="sh-k">require</span> <span class="sh-f">slaElapsed</span>(ticket.id) == true <span class="sh-k">blocking</span>;</pre>
+            <svg class="fx-graph ct-graph" viewBox="0 0 520 190" preserveAspectRatio="xMidYMid meet">
+              <path class="fx-edge" data-e="main" d="M112 48 L 150 48 M 252 48 L 290 48 M 372 48 C 396 48, 396 95, 410 95"/>
+              <path class="fx-edge" data-e="fast" d="M112 150 L 150 150 M 280 150 C 350 150, 370 110, 410 102"/>
+              <path class="ct-track" data-t="main" d="M60 48 L 330 48 C 396 48, 396 95, 462 95"/>
+              <path class="ct-track" data-t="fast" d="M60 150 L 220 150 C 350 150, 370 110, 462 100"/>
+              <g class="fx-node" data-n="r1" transform="translate(8 32)"><rect width="104" height="32" rx="8"/><text x="52" y="20">POST /escalate</text></g>
+              <g class="fx-node" data-n="h1" transform="translate(150 32)"><rect width="102" height="32" rx="8"/><text x="51" y="20">escalateTicket</text></g>
+              <g class="fx-node ct-gate" data-n="gate" transform="translate(290 28)"><rect width="82" height="40" rx="20"/><text x="41" y="18">slaElapsed</text><text class="sub" x="41" y="31">required check</text></g>
+              <g class="fx-node ct-lock" data-n="op" transform="translate(410 78)"><rect width="104" height="40" rx="9"/><text x="52" y="19">unlockLevel</text><text class="sub" x="52" y="32">protected write</text></g>
+              <g class="fx-node" data-n="r2" transform="translate(8 134)"><rect width="104" height="32" rx="8"/><text x="52" y="20">POST /fast-track</text></g>
+              <g class="fx-node" data-n="h2" transform="translate(150 134)"><rect width="130" height="32" rx="8"/><text x="65" y="20">fastTrackEscalation</text></g>
+              <text class="fx-elabel" data-l="branch" x="215" y="124">+ branch fast-track</text>
+              <circle class="fx-dot" r="5" cx="-20" cy="-20"/>
+            </svg>
+            <ul class="ct-witness">
+              <li><i>routes.js:6</i><span>POST /fast-track enters</span></li>
+              <li><i>handlers.js:20</i><span>ownsTicket(…) returned true</span></li>
+              <li><i>handlers.js:22</i><span>isNextLevel(…) returned true</span></li>
+              <li><i>handlers.js:23</i><span>calls unlockLevel(ticketId, level) <b>· no slaElapsed</b></span></li>
+            </ul>
+          </div>
+          <div class="sh-foot" aria-hidden="true"><span data-c="foot">$ crane flow contract approve EscalationEligibility</span></div>
+        </div>
+      </article>
+
+      <!-- 4. Session protection -->
+      <article id="fx-session" class="fx-row" aria-labelledby="fx-session-title">
+        <div class="fx-copy">
+          <p class="fx-kicker"><span class="fx-ver">0.6.2</span><span class="eyebrow">Session protection</span></p>
+          <h3 id="fx-session-title" class="fx-title">A lease, a fence, and a verdict</h3>
+          <p class="fx-lede">A person admits one agent for one task in one folder. Each tool call is checked against that lease before it runs. An isolated worker's patch is examined before it lands. At the end, CI gives a verdict from the base branch's policy, so a change can never approve itself.</p>
+          <ol class="fx-steps" aria-label="Steps in this animation">
+            <li><button type="button">A person admits one agent, one task, one folder</button></li>
+            <li><button type="button">An edit outside the fence is denied before it runs</button></li>
+            <li><button type="button">Inside it, one exact call waits for an owner</button></li>
+            <li><button type="button">A sandboxed worker's sneaky patch is quarantined</button></li>
+            <li><button type="button">CI verifies the result: COMPLIANT</button></li>
+          </ol>
+          <button type="button" class="fx-play" aria-pressed="false">Pause</button>
+        </div>
+        <div class="fx-stage glass" role="img" aria-label="Six layers light up in turn. A signed lease admits claude for task MER-184 in src/tickets. An edit to EscalationService outside the fence is denied. An edit to TicketCard inside it waits for an owner, is approved once, and is allowed. A sandboxed worker's edit of canEscalate is quarantined and never applied. CI verifies the session and answers COMPLIANT.">
+          <ol class="ss-layers" aria-hidden="true"><li>Admit</li><li>Pre-tool</li><li>Sandbox</li><li>Verify</li><li>CI</li><li>Evidence</li></ol>
+          <div class="ss-body" aria-hidden="true">
+            <div class="ss-lease">
+              <p class="sh-label">lease <span class="ss-stamp">signed</span></p>
+              <dl>
+                <dt>agent</dt><dd>claude</dd>
+                <dt>task</dt><dd>MER-184</dd>
+                <dt>scope</dt><dd>src/tickets/**</dd>
+                <dt>mode</dt><dd>enforce</dd>
+                <dt>expires</dt><dd data-s="ttl">30:00</dd>
+                <dt>generation</dt><dd>1</dd>
+              </dl>
+            </div>
+            <div class="ss-tree">
+              <div class="ss-dir">src/</div>
+              <div class="ss-fence">
+                <span class="ss-fence-label">task scope</span>
+                <div class="ss-dir">tickets/</div>
+                <div class="ss-file" data-f="card">TicketCard.ts</div>
+                <div class="ss-file">TicketList.ts</div>
+              </div>
+              <div class="ss-dir">escalation/</div>
+              <div class="ss-file" data-f="svc">EscalationService.ts <span class="sh-badge info">preserved</span></div>
+              <div class="ss-worker"><span class="sh-label">isolated worker · bwrap</span><code>sed -i 's/createdAt/updatedAt/' …Service.ts</code></div>
+            </div>
+          </div>
+          <ul class="res-log ss-log" aria-hidden="true"></ul>
+        </div>
+      </article>
+
+      <!-- 5. Agent network -->
+      <article id="fx-network" class="fx-row" aria-labelledby="fx-network-title">
+        <div class="fx-copy">
+          <p class="fx-kicker"><span class="fx-ver">0.6.1</span><span class="eyebrow">Agent network</span></p>
+          <h3 id="fx-network-title" class="fx-title">Agents that hand off, under a signed graph</h3>
+          <p class="fx-lede">An editor, a reviewer, and a tester, each a different agent behind Crane. A signed graph decides who may message whom, and what about. Review loops are bounded, a message without an edge is refused, and a message never grants tool access.</p>
+          <ol class="fx-steps" aria-label="Steps in this animation">
+            <li><button type="button">An owner signs who may talk to whom</button></li>
+            <li><button type="button">The editor sends its patch for review</button></li>
+            <li><button type="button">The reviewer asks for changes, within a bounded loop</button></li>
+            <li><button type="button">A message with no edge is refused</button></li>
+            <li><button type="button">A pass opens the gate; the tester runs the suite</button></li>
+          </ol>
+          <button type="button" class="fx-play" aria-pressed="false">Pause</button>
+        </div>
+        <div class="fx-stage glass" role="img" aria-label="Three agents, editor, reviewer, and tester, joined by signed edges. The editor sends a patch to the reviewer, the reviewer requests changes once out of two allowed revisions, and the editor resends. The reviewer tries to message the tester directly; there is no edge, so it is denied. The reviewer passes, the join gate opens, the tester runs the suite and reports a pass, and the run completes.">
+          <div class="sh-bar" aria-hidden="true"><span class="sh-bar-title">run-1 · review preset · MER-184</span><span class="sh-tag ml-auto" data-w="tag">draft</span></div>
+          <div aria-hidden="true">
+            <svg class="fx-graph nw-graph" viewBox="0 0 520 220" preserveAspectRatio="xMidYMid meet">
+              <path class="fx-edge" data-e="inspect" d="M120 100 C 190 40, 250 34, 318 40"/>
+              <path class="fx-edge" data-e="revise" d="M318 62 C 250 66, 200 90, 128 112"/>
+              <path class="fx-edge" data-e="test" d="M120 132 C 190 180, 250 186, 318 180"/>
+              <path class="fx-edge" data-e="report" d="M318 198 C 240 224, 160 206, 100 140"/>
+              <path class="fx-edge nw-bad" data-e="bad" d="M372 70 L 372 160"/>
+              <g class="fx-node" data-n="editor" transform="translate(16 96)"><rect width="104" height="40" rx="10"/><text x="52" y="19">editor</text><text class="sub" x="52" y="32">codex</text></g>
+              <g class="fx-node" data-n="reviewer" transform="translate(318 30)"><rect width="110" height="40" rx="10"/><text x="55" y="19">reviewer</text><text class="sub" x="55" y="32">claude</text></g>
+              <g class="fx-node" data-n="tester" transform="translate(318 160)"><rect width="110" height="40" rx="10"/><text x="55" y="19">tester</text><text class="sub" x="55" y="32">gemini</text></g>
+              <g class="nw-join" transform="translate(220 176)"><rect x="-26" y="-11" width="52" height="22" rx="11"/><text y="4">join</text></g>
+              <text class="fx-elabel" data-l="inspect" x="215" y="30">inspection</text>
+              <text class="fx-elabel" data-l="revise" x="226" y="100">revise ≤ 2</text>
+              <text class="fx-elabel" data-l="bad" x="382" y="119">✕ no edge</text>
+              <circle class="fx-dot" r="5" cx="-20" cy="-20"/>
+            </svg>
+            <div class="nw-meter"><span>hops <b data-w="hops">0</b>/12</span><span>revisions <b data-w="rev">0</b>/2</span><span>state <b data-w="state">DRAFT</b></span></div>
+          </div>
+          <ul class="res-log nw-log" aria-hidden="true"></ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- New in 0.5: the 0.5 releases, a resident agent waking and sleeping, and Bricks composing into stacks (whatsnew.js plays both) -->
+  <section id="new-05" class="reveal pt-24 sm:pt-32" aria-labelledby="new05-title">
+    <div class="mx-auto max-w-2xl text-center">
       <p class="eyebrow">New in 0.5</p>
-      <h2 id="new-title" class="title mt-3">Agents that stay. <span class="accent">Rules that stack.</span></h2>
+      <h2 id="new05-title" class="title mt-3">Agents that stay. <span class="accent">Rules that stack.</span></h2>
       <p class="mt-4 text-ink-2">Bricks turn your guardrails into small signed modules you combine per Flow and Zone: twelve kinds, each answering one question no other kind does, decided before every tool call. Resident agents take responsibility for a Flow for weeks, sleep at zero model cost, and wake only when something they subscribe to happens.</p>
     </div>
 
@@ -432,6 +685,7 @@ crane agent install --profile claude</pre>
 <script src="globe.js?v=5" defer></script>
 <script src="app.js?v=6" defer></script>
 <script src="whatsnew.js?v=2" defer></script>
+<script src="newin06.js?v=1" defer></script>
 <script src="showcase.js?v=7" defer></script>
 </body>
 </html>

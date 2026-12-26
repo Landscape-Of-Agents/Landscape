@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=10">
-<script src="app.js?v=7" defer></script>
-<script src="landscape.js?v=1" defer></script>
+<link rel="stylesheet" href="styles.css?v=11">
+<script src="app.js?v=8" defer></script>
+<script src="studio.js?v=1" defer></script>
 </head>
 <body id="top">
 <a href="#main" class="skip">Skip to content</a>
@@ -37,10 +37,12 @@
   <div class="wrap navbar">
     <a href="#top" class="brand"><img src="logo.png?v=3" alt="" width="36" height="36">Landscape of Agents</a>
     <nav class="navigation" id="links" aria-label="Main">
+      <a href="#why">How it works</a>
       <a href="#products">Platform</a>
       <a href="#new">What’s new</a>
       <a href="#trust">Trust</a>
       <a href="https://github.com/Landscape-Of-Agents/Landscape/tree/main/docs">Docs <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+      <a class="mobile-link" href="#get">Install</a>
       <a class="mobile-link" href="#commands">CLI commands</a>
       <a class="mobile-link" href="#feedback">Feedback</a>
       <a class="mobile-link" href="https://github.com/Landscape-Of-Agents/Landscape">GitHub</a>
@@ -56,9 +58,27 @@
 </header>
 
 <main id="main">
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="wrap hero-layout">
-      <div class="hero-copy">
+  <canvas id="world" aria-hidden="true"></canvas>
+  <template id="viewer">
+    <div class="viewer">
+      <div class="object" tabindex="0" role="group" aria-describedby="instructions"></div>
+      <div class="controls">
+        <span class="hint"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M7 7C4 8 2 9.5 2 12c0 3 4 5 10 5s10-2 10-5c0-2.5-2-4-5-5M9 14l3 3-3 3M12 4v6"/></svg>Drag to rotate</span>
+        <button type="button" class="action"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5-10-5Zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg><span></span></button>
+        <button type="button" class="icon-btn reset" aria-label="Reset view" title="Reset view">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v6h6M3.4 9A9 9 0 1 1 4 16"/></svg>
+        </button>
+        <button type="button" class="icon-btn motion" aria-label="Pause animation" title="Pause animation">
+          <svg class="icon pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg>
+          <svg class="icon play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 19 12 6 20Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </template>
+  <p class="sr-only" id="instructions">Drag or use arrow keys to rotate the model. Press Enter to interact or Home to reset the view.</p>
+
+  <section class="wrap chapter hero" aria-labelledby="hero-title">
+    <div class="copy">
         <a class="release-link" href="#new">
           <span>v0.6.2</span> What’s new in Crane
           <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
@@ -66,203 +86,167 @@
         <h1 id="hero-title">Guardrails for<br><span>AI coding agents.</span></h1>
         <p>Crane gives agents context before they act, checks edits against your signed rules, and keeps a verifiable record of what changed on disk.</p>
         <div class="hero-actions">
-          <a href="#get" class="btn-light"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>Download Crane</a>
-          <a href="#why" class="btn-ghost"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.7a.8.8 0 0 1 1.2-.7l12 7.3a.8.8 0 0 1 0 1.4L7.2 20a.8.8 0 0 1-1.2-.7Z"/></svg>How it works</a>
+          <a href="#get" class="btn-light"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>Install Crane</a>
+          <a href="#why" class="btn-ghost"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.7a.8.8 0 0 1 1.2-.7l12 7.3a.8.8 0 0 1 0 1.4L7.2 20a.8.8 0 0 1-1.2-.7Z"/></svg>Try an edit</a>
         </div>
-      </div>
-    </div>
-
-    <div class="landscape" id="landscape" role="group" aria-label="Interactive example of a signed payments policy" hidden>
-      <canvas id="terrain" aria-hidden="true"></canvas>
-      <canvas id="routes" tabindex="0" aria-label="3D landscape. Drag or use arrow keys to rotate. Tab to inspect each node."></canvas>
-      <div class="nodes">
-        <button type="button" data-node="agent" aria-controls="detail" aria-expanded="false">
-          <svg class="icon" aria-hidden="true"><use href="#claude"/></svg>Claude Code
-        </button>
-        <button type="button" data-node="crane" aria-controls="detail" aria-expanded="false">
-          <svg class="icon" aria-hidden="true"><use href="#shield"/></svg>Crane
-        </button>
-        <button type="button" data-node="blocked" aria-controls="detail" aria-expanded="false" class="denied">
-          <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>Blocked
-        </button>
-        <button type="button" data-node="allowed" aria-controls="detail" aria-expanded="false" class="allowed">
-          <svg class="icon" aria-hidden="true"><use href="#check"/></svg>Allowed
-        </button>
-      </div>
-      <div class="map-bar">
-        <span class="hint"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M7 7C4 8 2 9.5 2 12c0 3 4 5 10 5s10-2 10-5c0-2.5-2-4-5-5M9 14l3 3-3 3"/><path d="M12 4v6"/></svg>Drag to rotate <span>·</span> Select a node</span>
-        <button type="button" class="icon-btn" id="reset" aria-label="Reset view" title="Reset view">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v6h6M3.4 9A9 9 0 1 1 4 16"/></svg>
-        </button>
-        <button type="button" class="icon-btn" id="motion" aria-label="Pause flow" title="Pause flow">
-          <svg class="icon pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg>
-          <svg class="icon play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 19 12 6 20Z"/></svg>
-        </button>
-      </div>
-      <div id="detail" hidden>
-        <button type="button" class="icon-btn" aria-label="Close node details"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
-        <div aria-live="polite"><strong></strong><p></p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="integrations" aria-label="Supported coding agents">
-    <div class="wrap">
-      <p class="eyebrow">Works with</p>
-      <span><svg aria-hidden="true"><use href="#claude"/></svg>Claude Code</span>
-      <span><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
+        <div class="agents" role="group" aria-label="Select an agent for setup">
+          <button type="button" data-agent="claude" aria-pressed="false" title="Select Claude Code for setup"><svg aria-hidden="true"><use href="#claude"/></svg>Claude Code</button>
+          <button type="button" data-agent="codex" aria-pressed="false" title="Select Codex for setup"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
         <path id="knot" d="m11.3 18.72 0-10.1a7.1 7.1 0 0 1 13.37-2.49M11.3 10.6l6.7-3.87a7.1 7.1 0 0 1 9.7 9.79"/>
         <use href="#knot" transform="rotate(120 16 16)"/><use href="#knot" transform="rotate(240 16 16)"/>
-      </svg>OpenAI Codex</span>
-      <span><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round">
+      </svg>Codex</button>
+          <button type="button" data-agent="copilot" aria-pressed="false" title="Select Copilot CLI for setup"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round">
         <path d="M4 14v9q12 9 24 0v-9M4 15l-2 2v5l2 1m24-8 2 2v5l-2 1M12 18v3m8-3v3" stroke-linecap="round"/>
         <path d="M4 12q0-8 7-8 4 0 4 3t-2 6q-1 1-6 1-3 0-3-2Zm24 0q0-8-7-8-4 0-4 3t2 6q1 1 6 1 3 0 3-2ZM15 8h2M4 14l2-1m22 1-2-1"/>
-      </svg>GitHub Copilot<span class="cli-suffix"> CLI</span></span>
-      <span><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M16 0c.6 8.8 6.7 15.1 16 16-9.3.9-15.4 7.2-16 16C15.1 23.2 8.8 16.9 0 16 8.8 15.1 15.1 8.8 16 0Z"/></svg>Gemini CLI</span>
+      </svg>Copilot CLI</button>
+          <button type="button" data-agent="gemini" aria-pressed="false" title="Select Gemini CLI for setup"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M16 0c.6 8.8 6.7 15.1 16 16-9.3.9-15.4 7.2-16 16C15.1 23.2 8.8 16.9 0 16 8.8 15.1 15.1 8.8 16 0Z"/></svg>Gemini CLI</button>
+        </div>
+        <p class="selection" role="status"></p>
     </div>
+    <a href="#why" class="scroll-cue"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-6-6 6 6 6-6"/></svg> Scroll to explore</a>
   </section>
 
-  <section class="wrap section split" id="why" aria-labelledby="why-title">
-    <div>
-      <p class="eyebrow">How it works</p>
+  <section class="wrap chapter" id="why" aria-labelledby="why-title">
+    <div class="copy">
+      <p class="eyebrow">01 &nbsp; / &nbsp; How it works</p>
       <h2 id="why-title">One policy.<br>Two different edits.</h2>
-      <p class="lede">A developer asks Claude Code to fix partial refunds. The fee rate must stay at 3%. With Crane’s hooks installed, the agent gets that context when it touches the code.</p>
-      <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/selections.md">Learn about AgentScript <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
-    </div>
-    <div class="panel example">
-      <div class="panel-head"><span><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>payments.crane</span>AgentScript</div>
-      <pre><span>policy</span> payments {
+      <p class="lede">A developer asks Claude Code to fix partial refunds. The audited fee must stay at 3%. Try both edits to see how Crane applies the signed policy.</p>
+      <div class="panel example">
+        <div class="panel-head"><span><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>payments.crane</span>AgentScript</div>
+        <pre><span>policy</span> payments {
   <span>preserve</span> K7M2P9RX;
   <span>target</span> 4QZ8M2LD change_type logical_bn;
 }</pre>
-      <div class="edits" role="group" aria-label="Choose an example edit">
-        <button type="button" aria-pressed="true" aria-controls="fee">Change fee</button>
-        <button type="button" aria-pressed="false" aria-controls="refund">Fix refund</button>
-      </div>
-      <div aria-live="polite">
-        <div id="fee" class="decision denied">
-          <code>return amount * <s>0.03</s> <em>0.05</em></code>
-          <h3><svg class="icon" aria-hidden="true"><use href="#cross"/></svg>Blocked before writing</h3>
-          <p>The preserve rule protects the fee calculation. Crane denies the edit and tells the agent why the audited rate must stay at 3%.</p>
+        <div class="edits" role="group" aria-label="Choose an example edit">
+          <button type="button" aria-pressed="true" aria-controls="fee">Change fee</button>
+          <button type="button" aria-pressed="false" aria-controls="refund">Fix refund</button>
         </div>
-        <div id="refund" class="decision allowed" hidden>
-          <code>return order.total <em>- order.refunded</em></code>
-          <h3><svg class="icon" aria-hidden="true"><use href="#check"/></svg>Allowed and verified</h3>
-          <p>The refund logic is the target. Crane checks the file after the edit. Both rules pass because the logic changed and the fee stayed intact.</p>
+        <div aria-live="polite">
+          <div id="fee" class="decision denied">
+            <code>return amount * <s>0.03</s> <em>0.05</em></code>
+            <h3><svg class="icon" aria-hidden="true"><use href="#cross"/></svg>Blocked before writing</h3>
+            <p>The preserve rule protects the fee calculation. Crane denies the edit and tells the agent why the audited rate must stay at 3%.</p>
+          </div>
+          <div id="refund" class="decision allowed" hidden>
+            <code>return order.total <em>- order.refunded</em></code>
+            <h3><svg class="icon" aria-hidden="true"><use href="#check"/></svg>Allowed and verified</h3>
+            <p>The refund logic is the target. Crane checks the file after the edit. Both rules pass because the logic changed and the fee stayed intact.</p>
+          </div>
         </div>
       </div>
+      <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/selections.md">Learn about AgentScript <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
     </div>
   </section>
 
-  <section class="wrap section" id="products" aria-labelledby="platform-title">
-    <p class="eyebrow">Platform</p>
-    <h2 id="platform-title">From the editor to the team.</h2>
-    <div class="surfaces">
-      <article>
-        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>
-        <h3>Crane CLI</h3>
-        <p>Sign policies, install agent hooks, and test the result against a trusted checkpoint. Audit which rule allowed or denied a tool call.</p>
-        <a class="text-link" href="#commands">Browse commands <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
-      </article>
-      <article>
-        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m17 2 5 2v16l-5 2L2 8l2-2 13 10V2L2 16l2 2 13-10"/></svg>
-        <h3>Landscape for VS Code</h3>
-        <p>Select code to protect, group files into zones, and map the calls in a flow. Preview the guidance an agent will see before it edits.</p>
-        <a class="text-link" href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">Get the extension <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
-      </article>
-      <article>
-        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M10 9v12"/></svg>
-        <h3>DataSea dashboard</h3>
-        <p>Explore repository flows across your team. See which services a change could affect, who owns each flow, and which checks apply.</p>
-        <a class="text-link" href="https://dashboard.agentslandscape.cloud">Open dashboard <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
-      </article>
-    </div>
-    <div class="more">
-      <details>
-        <summary>Reuse rules across flows</summary>
-        <p>Package guidance, approvals, and limits into versioned Bricks. Attach a Brick or a stack of Bricks to a flow or zone to apply the same restrictions consistently.</p>
-        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/bricks.md">Explore Bricks ↗</a>
-      </details>
-      <details>
-        <summary>Automate recurring work</summary>
-        <p>Combine skills into runbooks with approval steps and budgets. Assign a resident agent to watch a flow, zone, or runbook. It uses no model while it waits for a matching event.</p>
-        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/runbooks.md">Runbooks ↗</a>
-        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/resident-agents.md">Resident agents ↗</a>
-      </details>
-      <details>
-        <summary>Investigate decisions</summary>
-        <p>Trace a change back to local evidence with Work Capture. Review recurring patterns with Insight, and connect alerts to Slack, Jira, WhatsApp, or GitHub.</p>
-        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/evidence.md">Work Capture ↗</a>
-        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/insight.md">Insight ↗</a>
+  <section class="wrap chapter" id="products" aria-labelledby="platform-title">
+    <div class="copy">
+      <p class="eyebrow">02 &nbsp; / &nbsp; Platform</p>
+      <h2 id="platform-title">One rulebook, <br>three ways in.</h2>
+      <div class="choices" data-group="products">
+        <details open name="products">
+          <summary>Crane CLI</summary>
+          <div><p>Sign policies, install agent hooks, and test changes against a trusted checkpoint. Audit the rule behind each decision.</p>
+          <a class="text-link" href="#commands">Browse commands →</a></div>
+        </details>
+        <details name="products">
+          <summary>Landscape for VS Code</summary>
+          <div><p>Protect lines of code, group files into zones, and map the calls in a flow. Preview the guidance agents receive in the editor.</p>
+          <a class="text-link" href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">Get the extension <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
+        </details>
+        <details name="products">
+          <summary>DataSea dashboard</summary>
+          <div><p>Explore flows across repositories. See which services a change could affect, who owns each flow, and which checks apply.</p>
+          <a class="text-link" href="https://dashboard.agentslandscape.cloud">Open dashboard <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
+        </details>
+      </div>
+      <details class="extra"><summary>Automation and evidence</summary>
+        <div class="more">
+          <details>
+            <summary>Reuse rules across flows</summary>
+            <p>Package guidance, approvals, and limits into versioned Bricks. Attach a Brick or a stack of Bricks to a flow or zone to apply the same restrictions consistently.</p>
+            <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/bricks.md">Explore Bricks ↗</a>
+          </details>
+          <details>
+            <summary>Automate recurring work</summary>
+            <p>Combine skills into runbooks with approval steps and budgets. Assign a resident agent to watch a flow, zone, or runbook. It uses no model while it waits for a matching event.</p>
+            <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/runbooks.md">Runbooks ↗</a>
+            <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/resident-agents.md">Resident agents ↗</a>
+          </details>
+          <details>
+            <summary>Investigate decisions</summary>
+            <p>Trace a change back to local evidence with Work Capture. Review recurring patterns with Insight, and connect alerts to Slack, Jira, WhatsApp, or GitHub.</p>
+            <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/evidence.md">Work Capture ↗</a>
+            <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/insight.md">Insight ↗</a>
+          </details>
+        </div>
       </details>
     </div>
   </section>
 
-  <section class="wrap section split" id="new" aria-labelledby="new-title">
-    <div>
-      <p class="eyebrow">Release highlights</p>
+  <section class="wrap chapter" id="new" aria-labelledby="new-title">
+    <div class="copy">
+      <p class="eyebrow">03 &nbsp; / &nbsp; Release highlights</p>
       <h2 id="new-title">What’s new in Crane</h2>
-      <p class="lede">Version 0.6.2 adds checks for the paths code can take, the scope of an agent’s session, and the impact of a change.</p>
+      <div class="choices" data-group="updates">
+        <details open name="updates">
+          <summary><small>v0.6.2</small> Flow contracts</summary>
+          <div><p>Require a check on every path to a protected operation. See the path that skipped it when a branch fails the merge check.</p>
+          <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/flow-contracts.md">Read the guide <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
+        </details>
+        <details name="updates">
+          <summary><small>v0.6.2</small> Session protection</summary>
+          <div><p>Limit a task to specific files and a time window. Review exceptions and verify the resulting patch in CI.</p>
+          <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/session-protection.md">Read the guide <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
+        </details>
+        <details name="updates">
+          <summary><small>v0.6.2</small> Change impact</summary>
+          <div><p>Preview affected callers, dependencies, and suggested tests for a local edit, a staged diff, or a pull request.</p>
+          <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/change-impact.md">Read the guide <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
+        </details>
+        <details name="updates">
+          <summary><small>v0.6.1</small> Agent network</summary>
+          <div><p>Connect agents from different providers. Specify who can request a review or a test and which messages can pass between them.</p>
+          <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/agent-network.md">Read the guide <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
+        </details>
+        <details name="updates">
+          <summary><small>v0.6.0</small> Semantic anchors</summary>
+          <div><p>Attach reviewed guidance to a function. It follows verified moves and flags changes that call for another review.</p>
+          <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/anchors.md">Read the guide <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
+        </details>
+      </div>
       <a href="https://github.com/Landscape-Of-Agents/Landscape/releases" class="text-link">All releases <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
     </div>
-    <div class="features">
-      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/flow-contracts.md">
-        <span>v0.6.2</span>
-        <div><h3>Flow contracts</h3><p>Require a check on every path to a protected operation. See the path that skipped it when a branch fails the merge check.</p></div>
-        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
-      </a>
-      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/session-protection.md">
-        <span>v0.6.2</span>
-        <div><h3>Session protection</h3><p>Limit a task to specific files and a time window. Review exceptions and verify the resulting patch in CI.</p></div>
-        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
-      </a>
-      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/change-impact.md">
-        <span>v0.6.2</span>
-        <div><h3>Change impact</h3><p>Preview affected callers, dependencies, and suggested tests for a local edit, a staged diff, or a pull request.</p></div>
-        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
-      </a>
-      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/agent-network.md">
-        <span>v0.6.1</span>
-        <div><h3>Agent network</h3><p>Connect agents from different providers. Specify who can request a review or a test and which messages can pass between them.</p></div>
-        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
-      </a>
-      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/anchors.md">
-        <span>v0.6.0</span>
-        <div><h3>Semantic anchors</h3><p>Attach reviewed guidance to a function. It follows verified moves and flags changes that call for another review.</p></div>
-        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
-      </a>
-    </div>
   </section>
 
-  <section class="wrap section split" id="trust" aria-labelledby="trust-title">
-    <div>
-      <p class="eyebrow">Trust &amp; security</p>
-      <h2 id="trust-title">Verify the rules and the results.</h2>
-      <p class="lede">Crane is open source under Apache 2.0. Inspect how it checks a tool call, where it keeps evidence, and what its hooks can see.</p>
+  <section class="wrap chapter" id="trust" aria-labelledby="trust-title">
+    <div class="copy">
+      <p class="eyebrow">04 &nbsp; / &nbsp; Trust &amp; security</p>
+      <h2 id="trust-title">Verify the rules <br>and the results.</h2>
+      <p class="lede">Crane is open source under Apache 2.0. Inspect what it checks and run the same checks in your repository.</p>
+      <div class="choices" data-group="proof">
+        <details open name="proof">
+          <summary>People sign the rules</summary>
+          <div><p>Only the owner and authorized admins can sign policy changes. Crane checks the signatures and stops agent edits if the rules have been altered.</p>
+          <code>crane validate</code></div>
+        </details>
+        <details name="proof">
+          <summary>Crane checks the files</summary>
+          <div><p>Hooks compare actual changes on disk with what the agent was allowed to do. For stronger isolation, run a protected session in a disposable Linux sandbox.</p>
+          <code>crane test .</code></div>
+        </details>
+        <details name="proof">
+          <summary>Decisions leave local evidence</summary>
+          <div><p>Linked records make tampering detectable. Audit tool decisions on the machine where they happened. DataSea receives repository status separately.</p>
+          <code>crane scope audit</code></div>
+        </details>
+      </div>
       <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/SECURITY.md">Read the security model <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
     </div>
-    <div class="proof">
-      <article>
-        <h3>People sign the rules</h3>
-        <p>Only the owner and authorized admins can sign policy changes. Crane checks the signatures and stops agent edits if the rules have been altered.</p>
-        <code>crane validate</code>
-      </article>
-      <article>
-        <h3>Crane checks the files</h3>
-        <p>Hooks compare actual changes on disk with what the agent was allowed to do. For stronger isolation, run a protected session in a disposable Linux sandbox.</p>
-        <code>crane test .</code>
-      </article>
-      <article>
-        <h3>Decisions leave local evidence</h3>
-        <p>Linked records make tampering detectable. Audit tool decisions on the machine where they happened. DataSea receives repository status separately.</p>
-        <code>crane scope audit</code>
-      </article>
-    </div>
   </section>
 
-  <section id="get" class="wrap section" aria-labelledby="get-title">
-    <div class="install">
-      <p class="eyebrow">Get started</p>
+  <section id="get" class="wrap chapter" aria-labelledby="get-title">
+    <div class="copy install">
+      <p class="eyebrow">05 &nbsp; / &nbsp; Get started</p>
       <h2 id="get-title">Install Crane</h2>
       <p id="release-meta" aria-live="polite">Binaries for Linux, macOS, and Windows</p>
       <div class="panel">

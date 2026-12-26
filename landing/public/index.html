@@ -1,557 +1,363 @@
 <!doctype html>
-<!-- The Landscape of Agents landing page (agentslandscape.cloud): the hero scene, the product
-     showcase, live release and visit counts, and the install steps. Styles are built from
-     landing/src/input.css into styles.css; behaviour lives in app.js, story.js and globe.js. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Landscape of Agents</title>
-<meta name="description" content="Guardrails for Intelligent Agents. Signed rules every AI agent meets before it writes a line, checked on the real file, with proof for every decision.">
+<title>Landscape of Agents — Guardrails for AI coding agents</title>
+<meta name="description" content="Give coding agents context, enforce signed rules before edits, and verify changes on disk with Crane, the open-source CLI behind Landscape of Agents.">
 <meta name="theme-color" content="#050506">
 <link rel="canonical" href="https://agentslandscape.cloud/">
 <meta property="og:url" content="https://agentslandscape.cloud/">
 <meta property="og:title" content="Landscape of Agents">
-<meta property="og:description" content="Guardrails for Intelligent Agents. Signed rules, Bricks, and resident agents across the CLI, the editor, and the dashboard.">
+<meta property="og:description" content="Guardrails for AI coding agents, from your editor to pull request verification.">
 <link rel="icon" href="favicon.png?v=3" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=9">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=10">
+<script src="app.js?v=7" defer></script>
+<script src="landscape.js?v=1" defer></script>
 </head>
-<body class="min-h-screen">
-<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-night">Skip to content</a>
+<body id="top">
+<a href="#main" class="skip">Skip to content</a>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="absolute h-0 w-0">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4.6 9.2-8 11-3.4-1.8-8-6-8-11V5Z"/><path d="m8.6 11.6 2.3 2.3 4.8-5"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="claude" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="m13.8 20.8-5.2 4.5-1.8 1.1-1.1-1.6 1.1-1.6 5-5.2-7.3 2.3-2.5.3-.5-2 2-1 8.4-1.9-8.5-2.5-1.5-1.1.7-1.9 2.1.2 7.9 3.2-6.8-6.1L5.4 6l1.5-1.3 1.6.9 5.6 6.2-2.4-8.6.6-1.9 2.1.1.6 1.8 1.1 8.7 2.7-9.1 1.8-1 1.4.8-.1 2.1-4.1 8.4 7.5-7.4 1.8.4.7 1.5-1.6 1.9-6.7 5.3 9-2.3 1.5.9-.1 1.8-1.6.6-8.7 1 9.2 3.2 1.5 1.8-.9 1.7-1.6-.1-9.4-4.8 6.3 7.5-.2 1.9-1.8.7-1.2-1.4-4.4-7.6 1.4 9-.7 1.7-1.9-.1-.6-1.4-.1-8.2-3.9 8.1-1.7.6-1.2-1.3.6-1.7Z"/></symbol>
+  <symbol id="github" viewBox="0 0 16 16" fill="currentColor" stroke="none"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.22.82 1.22.82.72 1.22 1.88.87 2.33.66.07-.52.28-.87.51-1.18-1.78-.2-3.65-.89-3.65-3.65 0-.92.31-1.59.82-2.12-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.2.82 2.12 0 2.77-1.87 3.44-3.65 3.64.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></symbol>
+</svg>
 
-<!-- Backdrop: slow grey aurora, a fading grid, and film grain -->
-<div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-  <div class="absolute -left-40 -top-40 h-[38rem] w-[38rem] animate-drift rounded-full bg-zinc-500/20 blur-[120px]"></div>
-  <div class="absolute -right-48 top-[28rem] h-[34rem] w-[34rem] animate-drift-slow rounded-full bg-zinc-400/10 blur-[120px]"></div>
-  <!-- The signature: a revolving globe where agents' calls arc between nodes (drawn by app.js) -->
-  <canvas id="globe" class="absolute left-1/2 top-[52vh] h-[min(96vmin,940px)] w-[min(96vmin,940px)] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-700"></canvas>
-  <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.03)_1px,transparent_1px)] bg-[size:64px_64px] [mask-image:radial-gradient(ellipse_at_50%_0%,#000,transparent_70%)]"></div>
-  <div class="vignette absolute inset-0"></div>
-  <div class="grain absolute inset-0 opacity-[0.035] mix-blend-overlay"></div>
-</div>
-<!-- Stage light over the hero: a soft cone from above and two slow beams (scrolls away with the page) -->
-<div aria-hidden="true" class="stage-light pointer-events-none absolute inset-x-0 top-0 -z-10 h-[120vh] overflow-hidden">
-  <div class="cone"></div><div class="beam beam-l"></div><div class="beam beam-r"></div>
-</div>
-
-<div id="progress" aria-hidden="true" class="fixed inset-x-0 top-0 z-50 h-px origin-left scale-x-0 bg-gradient-to-r from-white/0 via-white/70 to-white"></div>
-
-<header class="sticky top-0 z-40 px-4 pt-4">
-  <div class="glass mx-auto flex max-w-page items-center gap-3 rounded-2xl px-3 py-2 sm:px-4">
-    <a href="#top" class="flex items-center gap-2.5 font-medium tracking-tight">
-      <img src="logo.png?v=3" alt="" width="28" height="28" class="h-7 w-7">
-      <span>Landscape of Agents</span>
-    </a>
-    <nav id="links" aria-label="Sections" class="ml-auto hidden items-center gap-1 text-sm text-ink-2 md:flex">
-      <a href="#why" class="rounded-lg px-3 py-1.5 transition hover:bg-white/5 hover:text-ink">Why</a>
-      <a href="#products" class="rounded-lg px-3 py-1.5 transition hover:bg-white/5 hover:text-ink">Product</a>
-      <a href="#new" class="rounded-lg px-3 py-1.5 transition hover:bg-white/5 hover:text-ink">What's new</a>
-      <a href="#get" class="rounded-lg px-3 py-1.5 transition hover:bg-white/5 hover:text-ink">Install</a>
-      <a href="#commands" class="rounded-lg px-3 py-1.5 transition hover:bg-white/5 hover:text-ink">Commands</a>
-      <a href="#feedback" class="rounded-lg px-3 py-1.5 transition hover:bg-white/5 hover:text-ink">Feedback</a>
-      <a href="https://github.com/Landscape-Of-Agents/Landscape" rel="noopener" class="btn-ghost ml-2 !px-3.5 !py-1.5">
-        <svg viewBox="0 0 16 16" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>GitHub</a>
+<header class="header">
+  <div class="wrap navbar">
+    <a href="#top" class="brand"><img src="logo.png?v=3" alt="" width="36" height="36">Landscape of Agents</a>
+    <nav class="navigation" id="links" aria-label="Main">
+      <a href="#products">Platform</a>
+      <a href="#new">What’s new</a>
+      <a href="#trust">Trust</a>
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/tree/main/docs">Docs <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+      <a class="mobile-link" href="#commands">CLI commands</a>
+      <a class="mobile-link" href="#feedback">Feedback</a>
+      <a class="mobile-link" href="https://github.com/Landscape-Of-Agents/Landscape">GitHub</a>
     </nav>
-    <button id="menu" type="button" class="icon-btn ml-auto md:hidden" aria-expanded="false" aria-controls="mobile-links" aria-label="Open the menu">
-      <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
-    </button>
+    <div class="nav-actions">
+      <a href="https://github.com/Landscape-Of-Agents/Landscape" class="github-link"><svg class="icon" aria-hidden="true"><use href="#github"/></svg>GitHub</a>
+      <a href="#get" class="btn-light">Get started <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+      <button id="menu" class="icon-btn" type="button" aria-expanded="false" aria-controls="links" aria-label="Open menu">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
+      </button>
+    </div>
   </div>
-  <nav id="mobile-links" aria-label="Sections" hidden class="glass mx-auto mt-2 grid max-w-page gap-1 p-2 text-sm md:hidden">
-    <a href="#why" class="rounded-lg px-3 py-2.5 hover:bg-white/5">Why</a>
-    <a href="#products" class="rounded-lg px-3 py-2.5 hover:bg-white/5">Product</a>
-    <a href="#new" class="rounded-lg px-3 py-2.5 hover:bg-white/5">What's new</a>
-    <a href="#get" class="rounded-lg px-3 py-2.5 hover:bg-white/5">Install</a>
-    <a href="#commands" class="rounded-lg px-3 py-2.5 hover:bg-white/5">Commands</a>
-    <a href="#feedback" class="rounded-lg px-3 py-2.5 hover:bg-white/5">Feedback</a>
-    <a href="https://github.com/Landscape-Of-Agents/Landscape" rel="noopener" class="rounded-lg px-3 py-2.5 hover:bg-white/5">GitHub</a>
-  </nav>
 </header>
 
-<main id="main" class="mx-auto max-w-page px-4">
-  <!-- Hero -->
-  <section id="top" class="flex flex-col items-center pt-16 text-center sm:pt-24">
-    <img src="logo.png?v=3" alt="" width="88" height="88" class="h-20 w-20 animate-rise drop-shadow-[0_10px_40px_rgba(255,255,255,.18)] sm:h-[88px] sm:w-[88px]">
-    <a href="#new" class="chip mt-6 animate-rise [animation-delay:.08s] hover:border-white/20">
-      <span class="relative flex h-2 w-2"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/60"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-white"></span></span>
-      <span id="release-chip">New · Anchors, contracts, sessions, impact</span>
-    </a>
-    <h1 class="mt-6 max-w-3xl animate-rise text-balance [text-shadow:0_4px_40px_rgba(5,5,6,.95)] text-[2.6rem] font-medium leading-[1.05] tracking-tight [animation-delay:.14s] sm:text-6xl md:text-7xl">
-      Guardrails for<br> <span class="accent-shine pr-1">Intelligent Agents.</span>
-    </h1>
-    <p class="mt-6 max-w-xl animate-rise text-base text-ink-2 [text-shadow:0_1px_2px_rgba(5,5,6,1),0_0_18px_rgba(5,5,6,.95)] [animation-delay:.2s] sm:text-lg">Your people sign the rules. Every AI agent meets them before it writes a line, and every decision leaves proof. One rulebook for Claude Code, Codex, Copilot, and Gemini.</p>
-    <div class="mt-8 flex animate-rise flex-wrap justify-center gap-3 [animation-delay:.26s]">
-      <a href="#get" class="btn-light">Download Crane</a>
-      <a href="#why" class="btn-ghost">Why Landscape</a>
-    </div>
-
-    <!-- AgentScript at work: a policy, the code it governs, and an agent meeting both (app.js plays it) -->
-    <div id="scene" class="glass mt-14 w-full max-w-4xl animate-rise overflow-hidden text-left [animation-delay:.34s]" role="img" aria-label="AgentScript at work: the policy preserves the fee rule and targets the refund. An agent's edit of the fee is denied with its context, its rewrite of the refund passes, and crane test reports 2 of 2 rules passing.">
-      <div class="flex items-center gap-2 border-b border-white/[0.06] px-4 py-3" aria-hidden="true">
-        <span class="h-2.5 w-2.5 rounded-full bg-white/15"></span><span class="h-2.5 w-2.5 rounded-full bg-white/15"></span><span class="h-2.5 w-2.5 rounded-full bg-white/15"></span>
-        <span class="ml-2 font-mono text-xs text-ink-3">payments · AgentScript</span>
-        <span class="ml-auto hidden items-center gap-1.5 font-mono text-[11px] text-ink-3 sm:flex"><span class="scene-live h-1.5 w-1.5 rounded-full bg-white/70"></span><span id="scene-agent">claude-code is working</span></span>
-      </div>
-      <div class="grid md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)]" aria-hidden="true">
-        <!-- The policy, in AgentScript -->
-        <div class="border-b border-white/[0.06] p-4 md:border-b-0 md:border-r sm:p-5">
-          <p class="mb-3 font-mono text-[11px] text-ink-3">.crane/policies/payments.crane</p>
-          <pre class="font-mono text-[12px] leading-[1.9] text-ink-2 sm:text-[12.5px]"><span class="text-ink-3">policy</span> <span class="text-ink">payments</span> {
-<span id="rule-preserve" class="scene-rule">  <span class="text-ink">preserve</span> K7M2P9RX;<span class="scene-badge" data-badge>✕ denied</span></span>
-<span id="rule-target" class="scene-rule">  <span class="text-ink">target</span>   4QZ8M2LD
-           change_type logical_bn;<span class="scene-badge" data-badge>✓ passed</span></span>
-}</pre>
-          <div class="mt-4 rounded-lg border border-white/[0.06] bg-black/30 p-3 font-mono text-[11px] leading-5 text-ink-3">
-            <span class="text-ink-2">K7M2P9RX</span> · context<br><span class="text-ink-2">"Fees are audited; keep the rate."</span>
-          </div>
-        </div>
-        <!-- The code it governs -->
-        <div class="relative p-4 sm:p-5">
-          <p class="mb-3 font-mono text-[11px] text-ink-3">app/payments.py</p>
-          <div class="relative font-mono text-[12px] leading-[1.9] sm:text-[12.5px]">
-            <div id="block-preserve" class="scene-block preserve">
-              <div class="scene-line text-ink-3"><i>1</i># @crane:selection:K7M2P9RX:start</div>
-              <div class="scene-line"><i>2</i><span class="text-ink-3">def</span> fee(amount):</div>
-              <div class="scene-line" id="line-fee"><i>3</i>    <span class="text-ink-3">return</span> amount * <span id="fee-rate">0.03</span></div>
-              <div class="scene-line text-ink-3"><i>4</i># @crane:selection:K7M2P9RX:end</div>
-            </div>
-            <div class="scene-line"><i>5</i></div>
-            <div id="block-target" class="scene-block target">
-              <div class="scene-line text-ink-3"><i>6</i># @crane:selection:4QZ8M2LD:start</div>
-              <div class="scene-line"><i>7</i><span class="text-ink-3">def</span> refund(order):</div>
-              <div class="scene-line" id="line-refund"><i>8</i>    <span class="text-ink-3">return</span> <span id="refund-code">order.total</span></div>
-              <div class="scene-line text-ink-3"><i>9</i># @crane:selection:4QZ8M2LD:end</div>
-            </div>
-            <!-- The agent's cursor -->
-            <div id="scene-cursor" class="scene-cursor"><span class="scene-caret"></span><span class="scene-tag">Claude</span></div>
-            <!-- Crane's answer to the denied edit -->
-            <div id="scene-deny" class="scene-toast">
-              <b class="text-red-300">✕ Denied by Crane</b> · preserve K7M2P9RX
-              <span class="mt-1 block text-ink-2">Context: Fees are audited; keep the rate.</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <!-- What crane test says at the end -->
-      <div class="flex items-center gap-3 border-t border-white/[0.06] px-4 py-2.5 font-mono text-[11.5px] sm:px-5" aria-hidden="true">
-        <span class="text-ink-3">$ crane test .</span>
-        <span id="scene-result" class="scene-result">PASS · 2 of 2 rules</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- Agents -->
-  <section class="reveal mt-16 sm:mt-20" aria-label="Works with">
-    <p class="eyebrow text-center">Works with</p>
-    <div class="mask-fade-x mt-5 overflow-hidden">
-      <div class="flex w-max animate-marquee gap-12 pr-12 text-lg text-ink-3 hover:[animation-play-state:paused]">
-        <span>Claude Code</span><span>Codex</span><span>GitHub Copilot CLI</span><span>Gemini CLI</span><span>VS Code</span><span>GitHub Actions</span><span>Slack</span><span>Jira</span>
-        <span aria-hidden="true">Claude Code</span><span aria-hidden="true">Codex</span><span aria-hidden="true">GitHub Copilot CLI</span><span aria-hidden="true">Gemini CLI</span><span aria-hidden="true">VS Code</span><span aria-hidden="true">GitHub Actions</span><span aria-hidden="true">Slack</span><span aria-hidden="true">Jira</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- 01 Why Landscape: where the mistake is stopped, then four facts, each told by one small
-       looping explainer. story.js moves every [data-story] through its steps. -->
-  <section id="why" class="sec reveal" aria-labelledby="why-title">
-    <div class="horizon" aria-hidden="true"></div>
-    <div class="sec-head">
-      <p class="sec-num">01 · Why Landscape</p>
-      <h2 id="why-title" class="big">Others review the pull request.<br class="hidden sm:block"> <span class="accent">We stop the mistake first.</span></h2>
-      <p class="sec-lede">Review tools read code after it exists. Landscape decides on every agent edit before it is written, against rules your own people signed.</p>
-    </div>
-
-    <div class="viz wt mt-12" data-story data-ms="1500,1300,2400,1300,1200,2800" role="img" aria-label="Two agent edits travel from the agent toward review. Landscape sits right after the agent. The first edit changes the protected fee and is blocked there, before it is written. The second rewrites the refund, passes the check, and continues through commit and pull request to review. Code review tools act only at the pull request.">
-      <div class="wt-in" aria-hidden="true">
-        <span class="wt-say pop" data-on="0 1 2">Agent edit · fee <s>0.03</s> → 0.05</span>
-        <span class="wt-say pop" data-on="3 4 5">Agent edit · rewrite refund()</span>
-        <div class="wt-rail"><i class="wt-fill"></i></div>
-        <div class="wt-st" style="--x:0%"><b></b><span>Agent</span></div>
-        <div class="wt-st wt-gate" style="--x:25%"><b><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/></svg></b><span>Landscape</span></div>
-        <div class="wt-st wt-late" style="--x:50%;--d:.25s"><b></b><span>Commit</span></div>
-        <div class="wt-st wt-late" style="--x:75%;--d:.55s"><b></b><span>Pull request</span></div>
-        <div class="wt-st wt-late" style="--x:100%;--d:.85s"><b></b><span>Review</span></div>
-        <i class="wt-dot wt-a"></i><i class="wt-dot wt-b"></i>
-        <span class="wt-zone wt-zone-us" style="--l:25%">Landscape acts here</span>
-        <span class="wt-zone wt-zone-them">Review tools act here</span>
-        <span class="wt-verdict bad pop" data-on="2">✕ Blocked before it was written · the fee rule is preserved</span>
-        <span class="wt-verdict ok pop" data-on="5">✓ Allowed, checked on the real file, recorded as evidence</span>
-      </div>
-    </div>
-
-    <div class="mt-4 grid gap-4 md:grid-cols-2">
-      <article class="spotlight card">
-        <div class="viz h-52" data-story data-ms="900,700,700,700,2800" role="img" aria-label="Claude Code, Codex, Copilot CLI, and Gemini CLI connect one by one to a single signed rulebook.">
-          <svg viewBox="0 0 320 200" aria-hidden="true">
-            <g class="nd" data-from="1"><rect x="14" y="22" width="108" height="28" rx="8"/><text x="68" y="40">Claude Code</text></g>
-            <g class="nd" data-from="2"><rect x="14" y="64" width="108" height="28" rx="8"/><text x="68" y="82">Codex</text></g>
-            <g class="nd" data-from="3"><rect x="14" y="106" width="108" height="28" rx="8"/><text x="68" y="124">Copilot CLI</text></g>
-            <g class="nd" data-from="4"><rect x="14" y="148" width="108" height="28" rx="8"/><text x="68" y="166">Gemini CLI</text></g>
-            <path class="draw" data-from="1" pathLength="1" d="M122 36 C 162 36, 160 99, 196 99"/>
-            <path class="draw" data-from="2" pathLength="1" d="M122 78 C 160 78, 162 99, 196 99"/>
-            <path class="draw" data-from="3" pathLength="1" d="M122 120 C 160 120, 162 99, 196 99"/>
-            <path class="draw" data-from="4" pathLength="1" d="M122 162 C 162 162, 160 99, 196 99"/>
-            <g class="nd ok" data-on="4"><rect x="196" y="72" width="112" height="54" rx="10"/><text x="252" y="95" class="strong">Rulebook</text><text x="252" y="112" class="small">signed by people</text></g>
-          </svg>
-        </div>
-        <h3>One rulebook, every agent</h3>
-        <p class="txt">The same signed rules are enforced in Claude Code, Codex, Copilot CLI, and Gemini CLI. Change vendors, keep your rules.</p>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz h-52" data-story data-ms="1100,1100,2000,1200,2800" role="img" aria-label="An agent reaches for the rule files and is refused. A person signs the rules instead, and a signed seal appears.">
-          <svg viewBox="0 0 320 200" aria-hidden="true">
-            <g class="doc shake" data-on="2"><rect x="118" y="34" width="84" height="108" rx="10"/><text x="160" y="58" class="mono">.crane/</text><path d="M134 76h52M134 90h44M134 104h52M134 118h36"/></g>
-            <g class="lock bad" data-on="2"><rect x="186" y="26" width="24" height="20" rx="4"/><path d="M191 26v-5a7 7 0 0 1 14 0v5"/></g>
-            <g class="who agent" data-on="1 2"><rect x="8" y="78" width="72" height="28" rx="14"/><text x="44" y="96">Claude</text></g>
-            <g class="who person" data-on="3 4"><rect x="240" y="78" width="72" height="28" rx="14"/><text x="276" y="96">You</text></g>
-            <g class="seal pop" data-on="4"><circle cx="160" cy="132" r="17"/><path d="m152 132 5 5 10-10"/></g>
-            <text x="160" y="186" class="say bad pop" data-on="2">Agents can't write the rules</text>
-            <text x="160" y="186" class="say ok pop" data-on="4">Only a person's signature counts</text>
-          </svg>
-        </div>
-        <h3>Only people change the rules</h3>
-        <p class="txt">Rules live in signed files agents cannot edit. They can't run Crane or change their own hook settings either.</p>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz h-52" data-story data-ms="1200,1600,1300,3000" role="img" aria-label="An agent proposes changing the fee from 0.03 to 0.05. Crane applies the edit in memory, scans the resulting file, finds it changes a preserved line, and denies it. The file on disk stays unchanged.">
-          <div class="cf" aria-hidden="true">
-            <p class="cf-file">app/payments.py</p>
-            <div class="cf-code">
-              <div><i>2</i><span><span class="k">def</span> fee(amount):</span></div>
-              <div class="cf-hot bad" data-from="3"><i>3</i><span>    <span class="k">return</span> amount * <span class="cf-old" data-from="1">0.03</span><span class="cf-new pop" data-from="1">0.05</span></span></div>
-              <div><i>4</i><span><span class="k"># preserved: fees are audited</span></span></div>
-              <span class="cf-scan" data-on="2"></span>
-            </div>
-            <div class="cf-tags">
-              <span class="pill pop" data-on="1 2">proposed edit, applied in memory</span>
-              <span class="pill bad pop" data-on="3">✕ touches a preserved line</span>
-              <span class="pill ok pop" data-on="3">disk unchanged</span>
-            </div>
-          </div>
-        </div>
-        <h3>Decided on the real file</h3>
-        <p class="txt">Crane applies each proposed edit in memory and checks the file it would produce. What the agent says it will do doesn't count.</p>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz h-52" data-story data-ms="700,700,700,1500,3000" role="img" aria-label="Decision records join one by one into a hash chain. Then record 2 is edited, and the links after it break: tampering is detected.">
-          <svg viewBox="0 0 320 200" aria-hidden="true">
-            <path class="draw" data-from="1" pathLength="1" d="M78 92h14"/>
-            <path class="draw cut" data-from="2" pathLength="1" d="M154 92h14"/>
-            <path class="draw cut" data-from="3" pathLength="1" d="M230 92h14"/>
-            <g class="blk pop" data-from="0"><rect x="16" y="66" width="62" height="52" rx="8"/><text x="47" y="88">#1</text><text x="47" y="104" class="mono small">a3f9</text></g>
-            <g class="blk pop tamper" data-from="1"><rect x="92" y="66" width="62" height="52" rx="8"/><text x="123" y="88">#2</text><text x="123" y="104" class="mono small">7c1e</text></g>
-            <g class="blk pop" data-from="2"><rect x="168" y="66" width="62" height="52" rx="8"/><text x="199" y="88">#3</text><text x="199" y="104" class="mono small">e04b</text></g>
-            <g class="blk pop" data-from="3"><rect x="244" y="66" width="62" height="52" rx="8"/><text x="275" y="88">#4</text><text x="275" y="104" class="mono small">91d2</text></g>
-            <text x="160" y="40" class="say pop" data-on="3">Every decision, chained</text>
-            <text x="160" y="160" class="say bad pop" data-on="4">Record #2 edited · chain broken</text>
-          </svg>
-        </div>
-        <h3>Proof that holds up</h3>
-        <p class="txt">Every decision lands in a hash chain: which agent did what, what was denied, and why. Edit one record and the chain shows it.</p>
-      </article>
-    </div>
-  </section>
-
-  <!-- 02 What we provide: the three surfaces, then the building blocks -->
-  <section id="products" class="sec reveal" aria-labelledby="products-title">
-    <div class="horizon" aria-hidden="true"></div>
-    <div class="sec-head">
-      <p class="sec-num">02 · What we provide</p>
-      <h2 id="products-title" class="big">One rulebook. <span class="accent">Three ways in.</span></h2>
-      <p class="sec-lede">Write a rule in the terminal or the editor. Every agent meets it before it acts, and every decision lands on the dashboard.</p>
-    </div>
-
-    <div class="mt-12 grid gap-4 lg:grid-cols-3">
-      <article class="spotlight card">
-        <div class="viz h-48" data-story data-ms="1300,1100,1300,3000" role="img" aria-label="In the terminal, crane protect marks the fee line and signs it, then crane test passes 2 of 2 rules.">
-          <div class="term" aria-hidden="true">
-            <p class="type" data-from="0"><b>$</b> crane protect payments.py 3</p>
-            <p class="pop ok" data-from="1">✓ preserve K7M2P9RX · signed</p>
-            <p class="type" data-from="2"><b>$</b> crane test .</p>
-            <p class="pop ok" data-from="3">PASS · 2 of 2 rules</p>
-          </div>
-        </div>
-        <p class="tagline"><span class="product-mark" aria-hidden="true"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 7 5 5-5 5M12 17h7"/></svg></span>Crane · CLI</p>
-        <h3>The rules and the referee</h3>
-        <p class="txt">Protect lines, sign contracts, run tests, and enforce them in every agent's hooks. Free and open source.</p>
-        <a href="#commands" class="more">See the commands <span aria-hidden="true">→</span></a>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz h-48" data-story data-ms="1100,900,900,3000" role="img" aria-label="In VS Code, the zones billing, ledger, and refunds connect into the flow checkout, which is then signed.">
-          <svg viewBox="0 0 320 180" aria-hidden="true">
-            <rect class="flow pop" data-from="3" x="6" y="52" width="308" height="84" rx="14"/>
-            <text class="flow-t pop" data-from="3" x="20" y="44">flow · checkout</text>
-            <path class="draw" data-from="1" pathLength="1" d="M90 94h32"/>
-            <path class="draw" data-from="2" pathLength="1" d="M198 94h32"/>
-            <g class="nd on"><rect x="14" y="78" width="76" height="32" rx="8"/><text x="52" y="98">billing</text></g>
-            <g class="nd on"><rect x="122" y="78" width="76" height="32" rx="8"/><text x="160" y="98">ledger</text></g>
-            <g class="nd on"><rect x="230" y="78" width="76" height="32" rx="8"/><text x="268" y="98">refunds</text></g>
-            <g class="pop" data-from="3"><rect class="okpill" x="236" y="150" width="78" height="22" rx="11"/><text x="275" y="165" class="oktext">✓ signed</text></g>
-          </svg>
-        </div>
-        <p class="tagline"><span class="product-mark" aria-hidden="true"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M7.2 12c5 0 4-6 9.6-6M7.2 12c5 0 4 6 9.6 6"/></svg></span>Landscape · VS Code</p>
-        <h3>Governance in the editor</h3>
-        <p class="txt">Draw zones and flows on a graph, attach Bricks, and see the context every agent receives.</p>
-        <a href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx" rel="noopener" class="more">Get the extension <span aria-hidden="true">→</span></a>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz h-48" data-story data-ms="700,1600,3000" role="img" aria-label="On the dashboard, a chart of agent decisions fills in. Most are allowed; one denied edit stands out in red.">
-          <div class="sea" aria-hidden="true">
-            <div class="sea-top"><span>decisions today</span><span class="pill bad pop" data-on="2">✕ denied · fee rule</span></div>
-            <div class="sea-bars" data-from="1">
-              <i style="--h:38%"></i><i style="--h:55%"></i><i style="--h:44%"></i><i style="--h:70%"></i><i style="--h:52%"></i><i class="deny" style="--h:62%"></i><i style="--h:80%"></i><i style="--h:58%"></i><i style="--h:66%"></i><i style="--h:48%"></i><i style="--h:74%"></i><i style="--h:60%"></i>
-            </div>
-          </div>
-        </div>
-        <p class="tagline"><span class="product-mark" aria-hidden="true"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 14c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2"/></svg></span>DataSea · Dashboard</p>
-        <h3>Every agent, one view</h3>
-        <p class="txt">Flows, Bricks, and every allowed or denied decision across your team's machines, in one place.</p>
-        <a href="https://dashboard.agentslandscape.cloud" rel="noopener" class="more">Open the dashboard <span aria-hidden="true">→</span></a>
-      </article>
-    </div>
-
-    <h3 class="mt-16 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-ink-3">The building blocks</h3>
-    <ul class="blocks mt-6">
-      <li><span class="ico ico-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><b>Preserve &amp; target</b><span>Lines agents must not touch, and lines they must change.</span></li>
-      <li><span class="ico ico-zone" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="z1" x="3" y="3" width="18" height="18" rx="4"/><rect class="z2" x="7.5" y="7.5" width="9" height="9" rx="2"/></svg></span><b>Zones &amp; flows</b><span>Group risky code and set how much agents may do there.</span></li>
-      <li><span class="ico ico-brick" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="15" width="18" height="6" rx="1.5"/><rect x="5" y="9" width="14" height="5" rx="1.5"/><rect class="drop" x="7" y="3" width="10" height="5" rx="1.5"/></svg></span><b>Bricks</b><span>Twelve signed kinds that can only tighten the rules.</span></li>
-      <li><span class="ico ico-pulse" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="beat" pathLength="1" d="M2 12h7l2-5 2 10 2-5h7"/></svg></span><b>Resident agents</b><span>Watch a flow for weeks; zero model calls while idle.</span></li>
-      <li><span class="ico ico-chain" aria-hidden="true"><svg viewBox="0 0 24 24"><circle class="c1" cx="5" cy="12" r="2.5"/><circle class="c2" cx="12" cy="12" r="2.5"/><circle class="c3" cx="19" cy="12" r="2.5"/><path d="M7.5 12h2M14.5 12h2"/></svg></span><b>Evidence</b><span>Every decision chained, so any edit to the record shows.</span></li>
-    </ul>
-  </section>
-
-  <!-- 03 What's new in 0.6: one card per feature, each with one small explainer -->
-  <section id="new" class="sec reveal" aria-labelledby="new-title">
-    <div class="horizon" aria-hidden="true"></div>
-    <div class="sec-head">
-      <p class="sec-num">03 · What's new in 0.6</p>
-      <h2 id="new-title" class="big">Know what code means. <span class="accent">Prove what changed.</span></h2>
-      <p class="sec-lede">Five features across three releases, all guarding one kind of rule: the business logic an agent can break without any test noticing.</p>
-    </div>
-
-    <div class="mt-12 grid gap-4 lg:grid-cols-3">
-      <article class="spotlight card lg:col-span-2">
-        <div class="viz an h-80 sm:h-64" data-story data-ms="2400,2600,3400" role="img" aria-label="A meaning card, 'the SLA clock starts at creation', is bound to the canEscalate method. A formatter inserts two lines above it; the method moves down and the card follows, still current. Then the code changes createdAt to updatedAt, and the card turns amber: stale, needs review.">
-          <div class="an-code" aria-hidden="true">
-            <div><i>1</i><span><span class="k">class</span> EscalationService {</span></div>
-            <div class="an-ins" data-from="1"><i>2</i><span>  <span class="k">// formatter moved the imports</span></span></div>
-            <div class="an-ins" data-from="1"><i>3</i><span>  <span class="k">// and added this line</span></span></div>
-            <div class="an-m">
-              <div class="an-lines">
-                <div><i class="n0">2</i><i class="n1">4</i><span>  canEscalate(t) {</span></div>
-                <div><i class="n0">3</i><i class="n1">5</i><span>    <span class="k">return</span> now − t.<span class="an-f"><span class="an-old">createdAt</span><span class="an-new">updatedAt</span></span> &gt; SLA</span></div>
-                <div><i class="n0">4</i><i class="n1">6</i><span>  }</span></div>
-              </div>
-              <div class="an-card">
-                <p class="an-k">meaning · MER-184</p>
-                <p class="an-v">The SLA clock starts at creation.</p>
-                <span class="pill ok pop" data-on="0">● current</span>
-                <span class="pill pop" data-on="1">↓ relocated · still current</span>
-                <span class="pill warn pop" data-on="2">! stale · needs review</span>
-              </div>
-            </div>
-            <div><i class="n0">5</i><i class="n1">7</i><span>}</span></div>
-          </div>
-        </div>
-        <div class="card-top"><span class="ver">0.6.0</span></div>
-        <h3>Semantic anchors</h3>
-        <p class="txt">Tie what code means to the code itself. The meaning follows the code through refactors, reaches agents before they edit, and flags itself the moment the code stops matching it.</p>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz h-64" data-story data-ms="1300,1400,1400,3000" role="img" aria-label="An edit to canEscalate ripples outward: two callers are found, TicketStore.touch is flagged as a risk, and three tests are chosen to run.">
-          <svg viewBox="0 0 320 240" aria-hidden="true">
-            <circle class="ripple" data-from="1" cx="160" cy="120" r="30"/>
-            <path class="draw" data-from="1" pathLength="1" d="M160 104V62"/>
-            <path class="draw warn" data-from="2" pathLength="1" d="M128 136 L82 178"/>
-            <path class="draw ok" data-from="3" pathLength="1" d="M192 136 L238 178"/>
-            <g class="nd on"><rect x="104" y="104" width="112" height="32" rx="8"/><text x="160" y="124" class="strong">canEscalate</text></g>
-            <g class="nd pop" data-from="1"><rect x="108" y="30" width="104" height="32" rx="8"/><text x="160" y="50">2 callers</text></g>
-            <g class="nd warn on pop" data-from="2"><rect x="14" y="178" width="124" height="32" rx="8"/><text x="76" y="198">touch() · risk</text></g>
-            <g class="nd ok on pop" data-from="3"><rect x="182" y="178" width="124" height="32" rx="8"/><text x="244" y="198">3 tests to run</text></g>
-          </svg>
-        </div>
-        <div class="card-top"><span class="ver">0.6.2</span></div>
-        <h3>Change impact</h3>
-        <p class="txt">Before you merge, see who calls the changed code, what it now touches, and exactly which tests to run.</p>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz h-56" data-story data-ms="1500,1300,1500,3000" role="img" aria-label="On main, every request passes the slaElapsed check before unlockLevel. A branch adds a fast-track route that reaches unlockLevel without the check, and the merge is blocked.">
-          <svg viewBox="0 0 320 210" aria-hidden="true">
-            <path class="draw on" pathLength="1" d="M82 56h30M208 56h30"/>
-            <path class="comet" data-on="0 1" pathLength="1" d="M48 56H276"/>
-            <path class="draw bad" data-from="2" pathLength="1" d="M48 72 C 48 150, 112 150, 160 150 C 210 150, 276 150, 276 72"/>
-            <g class="nd on"><rect x="12" y="40" width="70" height="32" rx="8"/><text x="47" y="60">request</text></g>
-            <g class="nd ok" data-from="1"><rect x="112" y="40" width="96" height="32" rx="8"/><text x="160" y="60">slaElapsed ✓</text></g>
-            <g class="nd on unlock"><rect x="238" y="40" width="76" height="32" rx="8"/><text x="276" y="60">unlock</text></g>
-            <g class="nd bad pop" data-from="2"><rect x="114" y="134" width="92" height="32" rx="8"/><text x="160" y="154">fastTrack</text></g>
-            <text x="160" y="196" class="say bad pop" data-on="3">Skips the SLA check · merge blocked</text>
-          </svg>
-        </div>
-        <div class="card-top"><span class="ver">0.6.2</span></div>
-        <h3>Flow contracts</h3>
-        <p class="txt">State a rule like “nothing reaches unlock without the SLA check”. CI proves every path obeys it and blocks the branch that adds a way around.</p>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz ss h-56" data-story data-ms="1600,1300,2200,2800" role="img" aria-label="An agent holds a signed lease on src/tickets. Its edit inside the fence is allowed. When it reaches for billing/fees.ts outside the fence, the fence turns red and the edit is denied. When the lease runs out, access ends.">
-          <div aria-hidden="true">
-            <div class="ss-fence" data-on="2"><span class="ss-label">lease · src/tickets/**</span><i class="ss-time" data-on="3"></i></div>
-            <span class="ss-file" style="left:12%;top:40%">TicketCard.ts</span>
-            <span class="ss-file" style="left:12%;top:64%">Escalation.ts</span>
-            <span class="ss-file out" style="right:5%;top:52%">billing/fees.ts</span>
-            <span class="ss-agent"><i></i>Claude</span>
-            <span class="pill ok pop ss-say" data-on="0">✓ inside the lease · allowed</span>
-            <span class="pill bad pop ss-say" data-on="2">✕ outside the lease · denied</span>
-            <span class="pill pop ss-say" data-on="3">lease ended · access closed</span>
-          </div>
-        </div>
-        <div class="card-top"><span class="ver">0.6.2</span></div>
-        <h3>Session protection</h3>
-        <p class="txt">Each agent session gets a signed lease: which files, for how long. Anything outside it is denied, and it ends on time.</p>
-      </article>
-
-      <article class="spotlight card">
-        <div class="viz h-56" data-story data-ms="1400,1800,1800,3000" role="img" aria-label="Codex, Claude, and Gemini are joined by signed edges: Codex asks Claude for review, Claude asks Gemini to test. Codex trying to message Gemini directly has no signed edge and is denied.">
-          <svg viewBox="0 0 320 210" aria-hidden="true">
-            <path class="draw on" pathLength="1" d="M70 140 L136 66"/>
-            <path class="draw on" pathLength="1" d="M184 66 L250 140"/>
-            <path class="comet" data-on="1" pathLength="1" d="M70 140 L136 66"/>
-            <path class="comet" data-on="2" pathLength="1" d="M184 66 L250 140"/>
-            <path class="draw bad" data-on="3" pathLength="1" d="M90 160 H230"/>
-            <text x="84" y="96" class="say small pop" data-on="1">review</text>
-            <text x="238" y="96" class="say small pop" data-on="2">test</text>
-            <g class="nd on"><rect x="20" y="140" width="76" height="32" rx="8"/><text x="58" y="160">Codex</text></g>
-            <g class="nd on"><rect x="122" y="34" width="76" height="32" rx="8"/><text x="160" y="54">Claude</text></g>
-            <g class="nd on"><rect x="224" y="140" width="76" height="32" rx="8"/><text x="262" y="160">Gemini</text></g>
-            <text x="160" y="198" class="say bad pop" data-on="3">✕ No signed edge · denied</text>
-          </svg>
-        </div>
-        <div class="card-top"><span class="ver">0.6.1</span></div>
-        <h3>Agent network</h3>
-        <p class="txt">Agents from different vendors work as one team, but only along edges you signed. A message with no edge never arrives.</p>
-      </article>
-    </div>
-  </section>
-
-  <!-- Download and install -->
-  <section id="get" class="reveal pt-24 sm:pt-32" aria-labelledby="get-title">
-    <div class="mx-auto max-w-2xl text-center">
-      <p class="eyebrow">Get started</p>
-      <h2 id="get-title" class="title mt-3">Running in <span class="accent">a minute.</span></h2>
-      <p id="release-meta" class="mt-4 text-sm text-ink-3" aria-live="polite">Loading the latest release…</p>
-    </div>
-    <div class="glass mx-auto mt-10 max-w-3xl p-2">
-      <div class="flex flex-wrap items-center gap-2 p-2">
-        <div class="flex rounded-xl bg-black/40 p-1" role="tablist" aria-label="Operating system" id="os-tabs">
-          <button role="tab" data-os="linux" class="rounded-lg px-3.5 py-1.5 text-sm text-ink-3 transition aria-selected:bg-white/10 aria-selected:text-ink">Linux</button>
-          <button role="tab" data-os="macos" class="rounded-lg px-3.5 py-1.5 text-sm text-ink-3 transition aria-selected:bg-white/10 aria-selected:text-ink">macOS</button>
-          <button role="tab" data-os="windows" class="rounded-lg px-3.5 py-1.5 text-sm text-ink-3 transition aria-selected:bg-white/10 aria-selected:text-ink">Windows</button>
-        </div>
-        <a id="download-button" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest" class="btn-light ml-auto !py-2">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
-          <span id="download-label">Download</span>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-layout">
+      <div class="hero-copy">
+        <a class="release-link" href="#new">
+          <span>v0.6.2</span> What’s new in Crane
+          <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
         </a>
-      </div>
-      <div class="rounded-xl border border-white/[0.06] bg-black/50">
-        <div class="flex items-center justify-between border-b border-white/[0.06] px-4 py-2">
-          <span class="font-mono text-xs text-ink-3" id="install-caption">Install</span>
-          <button type="button" class="icon-btn" data-copy="install-code" aria-label="Copy the install commands"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>
+        <h1 id="hero-title">Guardrails for<br><span>AI coding agents.</span></h1>
+        <p>Crane gives agents context before they act, checks edits against your signed rules, and keeps a verifiable record of what changed on disk.</p>
+        <div class="hero-actions">
+          <a href="#get" class="btn-light"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>Download Crane</a>
+          <a href="#why" class="btn-ghost"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.7a.8.8 0 0 1 1.2-.7l12 7.3a.8.8 0 0 1 0 1.4L7.2 20a.8.8 0 0 1-1.2-.7Z"/></svg>How it works</a>
         </div>
-        <pre id="install-code" class="whitespace-pre-wrap p-4 text-[12.5px] leading-6 text-ink-2 [overflow-wrap:anywhere]"></pre>
       </div>
-      <div class="mt-2 rounded-xl border border-white/[0.06] bg-black/50">
-        <div class="flex items-center justify-between border-b border-white/[0.06] px-4 py-2">
-          <span class="font-mono text-xs text-ink-3">Then, in your repository</span>
-          <button type="button" class="icon-btn" data-copy="setup-code" aria-label="Copy the setup commands"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>
+    </div>
+
+    <div class="landscape" id="landscape" role="group" aria-label="Interactive example of a signed payments policy" hidden>
+      <canvas id="terrain" aria-hidden="true"></canvas>
+      <canvas id="routes" tabindex="0" aria-label="3D landscape. Drag or use arrow keys to rotate. Tab to inspect each node."></canvas>
+      <div class="nodes">
+        <button type="button" data-node="agent" aria-controls="detail" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="#claude"/></svg>Claude Code
+        </button>
+        <button type="button" data-node="crane" aria-controls="detail" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="#shield"/></svg>Crane
+        </button>
+        <button type="button" data-node="blocked" aria-controls="detail" aria-expanded="false" class="denied">
+          <svg class="icon" aria-hidden="true"><use href="#cross"/></svg>Blocked
+        </button>
+        <button type="button" data-node="allowed" aria-controls="detail" aria-expanded="false" class="allowed">
+          <svg class="icon" aria-hidden="true"><use href="#check"/></svg>Allowed
+        </button>
+      </div>
+      <div class="map-bar">
+        <span class="hint"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M7 7C4 8 2 9.5 2 12c0 3 4 5 10 5s10-2 10-5c0-2.5-2-4-5-5M9 14l3 3-3 3"/><path d="M12 4v6"/></svg>Drag to rotate <span>·</span> Select a node</span>
+        <button type="button" class="icon-btn" id="reset" aria-label="Reset view" title="Reset view">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v6h6M3.4 9A9 9 0 1 1 4 16"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="motion" aria-label="Pause flow" title="Pause flow">
+          <svg class="icon pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg>
+          <svg class="icon play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 19 12 6 20Z"/></svg>
+        </button>
+      </div>
+      <div id="detail" hidden>
+        <button type="button" class="icon-btn" aria-label="Close node details"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+        <div aria-live="polite"><strong></strong><p></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="integrations" aria-label="Supported coding agents">
+    <div class="wrap">
+      <p class="eyebrow">Works with</p>
+      <span><svg aria-hidden="true"><use href="#claude"/></svg>Claude Code</span>
+      <span><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
+        <path id="knot" d="m11.3 18.72 0-10.1a7.1 7.1 0 0 1 13.37-2.49M11.3 10.6l6.7-3.87a7.1 7.1 0 0 1 9.7 9.79"/>
+        <use href="#knot" transform="rotate(120 16 16)"/><use href="#knot" transform="rotate(240 16 16)"/>
+      </svg>OpenAI Codex</span>
+      <span><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round">
+        <path d="M4 14v9q12 9 24 0v-9M4 15l-2 2v5l2 1m24-8 2 2v5l-2 1M12 18v3m8-3v3" stroke-linecap="round"/>
+        <path d="M4 12q0-8 7-8 4 0 4 3t-2 6q-1 1-6 1-3 0-3-2Zm24 0q0-8-7-8-4 0-4 3t2 6q1 1 6 1 3 0 3-2ZM15 8h2M4 14l2-1m22 1-2-1"/>
+      </svg>GitHub Copilot<span class="cli-suffix"> CLI</span></span>
+      <span><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M16 0c.6 8.8 6.7 15.1 16 16-9.3.9-15.4 7.2-16 16C15.1 23.2 8.8 16.9 0 16 8.8 15.1 15.1 8.8 16 0Z"/></svg>Gemini CLI</span>
+    </div>
+  </section>
+
+  <section class="wrap section split" id="why" aria-labelledby="why-title">
+    <div>
+      <p class="eyebrow">How it works</p>
+      <h2 id="why-title">One policy.<br>Two different edits.</h2>
+      <p class="lede">A developer asks Claude Code to fix partial refunds. The fee rate must stay at 3%. With Crane’s hooks installed, the agent gets that context when it touches the code.</p>
+      <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/selections.md">Learn about AgentScript <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+    </div>
+    <div class="panel example">
+      <div class="panel-head"><span><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>payments.crane</span>AgentScript</div>
+      <pre><span>policy</span> payments {
+  <span>preserve</span> K7M2P9RX;
+  <span>target</span> 4QZ8M2LD change_type logical_bn;
+}</pre>
+      <div class="edits" role="group" aria-label="Choose an example edit">
+        <button type="button" aria-pressed="true" aria-controls="fee">Change fee</button>
+        <button type="button" aria-pressed="false" aria-controls="refund">Fix refund</button>
+      </div>
+      <div aria-live="polite">
+        <div id="fee" class="decision denied">
+          <code>return amount * <s>0.03</s> <em>0.05</em></code>
+          <h3><svg class="icon" aria-hidden="true"><use href="#cross"/></svg>Blocked before writing</h3>
+          <p>The preserve rule protects the fee calculation. Crane denies the edit and tells the agent why the audited rate must stay at 3%.</p>
         </div>
-        <pre id="setup-code" class="whitespace-pre-wrap p-4 text-[12.5px] leading-6 text-ink-2 [overflow-wrap:anywhere]">crane repo --https https://github.com/OWNER/REPO
+        <div id="refund" class="decision allowed" hidden>
+          <code>return order.total <em>- order.refunded</em></code>
+          <h3><svg class="icon" aria-hidden="true"><use href="#check"/></svg>Allowed and verified</h3>
+          <p>The refund logic is the target. Crane checks the file after the edit. Both rules pass because the logic changed and the fee stayed intact.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="products" aria-labelledby="platform-title">
+    <p class="eyebrow">Platform</p>
+    <h2 id="platform-title">From the editor to the team.</h2>
+    <div class="surfaces">
+      <article>
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>
+        <h3>Crane CLI</h3>
+        <p>Sign policies, install agent hooks, and test the result against a trusted checkpoint. Audit which rule allowed or denied a tool call.</p>
+        <a class="text-link" href="#commands">Browse commands <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m17 2 5 2v16l-5 2L2 8l2-2 13 10V2L2 16l2 2 13-10"/></svg>
+        <h3>Landscape for VS Code</h3>
+        <p>Select code to protect, group files into zones, and map the calls in a flow. Preview the guidance an agent will see before it edits.</p>
+        <a class="text-link" href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">Get the extension <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M10 9v12"/></svg>
+        <h3>DataSea dashboard</h3>
+        <p>Explore repository flows across your team. See which services a change could affect, who owns each flow, and which checks apply.</p>
+        <a class="text-link" href="https://dashboard.agentslandscape.cloud">Open dashboard <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+      </article>
+    </div>
+    <div class="more">
+      <details>
+        <summary>Reuse rules across flows</summary>
+        <p>Package guidance, approvals, and limits into versioned Bricks. Attach a Brick or a stack of Bricks to a flow or zone to apply the same restrictions consistently.</p>
+        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/bricks.md">Explore Bricks ↗</a>
+      </details>
+      <details>
+        <summary>Automate recurring work</summary>
+        <p>Combine skills into runbooks with approval steps and budgets. Assign a resident agent to watch a flow, zone, or runbook. It uses no model while it waits for a matching event.</p>
+        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/runbooks.md">Runbooks ↗</a>
+        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/resident-agents.md">Resident agents ↗</a>
+      </details>
+      <details>
+        <summary>Investigate decisions</summary>
+        <p>Trace a change back to local evidence with Work Capture. Review recurring patterns with Insight, and connect alerts to Slack, Jira, WhatsApp, or GitHub.</p>
+        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/evidence.md">Work Capture ↗</a>
+        <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/insight.md">Insight ↗</a>
+      </details>
+    </div>
+  </section>
+
+  <section class="wrap section split" id="new" aria-labelledby="new-title">
+    <div>
+      <p class="eyebrow">Release highlights</p>
+      <h2 id="new-title">What’s new in Crane</h2>
+      <p class="lede">Version 0.6.2 adds checks for the paths code can take, the scope of an agent’s session, and the impact of a change.</p>
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/releases" class="text-link">All releases <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+    </div>
+    <div class="features">
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/flow-contracts.md">
+        <span>v0.6.2</span>
+        <div><h3>Flow contracts</h3><p>Require a check on every path to a protected operation. See the path that skipped it when a branch fails the merge check.</p></div>
+        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
+      </a>
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/session-protection.md">
+        <span>v0.6.2</span>
+        <div><h3>Session protection</h3><p>Limit a task to specific files and a time window. Review exceptions and verify the resulting patch in CI.</p></div>
+        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
+      </a>
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/change-impact.md">
+        <span>v0.6.2</span>
+        <div><h3>Change impact</h3><p>Preview affected callers, dependencies, and suggested tests for a local edit, a staged diff, or a pull request.</p></div>
+        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
+      </a>
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/agent-network.md">
+        <span>v0.6.1</span>
+        <div><h3>Agent network</h3><p>Connect agents from different providers. Specify who can request a review or a test and which messages can pass between them.</p></div>
+        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
+      </a>
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/features/anchors.md">
+        <span>v0.6.0</span>
+        <div><h3>Semantic anchors</h3><p>Attach reviewed guidance to a function. It follows verified moves and flags changes that call for another review.</p></div>
+        <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap section split" id="trust" aria-labelledby="trust-title">
+    <div>
+      <p class="eyebrow">Trust &amp; security</p>
+      <h2 id="trust-title">Verify the rules and the results.</h2>
+      <p class="lede">Crane is open source under Apache 2.0. Inspect how it checks a tool call, where it keeps evidence, and what its hooks can see.</p>
+      <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/SECURITY.md">Read the security model <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+    </div>
+    <div class="proof">
+      <article>
+        <h3>People sign the rules</h3>
+        <p>Only the owner and authorized admins can sign policy changes. Crane checks the signatures and stops agent edits if the rules have been altered.</p>
+        <code>crane validate</code>
+      </article>
+      <article>
+        <h3>Crane checks the files</h3>
+        <p>Hooks compare actual changes on disk with what the agent was allowed to do. For stronger isolation, run a protected session in a disposable Linux sandbox.</p>
+        <code>crane test .</code>
+      </article>
+      <article>
+        <h3>Decisions leave local evidence</h3>
+        <p>Linked records make tampering detectable. Audit tool decisions on the machine where they happened. DataSea receives repository status separately.</p>
+        <code>crane scope audit</code>
+      </article>
+    </div>
+  </section>
+
+  <section id="get" class="wrap section" aria-labelledby="get-title">
+    <div class="install">
+      <p class="eyebrow">Get started</p>
+      <h2 id="get-title">Install Crane</h2>
+      <p id="release-meta" aria-live="polite">Binaries for Linux, macOS, and Windows</p>
+      <div class="panel">
+        <div class="install-head">
+          <div role="tablist" aria-label="Operating system" id="os-tabs">
+            <button role="tab" id="tab-linux" data-os="linux" aria-controls="installation">Linux</button>
+            <button role="tab" id="tab-macos" data-os="macos" aria-controls="installation">macOS</button>
+            <button role="tab" id="tab-windows" data-os="windows" aria-controls="installation">Windows</button>
+          </div>
+          <a id="download-button" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest" class="btn-light">
+            <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+            <span id="download-label">Download</span>
+          </a>
+        </div>
+        <div role="tabpanel" id="installation">
+          <div class="panel-head">
+            <span id="install-caption">Install</span>
+            <button type="button" class="icon-btn" data-copy="install-code" aria-label="Copy install commands"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+          </div>
+          <pre id="install-code"></pre>
+        </div>
+        <div class="panel-head">
+          <span>In your repository</span>
+          <select id="profile" aria-label="Agent to configure">
+            <option value="claude">Claude Code</option>
+            <option value="codex">Codex</option>
+            <option value="copilot">GitHub Copilot CLI</option>
+            <option value="gemini">Gemini CLI</option>
+          </select>
+          <button type="button" class="icon-btn" data-copy="setup-code" aria-label="Copy setup commands"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        </div>
+        <pre id="setup-code">crane repo --https https://github.com/OWNER/REPO
 crane init
 crane checkpoint baseline
-crane agent install --profile claude</pre>
+crane agent install --profile <span id="agent-profile">claude</span></pre>
       </div>
-    </div>
-    <p class="mt-4 text-center text-xs text-ink-3">Checksums and the extension's .vsix are on the <a id="release-page" class="underline decoration-white/20 underline-offset-4 hover:text-ink" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest">release page</a>.</p>
-  </section>
-
-  <!-- Commands -->
-  <section id="commands" class="reveal pt-24 sm:pt-32" aria-labelledby="commands-title">
-    <div class="mx-auto max-w-2xl text-center">
-      <p class="eyebrow">Reference</p>
-      <h2 id="commands-title" class="title mt-3">Every command, <span class="accent">one click away.</span></h2>
-    </div>
-    <div class="mx-auto mt-10 max-w-3xl">
-      <label class="relative block">
-        <span class="sr-only">Search commands</span>
-        <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="command-search" type="search" placeholder="Search commands" autocomplete="off" class="field !pl-10">
-      </label>
-      <div id="command-groups" class="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Areas"></div>
-      <ul id="command-list" class="glass mt-3 divide-y divide-white/[0.06] p-1.5"></ul>
-    </div>
-  </section>
-
-  <!-- Feedback -->
-  <section id="feedback" class="reveal pt-24 sm:pt-32" aria-labelledby="feedback-title">
-    <div class="mx-auto max-w-2xl text-center">
-      <p class="eyebrow">Feedback</p>
-      <h2 id="feedback-title" class="title mt-3">Tell us <span class="accent">what to build next.</span></h2>
-    </div>
-    <div id="feedback-sent" hidden role="status" class="glass mx-auto mt-10 max-w-xl p-4 text-center text-sm">Thanks, your feedback was sent.</div>
-    <form id="feedback-form" action="https://formsubmit.co/vishukalier18082003@gmail.com" method="POST" enctype="multipart/form-data" class="glass mx-auto mt-10 grid max-w-xl gap-4 p-5 sm:p-6">
-      <input type="hidden" name="_subject" value="Landscape of Agents feedback">
-      <input type="hidden" name="_template" value="table">
-      <input type="hidden" name="_captcha" value="false">
-      <input type="hidden" name="_next" id="feedback-next" value="https://github.com/Landscape-Of-Agents/Landscape">
-      <input type="text" name="_honey" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <label class="grid gap-1.5 text-sm">Title<input type="text" name="title" required maxlength="120" placeholder="Short summary" class="field"></label>
-      <label class="grid gap-1.5 text-sm">Content<textarea name="content" required rows="5" maxlength="5000" placeholder="What happened, or what would help?" class="field resize-y"></textarea></label>
-      <label class="grid gap-1.5 text-sm">Links <span class="-mt-1 text-xs text-ink-3">Optional, one per line</span><textarea name="links" rows="2" placeholder="https://" class="field resize-y"></textarea></label>
-      <label class="grid gap-1.5 text-sm">Images <span class="-mt-1 text-xs text-ink-3">Optional, up to 5 MB in total</span>
-        <input type="file" name="attachment" id="feedback-images" accept="image/*" multiple class="text-sm text-ink-2 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-white/10 file:bg-white/5 file:px-3 file:py-2 file:text-ink hover:file:bg-white/10">
-      </label>
-      <p id="feedback-error" role="alert" hidden class="text-sm text-red-300"></p>
-      <button type="submit" class="btn-light justify-self-start">Send feedback</button>
-    </form>
-  </section>
-
-  <!-- Numbers -->
-  <section id="stats" class="reveal pt-24 sm:pt-32" aria-labelledby="stats-title">
-    <h2 id="stats-title" class="sr-only">Crane in numbers</h2>
-    <div class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.06] md:grid-cols-4">
-      <div class="bg-night/90 p-6 backdrop-blur"><p class="eyebrow">Downloads</p><p class="mt-3 text-4xl font-light tabular-nums tracking-tight sm:text-5xl" data-stat="downloads">—</p><p class="mt-2 text-xs text-ink-3" data-milestone="downloads">across every release</p></div>
-      <div class="bg-night/90 p-6 backdrop-blur"><p class="eyebrow">Visits</p><p class="mt-3 text-4xl font-light tabular-nums tracking-tight sm:text-5xl" data-stat="visits">—</p><p class="mt-2 text-xs text-ink-3" data-milestone="visits">to this page</p></div>
-      <div class="bg-night/90 p-6 backdrop-blur"><p class="eyebrow">Releases</p><p class="mt-3 text-4xl font-light tabular-nums tracking-tight sm:text-5xl" data-stat="releases">—</p><p class="mt-2 text-xs text-ink-3">shipped so far</p></div>
-      <div class="bg-night/90 p-6 backdrop-blur"><p class="eyebrow">Agents</p><p class="mt-3 text-4xl font-light tabular-nums tracking-tight sm:text-5xl" data-stat="agents" data-value="4">—</p><p class="mt-2 text-xs text-ink-3">supported out of the box</p></div>
+      <p class="install-note">Replace OWNER/REPO with your GitHub repository. See the <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/surfaces/cli.md#quick-start">quick start</a> to add your first rule. <a id="release-page" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest">Checksums &amp; other builds ↗</a></p>
+      <details id="commands" class="resource">
+        <summary>CLI command reference</summary>
+        <div class="my-5">
+          <label>
+            <span class="sr-only">Search commands</span>
+            <input id="command-search" type="search" placeholder="Search commands" autocomplete="off" class="field">
+          </label>
+          <div id="command-groups" class="my-3 flex flex-wrap gap-1.5" role="group" aria-label="Areas"></div>
+          <ul id="command-list" class="panel divide-y divide-white/[0.06] p-1.5"></ul>
+        </div>
+      </details>
+      <details id="feedback" class="resource">
+        <summary>Send feedback</summary>
+        <div id="feedback-sent" hidden role="status" class="panel my-5 p-4 text-center text-sm">Thanks, your feedback was sent.</div>
+        <form id="feedback-form" action="https://formsubmit.co/vishukalier18082003@gmail.com" method="POST" enctype="multipart/form-data" class="panel my-5 grid gap-4 p-5 sm:p-6">
+          <input type="hidden" name="_subject" value="Landscape of Agents feedback">
+          <input type="hidden" name="_template" value="table">
+          <input type="hidden" name="_captcha" value="false">
+          <input type="hidden" name="_next" id="feedback-next" value="https://github.com/Landscape-Of-Agents/Landscape">
+          <input type="text" name="_honey" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <label class="grid gap-1.5 text-sm">Title<input type="text" name="title" required maxlength="120" placeholder="Short summary" class="field"></label>
+          <label class="grid gap-1.5 text-sm">Content<textarea name="content" required rows="5" maxlength="5000" placeholder="What happened, or what would help?" class="field resize-y"></textarea></label>
+          <label class="grid gap-1.5 text-sm">Links <span class="-mt-1 text-xs text-ink-2">Optional, one per line</span><textarea name="links" rows="2" placeholder="https://" class="field resize-y"></textarea></label>
+          <label class="grid gap-1.5 text-sm">Images <span class="-mt-1 text-xs text-ink-2">Optional, up to 5 MB in total</span>
+            <input type="file" name="attachment" id="feedback-images" accept="image/*" multiple class="text-sm text-ink-2 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-white/10 file:bg-white/5 file:px-3 file:py-2 file:text-ink hover:file:bg-white/10">
+          </label>
+          <p id="feedback-error" role="alert" hidden class="text-sm text-red-300"></p>
+          <button type="submit" class="btn-light justify-self-start">Send feedback</button>
+        </form>
+      </details>
     </div>
   </section>
 </main>
 
-<footer class="mx-auto mt-24 max-w-page px-4 pb-10">
-  <div class="flex flex-col gap-4 border-t border-white/[0.06] pt-6 text-sm text-ink-3 sm:flex-row sm:items-center">
-    <span class="flex items-center gap-2"><img src="logo.png?v=3" alt="" width="18" height="18" class="h-[18px] w-[18px]">© <span id="year">2026</span> Landscape of Agents</span>
-    <nav aria-label="Footer" class="flex flex-wrap gap-x-5 gap-y-2 sm:ml-auto">
-      <a href="https://github.com/Landscape-Of-Agents/Landscape" rel="noopener" class="hover:text-ink">GitHub</a>
-      <a href="https://github.com/Landscape-Of-Agents/Landscape/releases" rel="noopener" class="hover:text-ink">Releases</a>
-      <a href="https://dashboard.agentslandscape.cloud" rel="noopener" class="hover:text-ink">Dashboard</a>
-      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/LICENSE.md" rel="noopener" class="hover:text-ink">Apache-2.0</a>
+<footer class="wrap">
+  <div class="footer-bar">
+    <a href="#top" class="brand"><img src="logo.png?v=3" alt="" width="26" height="26"> Landscape of Agents</a>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Landscape-Of-Agents/Landscape">GitHub</a>
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/tree/main/docs">Docs</a>
+      <a href="https://dashboard.agentslandscape.cloud">Dashboard</a>
+      <a href="#commands">Commands</a>
+      <a href="#feedback">Feedback</a>
+      <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/LICENSE.md">Apache-2.0</a>
     </nav>
+  </div>
+  <div class="footer-bar">
+    <span>© <span id="year">2026</span> Landscape of Agents</span>
+    <div id="stats">
+      <span hidden><b data-stat="downloads"></b> downloads</span>
+      <span hidden><b data-stat="releases"></b> releases</span>
+      <span hidden><b data-stat="visits"></b> visits</span>
+    </div>
   </div>
 </footer>
 
-<div id="tooltip" role="tooltip" hidden class="glass pointer-events-none fixed z-50 max-w-[min(20rem,calc(100vw-2rem))] !rounded-xl !bg-night-3/95 px-3.5 py-2.5 text-sm text-ink-2"></div>
-<div id="toast" role="status" aria-live="polite" class="glass pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-4 !rounded-xl px-4 py-2 text-sm opacity-0 transition duration-300"></div>
-<script src="globe.js?v=5" defer></script>
-<script src="app.js?v=6" defer></script>
-<script src="story.js?v=1" defer></script>
+<div id="tooltip" role="tooltip" hidden class="panel pointer-events-none fixed z-50 max-w-[min(20rem,calc(100vw-2rem))] !rounded-xl !bg-night-3/95 px-3.5 py-2.5 text-sm text-ink-2"></div>
+<div id="toast" role="status" aria-live="polite" class="panel pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-4 !rounded-xl px-4 py-2 text-sm opacity-0 transition duration-300"></div>
+
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* Source stylesheet of the landing page. Tailwind builds it into public/styles.css
    (npm run build); edit this file, never the generated one. Base rules come first, then the
-   reusable components and the scene animations used by showcase.js and whatsnew.js. */
+   reusable components, the hero scene, and the explainers story.js steps through. */
 
 @tailwind base;
 @tailwind components;
@@ -79,441 +79,259 @@
   .scene-struck { @apply text-red-300 line-through decoration-red-400/70; }
   @keyframes scene-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
-  /* The product showcase: three tabs, one stage, and the scenes showcase.js plays on it */
   .product-mark { @apply grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-gradient-to-b from-white/[0.1] to-white/[0.02] text-ink shadow-[inset_0_1px_0_rgba(255,255,255,.08)]; }
-  /* Each row: the text on the left (the heading and the live step as its subheading), the 3D object
-     on the right; every row shares the same columns, so they line up */
-  .show-row { @apply grid min-w-0 items-center gap-8 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-10; }
-  .show-head { @apply flex min-w-0 flex-col; }
-  .show-title { @apply mt-4 text-balance text-2xl font-medium tracking-tight text-ink sm:text-3xl; }
-  .show-say { @apply mt-3 min-h-[3.4em] text-pretty text-base leading-snug text-ink-2 sm:text-[17px]; animation: say-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  /* The scene's steps as a segmented track: the current one fills as it plays; a click jumps there */
-  .show-steps { @apply mt-5 flex gap-1.5; }
-  .show-steps button { @apply relative h-1.5 min-w-0 flex-1 cursor-pointer overflow-hidden rounded-full bg-white/10 transition-[background-color,transform] duration-300 hover:scale-y-150 hover:bg-white/20 focus-visible:scale-y-150; }
-  .show-steps button::after { content: ""; @apply absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-white/60 to-white; width: calc(var(--p, 0) * 100%); }
-  .show-steps button.on::after { box-shadow: 0 0 10px rgba(255, 255, 255, 0.7); }
-  .show-count { @apply mt-2 font-mono text-[11px] tabular-nums text-ink-3; }
-  .show-link { @apply mt-8 inline-flex items-center gap-2 self-start rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-ink-2 transition hover:border-white/20 hover:text-ink; }
-  .show-stage { @apply relative min-w-0 overflow-hidden !rounded-2xl; }
-  /* A band of light crosses the stage whenever the scene moves to its next step */
-  .show-stage::after { content: ""; @apply pointer-events-none absolute inset-0 z-10 opacity-0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.07) 48%, rgba(255, 255, 255, 0.13) 50%, rgba(255, 255, 255, 0.07) 52%, transparent 65%); background-size: 260% 100%; }
-  .show-stage.sweep::after { animation: sweep 1.1s cubic-bezier(0.3, 0.6, 0.2, 1) both; }
-  /* Compact enough that a row, heading and stage, is in view at once (minus the sticky header) */
-  .show-screen { @apply relative h-[min(30rem,calc(100svh-6rem))] overflow-hidden md:h-[min(34rem,calc(100svh-7rem))] lg:h-[min(36rem,calc(100svh-7rem))]; background: radial-gradient(70% 55% at 50% 0%, rgba(255, 255, 255, 0.09), transparent 70%), radial-gradient(40% 40% at 85% 100%, rgba(255, 255, 255, 0.04), transparent 70%); }
-  .show-screen::before { content: ""; @apply pointer-events-none absolute inset-0; background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000, transparent 75%); }
-  /* The 3D objects: each product is a stack of layers floating at depth (--z), tilted toward the
-     viewer, swaying slowly, and leaning with the pointer (showcase.js sets --rx and --ry) */
-  .obj { @apply absolute inset-0; perspective: 1900px; perspective-origin: 50% 15%; }
-  .obj-sway { @apply absolute inset-0; transform-style: preserve-3d; animation: sway 18s ease-in-out infinite; }
-  .obj-rig { @apply absolute inset-x-4 bottom-8 top-10 sm:inset-x-10 sm:bottom-10 sm:top-12 lg:inset-x-16 lg:bottom-10 lg:top-12; transform-style: preserve-3d; transform: rotateX(var(--rx, 17deg)) rotateY(var(--ry, -15deg)) rotateZ(var(--rz, 2deg)); transition: transform 1s cubic-bezier(0.2, 0.7, 0.2, 1); }
-  .obj-floor { @apply pointer-events-none absolute inset-x-[10%] bottom-0 h-24; background: radial-gradient(50% 50% at 50% 50%, rgba(255, 255, 255, 0.11), transparent 70%); filter: blur(14px); }
-  .ly { @apply absolute flex flex-col overflow-hidden rounded-xl text-ink-2; transform: translateZ(calc(var(--z, 0px) + var(--lift))); opacity: var(--o, 1); border: 1px solid transparent; background: linear-gradient(#0b0b0e, #08080a) padding-box, linear-gradient(155deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.07) 28%, rgba(255, 255, 255, 0.03) 70%, rgba(255, 255, 255, 0.14)) border-box; box-shadow: 0 50px 80px -30px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08); transition: box-shadow 0.5s, --z 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), --lift 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.6s; }
-  .show-row.seen .ly { animation: layer-in 1.3s cubic-bezier(0.16, 0.8, 0.2, 1) backwards; animation-delay: var(--d, 0s); }
-  /* The layer someone is working in comes toward the viewer */
-  .ly.hot, .ly.alarm { --lift: 26px; }
-  .ly-ctx.on { --z: 150px; }
-  .st:not(.on) { display: none !important; }
-  .ly.hot { box-shadow: 0 50px 80px -30px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.4), 0 0 46px -6px rgba(255, 255, 255, 0.28); }
-  .ly.alarm { box-shadow: 0 50px 80px -30px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(248, 113, 113, 0.65), 0 0 46px -6px rgba(248, 113, 113, 0.45); }
-  .ly.later { --o: 0; }
-  .ly.later.on { --o: 1; }
-  @media (max-width: 767px) { .obj-rig { --rx: 11deg; --ry: -7deg; --rz: 0deg; } }
 
-  /* Pieces every layer shares */
-  .sh-bar { @apply flex min-h-[2rem] shrink-0 items-center gap-2 border-b border-white/[0.06] px-3; background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)); }
-  .sh-bar .dots { @apply flex gap-1.5; }
-  .sh-bar .dots i { @apply h-2.5 w-2.5 rounded-full bg-white/[0.14]; }
-  .sh-bar-title { @apply truncate font-mono text-[11px] text-ink-2; }
-  .sh-bar small { @apply truncate font-mono text-[10px] text-ink-3; }
-  .sh-tag { @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-2 py-px font-mono text-[10px] text-ink-2 transition; }
-  .sh-tag.live::before { content: ""; @apply h-1.5 w-1.5 animate-pulse rounded-full bg-green-400; box-shadow: 0 0 8px rgba(74, 222, 128, 0.8); }
-  .sh-tag.bad { @apply border-red-400/40 bg-red-400/10 text-red-300; }
-  .sh-tag.ok { @apply border-green-400/30 bg-green-400/10 text-green-300; }
-  .sh-label { @apply font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3; }
-  .sh-badge { @apply inline-block shrink-0 rounded px-1.5 font-mono text-[9.5px] font-semibold leading-[1.6]; }
-  .sh-badge.ok { @apply bg-green-400/15 text-green-300; }
-  .sh-badge.bad { @apply bg-red-400/15 text-red-300; }
-  .sh-badge.ask { @apply bg-amber-300/15 text-amber-200; }
-  .sh-badge.info { @apply bg-white/[0.08] text-ink-2; }
-  .sh-caret { @apply ml-px inline-block h-[1.05em] w-[7px] translate-y-[2px] animate-caret bg-white/80; }
+  /* ---------------------------------------------------------------- backdrop */
+  /* A soft cone of light from above the hero and two slow beams, all grey; a vignette darkens the edges */
+  .stage-light .cone { @apply absolute left-1/2 top-[-30vh] h-[110vh] w-[150vw] -translate-x-1/2; background: radial-gradient(38% 55% at 50% 30%, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04) 45%, transparent 72%); }
+  .stage-light .beam { @apply absolute top-[-20vh] h-[120vh] w-[22vw] min-w-[9rem] opacity-60 blur-2xl; background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 75%); }
+  .stage-light .beam-l { left: 26%; transform-origin: top center; animation: beam-l 14s ease-in-out infinite; }
+  .stage-light .beam-r { right: 26%; transform-origin: top center; animation: beam-r 17s ease-in-out infinite; }
+  @keyframes beam-l { 0%, 100% { transform: rotate(16deg); opacity: 0.45; } 50% { transform: rotate(8deg); opacity: 0.7; } }
+  @keyframes beam-r { 0%, 100% { transform: rotate(-16deg); opacity: 0.6; } 50% { transform: rotate(-7deg); opacity: 0.35; } }
+  .vignette { background: radial-gradient(ellipse 90% 80% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.75)); }
 
-  /* Crane: three terminals around one shared file */
-  .ly-file { @apply inset-x-0 top-0 h-[47%] md:inset-x-auto md:right-0 md:h-full md:w-[57%]; }
-  .ly-t1 { @apply left-0 top-[49%] h-[16%] w-full md:top-0 md:h-[31%] md:w-[47%]; }
-  .ly-t2 { @apply left-0 top-[66.5%] h-[16%] w-full md:left-[2.5%] md:top-[34.5%] md:h-[31%] md:w-[47%]; }
-  .ly-t3 { @apply left-0 top-[84%] h-[16%] w-full md:left-[5%] md:top-[69%] md:h-[31%] md:w-[47%]; }
-  .sh-term { @apply min-h-0 flex-1 overflow-hidden px-3 py-2 font-mono text-[10.5px] leading-[1.6] text-ink-2 sm:text-[11.5px]; }
-  .sh-term > div { @apply whitespace-pre-wrap break-words; }
-  .sh-term > div:not(.on) { display: none; }
-  .sh-term > div.on { animation: line-in 0.25s ease-out both; }
-  .sh-term .cmd { @apply text-ink; }
-  .sh-term .cmd::before { content: "$ "; @apply text-ink-3; }
-  .sh-term .dim { @apply text-ink-3; }
-  .sh-term .ok { @apply text-green-300; }
-  .sh-term .bad { @apply text-red-300; }
-  .sh-code { @apply relative min-h-0 flex-1 overflow-hidden py-1.5 font-mono text-[11px] leading-[1.7] sm:text-[12px] md:leading-[1.8]; }
-  .sh-line { @apply relative flex whitespace-pre border-l-2 border-transparent pr-3 text-ink-2 transition-colors duration-500; }
-  .sh-line > i { @apply w-9 shrink-0 select-none pr-3 text-right not-italic text-ink-3/60; }
-  .sh-line.anchor { @apply text-ink-3; }
-  .sh-line.ins:not(.on), .sh-lens.ins:not(.on) { display: none; }
-  .sh-line.ins.on, .sh-lens.ins.on { animation: line-grow 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .sh-line.preserve { border-color: rgba(134, 239, 172, 0.6); background: rgba(134, 239, 172, 0.07); }
-  .sh-line.target { border-color: rgba(196, 181, 253, 0.6); background: rgba(196, 181, 253, 0.06); }
-  .sh-line.deny { border-color: #f87171; background: rgba(248, 113, 113, 0.14); }
-  .sh-line.done { border-color: #86efac; background: rgba(134, 239, 172, 0.1); }
-  .sh-lens { @apply truncate pl-9 font-sans text-[10px] leading-[1.8]; }
-  .sh-lens.preserve { @apply text-green-300/85; }
-  .sh-lens.target { @apply text-violet-300/85; }
-  .sh-k { color: #8b8b93; }
-  .sh-f { @apply font-medium text-white; }
-  .sh-s { color: #d4d4d8; }
-  .sh-ghost { @apply ml-3 rounded bg-red-400/15 px-1 text-red-300 line-through decoration-red-400/70; }
-  .sh-typed { @apply rounded-sm bg-white/[0.12] text-white; }
-  .sh-foot { @apply flex min-h-[1.9rem] shrink-0 items-center gap-2 border-t border-white/[0.06] bg-white/[0.02] px-3 font-mono text-[10.5px] text-ink-3; }
-  .sh-foot b { @apply font-normal text-ink-2; animation: line-in 0.4s ease-out both; }
+  /* ---------------------------------------------------------------- sections */
+  .sec { @apply relative pt-28 sm:pt-40; }
+  .sec-head { @apply mx-auto max-w-3xl text-center; }
+  .sec-num { @apply inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.25em] text-ink-3; }
+  .sec-num::before, .sec-num::after { content: ""; @apply h-px w-10; }
+  .sec-num::before { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35)); }
+  .sec-num::after { background: linear-gradient(270deg, transparent, rgba(255, 255, 255, 0.35)); }
+  .big { @apply mt-5 text-balance text-4xl font-medium leading-[1.04] tracking-tight text-ink sm:text-5xl md:text-6xl; text-shadow: 0 4px 40px rgba(5, 5, 6, 0.9); }
+  .sec-lede { @apply mx-auto mt-5 max-w-2xl text-pretty text-base text-ink-2 sm:text-lg; }
+  /* A horizon line with a glow under its center opens each section */
+  .horizon { @apply pointer-events-none absolute left-1/2 top-0 h-px w-[min(60rem,92vw)] -translate-x-1/2; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent); }
+  .horizon::after { content: ""; @apply absolute left-1/2 top-0 h-40 w-[70%] -translate-x-1/2; background: radial-gradient(50% 100% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 70%); }
 
-  /* Landscape: the governance graph, its status, and the flow's context */
-  .ly-vs { @apply inset-x-0 top-[9%] h-[91%] md:right-auto md:w-[78%]; }
-  .ly-gstat { @apply left-2 top-0 w-[15rem] p-3 md:left-auto md:right-0 md:top-[2%]; }
-  .ly-ctx { @apply bottom-0 right-0 h-[54%] w-[88%] md:bottom-auto md:top-[30%] md:h-auto md:w-[36%]; }
-  .sh-toolbar { @apply flex shrink-0 items-center gap-1.5 border-b border-white/[0.05] px-3 py-1.5; }
-  .sh-tool { @apply whitespace-nowrap rounded-md border border-white/10 px-2 py-0.5 font-sans text-[10.5px] text-ink-2 transition duration-300; }
-  .sh-tool.on { @apply border-white bg-white text-night; }
-  .sh-graph { @apply block min-h-0 w-full flex-1; }
-  .sh-graph .link { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.2; stroke-dasharray: 2 4; }
-  .sh-graph .edge { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.8; transition: stroke 0.4s; }
-  .sh-graph .edge.bad { stroke: #f87171; }
-  .sh-graph .edge.signed { stroke: #86efac; filter: drop-shadow(0 0 5px rgba(134, 239, 172, 0.7)); }
-  .sh-graph .elabel { fill: #a1a1a6; font: 500 9.5px "Geist Mono", ui-monospace, monospace; text-anchor: middle; opacity: 0; transition: opacity 0.5s; }
-  .sh-graph .elabel.on { opacity: 1; }
-  .sh-graph .elabel.bad { fill: #fca5a5; }
-  .sh-graph .elabel.signed { fill: #86efac; }
-  .sh-graph .node { opacity: 0; transform: scale(0.7); transform-box: fill-box; transform-origin: center; transition: opacity 0.5s, transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
-  .sh-graph .node.on { opacity: 1; transform: none; }
-  .sh-graph .node .box { fill: #111114; stroke: rgba(255, 255, 255, 0.25); stroke-width: 1.2; transition: stroke 0.4s, fill 0.4s; }
-  .sh-graph .node .ring { fill: none; stroke: #fff; stroke-width: 1.4; opacity: 0; transition: opacity 0.3s; }
-  .sh-graph .node.pick .ring { opacity: 0.85; }
-  .sh-graph .node.pick .box { stroke: #fff; fill: #18181b; }
-  .sh-graph .node .t { fill: #ededef; font: 600 12px "Geist", ui-sans-serif, sans-serif; text-anchor: middle; }
-  .sh-graph .node .sub { fill: #6b6b70; font: 500 9px "Geist Mono", ui-monospace, monospace; text-anchor: middle; letter-spacing: 0.04em; }
-  .sh-graph .node.preserve .box { stroke: rgba(134, 239, 172, 0.55); fill: rgba(134, 239, 172, 0.06); }
-  .sh-graph .node.preserve .t { fill: #86efac; }
-  .sh-graph .node.target .box { stroke: rgba(196, 181, 253, 0.55); fill: rgba(196, 181, 253, 0.06); }
-  .sh-graph .node.target .t { fill: #c4b5fd; }
-  .sh-graph .node.hot .box { stroke: #fff; }
-  .sh-graph .node .agent { opacity: 0; transition: opacity 0.4s; }
-  .sh-graph .node.hot .agent { opacity: 1; }
-  .sh-graph .agent rect { fill: #fafafa; }
-  .sh-graph .agent text { fill: #050506; font: 600 8.5px "Geist", ui-sans-serif, sans-serif; text-anchor: middle; }
-  .sh-graph .pulses { opacity: 0; transition: opacity 0.4s; }
-  .sh-graph .pulses.on { opacity: 1; }
-  .sh-graph .pulse { fill: #fff; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.95)); }
-  .sh-gstat b { @apply mt-1 block font-mono text-[13px] font-medium text-ink; }
-  .sh-gstat div { @apply mt-2 flex flex-wrap gap-1; }
-  .sh-ctx-body { @apply flex min-h-0 flex-1 flex-col gap-2 p-3 font-sans text-[11px]; }
-  .sh-field { @apply min-h-[3.4rem] whitespace-pre-wrap rounded-md border border-white/10 bg-black/40 px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-ink transition; }
-  .sh-field.focus { @apply border-white/40 ring-4 ring-white/5; }
-  .sh-plan { @apply grid gap-1 text-[10.5px] text-ink-3; }
-  .sh-plan li { @apply flex gap-2 transition-colors duration-300; }
-  .sh-plan li::before { content: "\25CB"; @apply w-3 shrink-0 text-center; }
-  .sh-plan li.done { @apply text-ink-2; }
-  .sh-plan li.done::before { content: "\2713"; @apply text-green-300; }
-  .sh-btn { @apply ml-auto inline-flex items-center rounded-md bg-gradient-to-b from-white to-zinc-300 px-2.5 py-1 text-[10.5px] font-medium text-night transition; }
-  .sh-btn.down { @apply scale-95; }
-  .sh-btn.busy::after { content: ""; @apply ml-1.5 inline-block h-2.5 w-2.5 animate-spin rounded-full border-2 border-night/30 border-t-night; }
+  /* ---------------------------------------------------------------- cards */
+  .card { @apply flex flex-col p-4 sm:p-5; }
+  .card h3 { @apply mt-5 px-1 text-lg font-medium tracking-tight text-ink; }
+  .card .txt { @apply mt-2 px-1 text-sm leading-relaxed text-ink-2; }
+  .card-top { @apply mt-5 flex px-1; }
+  .card-top + h3, .tagline + h3 { @apply mt-2; }
+  .ver { @apply rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 font-mono text-[10.5px] text-ink-2; }
+  .tagline { @apply mt-5 flex items-center gap-2.5 px-1 font-mono text-[11px] uppercase tracking-[0.16em] text-ink-3; }
+  .tagline .product-mark { @apply h-7 w-7; }
+  .more { @apply mt-auto inline-flex items-center gap-2 self-start px-1 pt-5 text-sm text-ink-2 transition hover:text-ink; }
 
-  /* DataSea: metrics and a chart, with logs, a trace, and a latency tile floating in front */
-  .ly-dash { @apply inset-x-0 top-0 h-[64%] md:right-auto md:h-[84%] md:w-[76%]; }
-  .ly-logs { @apply bottom-0 left-0 h-[34%] w-[94%] md:left-[3%] md:h-[42%] md:w-[52%]; }
-  .ly-trace { @apply right-0 top-[38%] h-[30%] w-[78%] md:top-[24%] md:h-[48%] md:w-[46%]; }
-  .ly-metric { @apply right-0 top-0 w-[11rem] p-3 md:right-[4%] md:w-[13.5rem]; }
-  .sh-dash { @apply flex min-h-0 flex-1; }
-  .sh-rail { @apply flex w-11 shrink-0 flex-col items-center gap-1.5 border-r border-white/[0.06] bg-black/40 py-2.5 text-ink-3; }
-  .sh-rail img { @apply mb-1 h-6 w-6; }
-  .sh-rail span { @apply relative grid h-7 w-7 place-items-center rounded-md; }
-  .sh-rail span.on { @apply bg-white/[0.1] text-ink; }
-  .sh-rail svg { @apply h-4 w-4; }
-  .sh-main { @apply flex min-w-0 flex-1 flex-col gap-2.5 p-3; }
-  .sh-kpis { @apply grid grid-cols-2 gap-2 sm:grid-cols-4; }
-  .sh-kpi { @apply rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 py-2; }
-  .sh-kpi small { @apply block truncate text-[9px] uppercase tracking-[0.12em] text-ink-3; }
-  .sh-kpi b { @apply mt-0.5 block font-mono text-[16px] font-medium tabular-nums text-ink; }
-  .sh-kpi.bad b { @apply text-red-300; }
-  .sh-kpi.good b { @apply text-green-300; }
-  .sh-kpi:nth-child(n+3) { @apply hidden sm:block; }
-  .sh-kpi.flash { animation: card-flash 0.9s ease-out; }
-  .sh-chartbox { @apply flex min-h-0 flex-1 flex-col rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5; }
-  .sh-chartbox header { @apply mb-1 flex items-center gap-3 text-[10.5px] text-ink-2; }
-  .sh-chartbox header span { @apply flex items-center gap-1 text-[9.5px] text-ink-3; }
-  .sh-chartbox header span:first-of-type { @apply ml-auto; }
-  .sh-chartbox header i { @apply h-1.5 w-2.5 rounded-full; }
-  .sh-chart { @apply block min-h-0 w-full flex-1; }
-  .sh-chart path { transition: d 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
-  .sh-logs { @apply min-h-0 flex-1 overflow-hidden px-2 py-1.5 font-mono text-[10px] sm:text-[10.5px]; }
-  .sh-log { @apply grid grid-cols-[3.4rem_2rem_minmax(0,1fr)_4.6rem] items-center gap-2 rounded px-1.5 py-[3px] text-ink-2; }
-  .sh-log > span { @apply truncate; }
-  .sh-log > span:first-child { @apply text-ink-3; }
-  .sh-log > span:nth-child(2) { @apply text-ink-3; }
-  .sh-log > span:last-child { @apply text-right text-ink-3; }
-  .sh-log:not(.on) { display: none; }
-  .sh-log.on { animation: row-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .sh-log.bad { @apply bg-red-400/10; }
-  .sh-log.bad > span:nth-child(3) { @apply text-red-300; }
-  .sh-spans { @apply grid min-h-0 flex-1 content-start gap-1.5 px-3 py-2.5; }
-  .sh-span { @apply grid grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)_3.4rem] items-center gap-2 font-mono text-[10px] text-ink-2; }
-  .sh-span > span:first-child { @apply truncate; }
-  .sh-span s { @apply relative h-3 rounded-sm bg-white/[0.04] no-underline; }
-  .sh-span u { @apply absolute inset-y-0 rounded-sm no-underline; width: 0; }
-  .sh-span em { @apply whitespace-nowrap text-right not-italic tabular-nums text-ink-3; }
-  .sh-span.sub > span:first-child { @apply pl-3 text-ink-3; }
-  .sh-metric b { @apply mt-1 block font-mono text-[22px] font-medium tabular-nums leading-none text-ink; }
-  .sh-metric b small { @apply ml-1 text-[11px] text-ink-3; }
-  .sh-metric svg { @apply mt-2 block h-8 w-full; }
-  .sh-metric p { @apply mt-2 flex items-center justify-between border-t border-white/[0.06] pt-2 font-mono text-[10px] text-ink-3; }
-  .sh-metric.flash { animation: card-flash 0.9s ease-out; }
+  /* ---------------------------------------------------------------- explainers */
+  /* The stage every explainer plays on: dark, a faint dot grid, a soft light from above */
+  .viz { @apply relative isolate overflow-hidden rounded-xl border border-white/[0.07]; background: radial-gradient(80% 60% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%), radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 18px 18px, rgba(0, 0, 0, 0.5); }
+  .viz > svg { @apply block h-full w-full; }
+  :where(.viz svg text) { font: 500 12px "Geist", ui-sans-serif, sans-serif; fill: #a1a1a6; text-anchor: middle; }
+  text.mono { font-family: "Geist Mono", ui-monospace, monospace; }
+  text.small { font-size: 10.5px; fill: #6b6b70; }
+  text.strong { font-weight: 600; fill: #ededef; }
+  text.say { font-size: 12.5px; fill: #ededef; }
+  text.say.small { font-size: 11px; fill: #a1a1a6; }
+  text.say.ok { fill: #86efac; }
+  text.say.bad { fill: #fca5a5; }
 
-  @keyframes layer-in { from { opacity: 0; transform: translateZ(-90px) translateY(56px) rotateX(-10deg); filter: blur(8px); } 60% { filter: blur(0); } }
-  @keyframes say-in { from { opacity: 0; transform: translateY(8px); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
-  @keyframes sweep { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -40% 0; } }
-  @keyframes sway { 0%, 100% { transform: rotateY(-2.5deg) translateY(0); } 50% { transform: rotateY(2.5deg) translateY(-8px); } }
-  @keyframes line-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  @keyframes line-grow { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 2.2em; } }
-  @keyframes row-in { from { opacity: 0; transform: translateY(-6px); background: rgba(255, 255, 255, 0.12); } to { opacity: 1; transform: none; } }
-  @keyframes card-flash { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.4); } 100% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); } }
+  /* Appear when on */
+  .pop { opacity: 0; transform: translateY(5px) scale(0.97); transform-box: fill-box; transform-origin: center; transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .pop.on { opacity: 1; transform: none; }
+  .shake.on { animation: scene-shake 0.45s ease-in-out; transform-box: fill-box; }
 
-  /* What's new: the release rail draws itself and fills its dots once the section is seen */
-  .rail { @apply relative mx-auto mt-12 grid max-w-4xl gap-6 text-left sm:grid-cols-4 sm:gap-5; }
-  .rail::before, .rail::after { content: ""; @apply absolute bottom-2 left-[7px] top-2 w-px sm:bottom-auto sm:left-0 sm:right-0 sm:top-[7px] sm:h-px sm:w-auto; }
-  .rail::before { @apply bg-white/10; }
-  .rail::after { @apply bg-gradient-to-b from-white/70 to-white/20 sm:bg-gradient-to-r; transform: scale(1, 0); transform-origin: top left; transition: transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s; }
-  @media (min-width: 640px) { .rail::after { transform: scale(0, 1); } }
-  .seen .rail::after { transform: none; }
-  .rail li { @apply relative flex flex-col gap-1 pl-7 text-sm sm:pl-0 sm:pt-7; }
-  .rail li::before { content: ""; @apply absolute left-0 top-0.5 h-[15px] w-[15px] rounded-full border border-white/25 bg-night transition duration-500 sm:top-0; transition-delay: var(--d, 0s); }
-  .seen .rail li::before { @apply border-white bg-white shadow-[0_0_14px_rgba(255,255,255,.55)]; }
-  .rail li:last-child::before { @apply sm:animate-pulse; }
-  .rail-v { @apply font-mono text-[11px] text-ink-3; }
-  .rail b { @apply font-medium text-ink; }
-  .rail li > span:last-child { @apply text-[13px] leading-snug text-ink-3; }
+  /* Lines that draw themselves when on (each path has pathLength="1"), then tone by meaning */
+  .draw { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.4s; }
+  .draw.on { stroke-dashoffset: 0; }
+  .draw.ok { stroke: #86efac; }
+  .draw.warn { stroke: #fcd34d; }
+  .draw.bad { stroke: #f87171; }
+  /* A bright pulse that runs along a line: a message or a request travelling */
+  .comet { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.1 1.3; stroke-dashoffset: 0.1; opacity: 0; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.9)); }
+  .comet.on { opacity: 1; animation: comet 1.3s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+  @keyframes comet { from { stroke-dashoffset: 0.1; } to { stroke-dashoffset: -1; } }
 
-  .nw-panel { @apply glass flex flex-col overflow-hidden; }
-  .nw-stage { @apply m-4 mt-6 flex flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.07] bg-black/40; }
+  /* Nodes: dim until on; on is white, or green, amber, red by meaning */
+  .nd rect { fill: #0c0c0f; stroke: rgba(255, 255, 255, 0.14); stroke-width: 1.2; transition: stroke 0.4s, fill 0.4s, filter 0.4s; }
+  .nd text { fill: #6b6b70; transition: fill 0.4s; }
+  .nd.on rect { stroke: rgba(255, 255, 255, 0.55); fill: #111115; }
+  .nd.on text { fill: #ededef; }
+  .nd.ok.on rect { stroke: #86efac; fill: rgba(134, 239, 172, 0.09); filter: drop-shadow(0 0 10px rgba(134, 239, 172, 0.35)); }
+  .nd.ok.on text { fill: #bbf7d0; }
+  .nd.warn.on rect { stroke: #fcd34d; fill: rgba(252, 211, 77, 0.08); }
+  .nd.warn.on text { fill: #fde68a; }
+  .nd.bad.on rect { stroke: #f87171; fill: rgba(248, 113, 113, 0.1); filter: drop-shadow(0 0 10px rgba(248, 113, 113, 0.4)); }
+  .nd.bad.on text { fill: #fecaca; }
+  .nd.ok.on text.small { fill: #86efac; }
 
-  /* A resident agent: its heartbeat, the activation's steps, and what each step found */
-  .res-steps { @apply grid grid-cols-7 gap-1 border-y border-white/[0.06] px-2 py-2.5 font-mono text-[9px] text-ink-3 sm:text-[10px]; }
-  .res-steps li { @apply flex min-w-0 flex-col items-center gap-1.5 truncate transition-colors duration-300; }
-  .res-steps li::before { content: ""; @apply h-2 w-2 rounded-full border border-white/25 transition duration-300; }
-  .res-steps li.done { @apply text-ink-2; }
-  .res-steps li.done::before { @apply border-green-300/70 bg-green-300/70; }
-  .res-steps li.on { @apply text-ink; }
-  .res-steps li.on::before { @apply scale-125 border-white bg-white shadow-[0_0_10px_rgba(255,255,255,.8)]; }
-  .res-steps li.ask::before { @apply border-amber-200 bg-amber-200 shadow-[0_0_10px_rgba(253,230,138,.7)]; }
-  .res-log { @apply flex min-h-[8.6rem] flex-1 flex-col justify-end gap-1 px-3 py-2.5 font-mono text-[10.5px] leading-snug text-ink-2 sm:text-[11px]; }
-  .res-log li { @apply flex gap-2; animation: row-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .res-log li > i { @apply w-3 shrink-0 text-center not-italic text-ink-3; }
-  .res-log li.ok > i { @apply text-green-300; }
-  .res-log li.ask > i { @apply text-amber-200; }
-  .res-log li.old { @apply opacity-40 transition-opacity duration-500; }
-  .sh-tag.ask { @apply border-amber-300/40 bg-amber-300/10 text-amber-200; }
+  /* Pills: short verdicts inside a stage */
+  .pill { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-night-3/90 px-2.5 py-1 font-mono text-[10.5px] text-ink-2 backdrop-blur; }
+  .pill.ok { @apply border-green-400/40 bg-green-400/10 text-green-300; }
+  .pill.warn { @apply border-amber-300/40 bg-amber-300/10 text-amber-200; }
+  .pill.bad { @apply border-red-400/40 bg-red-400/10 text-red-300; }
 
-  /* Bricks: the twelve kinds, a stack composing from them, and what the stack changes */
-  .bk-grid { @apply grid grid-cols-2 gap-1.5 p-3 min-[420px]:grid-cols-4; }
-  .bk { @apply flex w-full min-w-0 cursor-default items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-2.5 py-2 text-left text-[11.5px] text-ink-2 transition duration-300 hover:border-white/25 hover:text-ink focus-visible:text-ink; }
-  .bk > span { @apply truncate; }
-  .bk.on { @apply border-white/60 bg-white/[0.08] text-ink; box-shadow: 0 0 22px -6px rgba(255, 255, 255, 0.45); animation: card-flash 0.9s ease-out; }
-  .bk-dot { @apply inline-block h-2 w-2 shrink-0 rounded-full; }
-  .bk-dot.s-enforced { @apply bg-white; }
-  .bk-dot.s-checked { @apply border border-white/80; }
-  .bk-dot.s-delivered { background: linear-gradient(90deg, #fff 50%, rgba(255, 255, 255, 0.18) 50%); }
-  .bk-dot.s-declared { @apply bg-white/20; }
-  .bk-legend { @apply flex flex-wrap gap-x-4 gap-y-1 px-3 font-mono text-[10px] text-ink-3; }
-  .bk-legend span { @apply flex items-center gap-1.5; }
-  .bk-out { @apply mt-3 flex-1 border-t border-white/[0.06] px-3 py-3; }
-  .bk-out .sh-badge { animation: line-in 0.35s ease-out both; }
-  .bk-line { @apply mt-2 min-h-[1.2em] font-mono text-[10.5px] text-ink-3 sm:text-[11px]; }
-  .bk-line.on { @apply text-ink-2; animation: line-in 0.4s ease-out both; }
-  .bk-line b { @apply font-normal text-green-300; }
+  /* Why: the track from agent to review, and where each tool acts */
+  .wt { @apply h-64 sm:h-60; }
+  .wt-in { @apply absolute inset-x-10 inset-y-0 sm:inset-x-16; }
+  .wt-rail { @apply absolute inset-x-0 top-[44%] h-px bg-white/15; }
+  .wt-fill { @apply absolute inset-y-0 left-0 w-full origin-left scale-x-0 bg-gradient-to-r from-green-300/0 via-green-300/70 to-green-300; transition: transform 1.2s cubic-bezier(0.45, 0, 0.3, 1); }
+  .wt[data-s="5"] .wt-fill { transform: scaleX(1); }
+  .wt-st { @apply absolute top-[44%] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center; left: var(--x); }
+  .wt-st b { @apply grid h-4 w-4 place-items-center rounded-full border border-white/30 bg-night transition duration-500; transition-delay: var(--d, 0s); }
+  .wt-st span { @apply absolute top-7 whitespace-nowrap text-[11px] text-ink-3 transition-colors duration-500 sm:text-xs; transition-delay: var(--d, 0s); }
+  .wt-gate b { @apply h-10 w-10 border-white/40 bg-night-3 text-ink; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.03), 0 0 30px rgba(255, 255, 255, 0.12); }
+  .wt-gate b svg { @apply h-5 w-5; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .wt-gate span { @apply top-12 font-medium text-ink; }
+  .wt[data-s="2"] .wt-gate b { @apply border-red-400 text-red-300; box-shadow: 0 0 0 6px rgba(248, 113, 113, 0.1), 0 0 34px rgba(248, 113, 113, 0.45); animation: scene-shake 0.45s; }
+  .wt[data-s="4"] .wt-gate b, .wt[data-s="5"] .wt-gate b { @apply border-green-300 text-green-300; box-shadow: 0 0 0 6px rgba(134, 239, 172, 0.08), 0 0 34px rgba(134, 239, 172, 0.35); }
+  .wt[data-s="5"] .wt-late b { @apply border-green-300 bg-green-300; box-shadow: 0 0 14px rgba(134, 239, 172, 0.6); }
+  .wt[data-s="5"] .wt-late span { @apply text-green-200; }
+  .wt-dot { @apply absolute top-[44%] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0; left: 0%; box-shadow: 0 0 14px rgba(255, 255, 255, 0.9); transition: left 1s cubic-bezier(0.45, 0, 0.3, 1), opacity 0.4s, background-color 0.4s; }
+  .wt[data-s="0"] .wt-a { @apply opacity-100; }
+  .wt[data-s="1"] .wt-a, .wt[data-s="2"] .wt-a { @apply opacity-100; left: calc(25% - 1.6rem); }
+  .wt[data-s="2"] .wt-a { @apply bg-red-400; box-shadow: 0 0 14px rgba(248, 113, 113, 0.9); }
+  .wt[data-s="3"] .wt-b { @apply opacity-100; }
+  .wt[data-s="4"] .wt-b { @apply opacity-100 bg-green-300; left: 25%; }
+  .wt[data-s="5"] .wt-b { @apply bg-green-300 opacity-100; left: 100%; transition-duration: 1.2s; }
+  .wt-say { @apply absolute -left-6 top-6 whitespace-nowrap rounded-lg border border-white/15 bg-night-3/90 px-2.5 py-1 font-mono text-[11px] text-ink; }
+  .wt-say, .wt-say.on { transform: none; }
+  .wt-say s { @apply text-ink-3; }
+  .wt-zone { @apply absolute top-[72%] hidden whitespace-nowrap border-t pt-1.5 text-center font-mono text-[10.5px] text-ink-3 sm:block; }
+  .wt-zone-us { left: calc(var(--l) - 4.5rem); width: 9rem; @apply border-white/40 text-ink-2; }
+  .wt-zone-them { left: 66%; right: -2rem; @apply border-dashed border-white/20; }
+  .wt-verdict { @apply absolute bottom-4 left-1/2 w-max max-w-[calc(100%+3rem)] text-pretty rounded-2xl border px-3 py-1 text-center text-[12px] sm:rounded-full sm:text-[13px]; }
+  .wt-verdict, .wt-verdict.on { transform: translateX(-50%); }
+  .wt-verdict.bad { @apply border-red-400/40 bg-red-400/10 text-red-200; }
+  .wt-verdict.ok { @apply border-green-400/40 bg-green-400/10 text-green-200; }
 
-  /* New in 0.6: five rows, each a numbered list of steps beside the scene that plays them
-     (newin06.js). The list says what is happening; the stage shows it. */
-  .rail-5 { @apply max-w-5xl sm:grid-cols-5; }
-  .fx-list { @apply mt-16 grid gap-20 sm:gap-24; }
-  .fx-row { @apply grid min-w-0 items-center lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-12; }
-  .fx-row:nth-child(even) { @apply lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]; }
-  .fx-row:nth-child(even) .fx-copy { @apply lg:order-2; }
-  /* On narrow screens the copy dissolves into the row so the order is heading, scene, steps:
-     a step and the scene playing it stay on screen together */
-  .fx-copy { @apply contents min-w-0 lg:flex lg:flex-col; }
-  .fx-copy > * { @apply order-1 lg:order-none; }
-  .fx-copy > .fx-steps, .fx-copy > .fx-play { @apply order-3 lg:order-none; }
-  .fx-row > .fx-stage { @apply order-2 mt-6 lg:order-none lg:mt-0; }
-  .fx-kicker { @apply flex items-center gap-3; }
-  .fx-ver { @apply rounded-md border border-white/15 bg-white/[0.06] px-1.5 py-px font-mono text-[11px] text-ink; }
-  .fx-title { @apply mt-4 text-balance text-2xl font-medium tracking-tight text-ink sm:text-3xl; }
-  .fx-lede { @apply mt-3 text-pretty text-[15px] leading-relaxed text-ink-2; }
-  .fx-lede code, .fx-steps code { @apply rounded bg-white/[0.07] px-1 text-[0.9em] text-ink; }
-  /* The steps: the current one is bright with a filling bar, done ones carry a check */
-  .fx-steps { @apply mt-5 grid gap-1 lg:mt-6; counter-reset: fx; }
-  .fx-steps li { counter-increment: fx; }
-  .fx-steps button { @apply relative flex w-full items-start gap-3 overflow-hidden rounded-lg px-2.5 py-2 text-left text-[13.5px] leading-snug text-ink-3 transition duration-300 hover:bg-white/[0.04] hover:text-ink-2; }
-  .fx-steps button::before { content: counter(fx); @apply mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full border border-white/15 font-mono text-[10px] text-ink-3 transition duration-300; }
-  .fx-steps button::after { content: ""; @apply absolute bottom-0 left-2.5 h-px bg-gradient-to-r from-white/30 to-white; width: calc((100% - 1.25rem) * var(--p, 0)); }
-  .fx-steps li.done button { @apply text-ink-2; }
-  .fx-steps li.done button::before { content: "\2713"; @apply border-green-300/50 text-green-300; }
-  .fx-steps li.on button { @apply bg-white/[0.05] text-ink; }
-  .fx-steps li.on button::before { @apply border-white bg-white text-night shadow-[0_0_12px_rgba(255,255,255,.6)]; }
-  .fx-play { @apply mt-4 inline-flex items-center gap-2 self-start justify-self-start rounded-lg border border-white/10 px-3 py-1.5 font-mono text-[11px] text-ink-3 transition hover:border-white/25 hover:text-ink; }
-  .fx-play::before { content: ""; @apply h-2 w-2 rounded-[2px] bg-current; }
-  .fx-play[aria-pressed="true"]::before { @apply rounded-none bg-transparent; border-left: 7px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; width: 0; height: 0; }
-  .fx-stage { @apply relative flex min-w-0 flex-col overflow-hidden !rounded-2xl; }
-  /* A band of light crosses the stage on every new step, so a change of step is visible */
-  .fx-stage::after { content: ""; @apply pointer-events-none absolute inset-0 z-10 opacity-0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.06) 48%, rgba(255, 255, 255, 0.1) 50%, transparent 65%) 0 0 / 250% 100% no-repeat; }
-  .fx-stage.sweep::after { animation: sweep 1.1s cubic-bezier(0.3, 0.6, 0.2, 1) both; }
+  /* Only people sign: the rule file, its lock, who reaches for it, and the seal */
+  .doc rect { fill: #0f0f12; stroke: rgba(255, 255, 255, 0.25); stroke-width: 1.2; }
+  .doc path { stroke: rgba(255, 255, 255, 0.18); stroke-width: 3; stroke-linecap: round; }
+  .doc text { fill: #a1a1a6; font-size: 11px; }
+  .lock rect, .lock path { fill: #0f0f12; stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.6; transition: stroke 0.3s; }
+  .lock path { fill: none; }
+  .lock.on rect, .lock.on path { stroke: #f87171; }
+  .lock.on { filter: drop-shadow(0 0 8px rgba(248, 113, 113, 0.7)); }
+  .who rect { fill: #111115; stroke: rgba(255, 255, 255, 0.3); }
+  .who text { fill: #ededef; }
+  .who { opacity: 0; transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s; }
+  .who.agent { transform: translateX(-30px); }
+  .who.agent.on { opacity: 1; transform: translateX(34px); }
+  .who.person { transform: translateX(30px); }
+  .who.person.on { opacity: 1; transform: translateX(-34px); }
+  .who.person rect { fill: #f4f4f5; stroke: #fff; }
+  .who.person text { fill: #050506; font-weight: 600; }
+  .seal circle { fill: rgba(134, 239, 172, 0.15); stroke: #86efac; stroke-width: 1.6; }
+  .seal path { fill: none; stroke: #86efac; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .seal.on { transform: none; animation: stamp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+  @keyframes stamp { from { transform: scale(1.8); opacity: 0; } }
 
-  /* Graphs shared by impact, contracts and the network */
-  .fx-graph { @apply block w-full; }
-  .fx-graph .fx-edge { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1.4; stroke-dasharray: 3 4; marker-end: url(#fx-arrow); transition: stroke 0.5s, opacity 0.5s; }
-  .fx-graph .fx-edge.on { stroke: rgba(255, 255, 255, 0.75); stroke-dasharray: none; marker-end: url(#fx-arrow-on); }
-  .fx-graph .fx-edge.warn { stroke: #fcd34d; stroke-dasharray: none; marker-end: url(#fx-arrow-warn); }
-  .fx-graph .fx-edge.bad { stroke: #f87171; stroke-dasharray: none; marker-end: url(#fx-arrow-bad); filter: drop-shadow(0 0 4px rgba(248, 113, 113, 0.7)); }
-  .fx-graph .fx-edge.ok { stroke: #86efac; stroke-dasharray: none; marker-end: url(#fx-arrow-ok); filter: drop-shadow(0 0 4px rgba(134, 239, 172, 0.6)); }
-  .fx-graph .fx-edge.hide { opacity: 0; }
-  .fx-graph .fx-edge.draw { stroke-dasharray: 400; animation: fx-draw 1.2s cubic-bezier(0.3, 0.6, 0.2, 1) both; }
-  .fx-graph .fx-node { transition: opacity 0.5s; }
-  .fx-graph .fx-node.hide { opacity: 0; }
-  .fx-graph .fx-node.dim { opacity: 0.35; }
-  .fx-graph .fx-node rect { fill: #111114; stroke: rgba(255, 255, 255, 0.2); stroke-width: 1.2; transition: stroke 0.4s, fill 0.4s, filter 0.4s; }
-  .fx-graph .fx-node text { fill: #a1a1a6; font: 500 10.5px "Geist Mono", ui-monospace, monospace; text-anchor: middle; transition: fill 0.4s; }
-  .fx-graph .fx-node text.sub { fill: #6b6b70; font-size: 8.5px; }
-  .fx-graph .fx-node.on rect { stroke: #fff; fill: #1a1a1e; filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.35)); }
-  .fx-graph .fx-node.on text:not(.sub) { fill: #fff; }
-  .fx-graph .fx-node.seen rect { stroke: rgba(255, 255, 255, 0.5); }
-  .fx-graph .fx-node.seen text:not(.sub) { fill: #d4d4d8; }
-  .fx-graph .fx-node.ok rect { stroke: #86efac; fill: rgba(134, 239, 172, 0.08); filter: drop-shadow(0 0 8px rgba(134, 239, 172, 0.45)); }
-  .fx-graph .fx-node.ok text:not(.sub) { fill: #86efac; }
-  .fx-graph .fx-node.warn rect { stroke: #fcd34d; fill: rgba(252, 211, 77, 0.08); filter: drop-shadow(0 0 8px rgba(252, 211, 77, 0.4)); }
-  .fx-graph .fx-node.warn text:not(.sub) { fill: #fde68a; }
-  .fx-graph .fx-node.bad rect { stroke: #f87171; fill: rgba(248, 113, 113, 0.1); filter: drop-shadow(0 0 10px rgba(248, 113, 113, 0.55)); }
-  .fx-graph .fx-node.bad text:not(.sub) { fill: #fca5a5; }
-  .fx-graph .fx-node.pulse rect { animation: fx-ring 1.4s ease-out infinite; }
-  .fx-graph .fx-elabel { fill: #a1a1a6; font: 500 9.5px "Geist Mono", ui-monospace, monospace; text-anchor: middle; opacity: 0; transition: opacity 0.5s; }
-  .fx-graph .fx-elabel.on { opacity: 1; }
-  .fx-graph .fx-elabel.bad { fill: #fca5a5; }
-  .fx-graph .fx-dot { fill: #fff; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.95)); }
-  .fx-graph .fx-dot.bad { fill: #f87171; filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.95)); }
-  .fx-graph .fx-dot.ok { fill: #86efac; filter: drop-shadow(0 0 6px rgba(134, 239, 172, 0.95)); }
+  /* Decided on the real file: the code, the proposed value, the scan */
+  .cf { @apply flex h-full flex-col p-4; }
+  .cf-file { @apply font-mono text-[11px] text-ink-3; }
+  .cf-code { @apply relative mt-2 overflow-hidden rounded-lg border border-white/[0.06] bg-black/40 py-1.5 font-mono text-[12px] leading-[1.95] text-ink-2; }
+  .cf-code > div { @apply flex whitespace-pre border-l-2 border-transparent pr-2 transition-colors duration-500; }
+  .cf-code i { @apply w-7 shrink-0 select-none pr-2 text-right not-italic text-ink-3/60; }
+  .cf-code .k { color: #8b8b93; }
+  .cf-hot.on { @apply border-red-400 bg-red-400/10; }
+  .cf-old.on { @apply text-ink-3 line-through decoration-red-400/70; }
+  .cf-new { @apply ml-2 inline-block rounded bg-white/[0.12] px-1 text-white; }
+  .cf-scan { @apply pointer-events-none absolute inset-y-0 left-0 w-16 opacity-0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent); }
+  .cf-scan.on { animation: scan 1.2s cubic-bezier(0.45, 0, 0.3, 1) both; }
+  @keyframes scan { from { opacity: 1; transform: translateX(-4rem); } to { opacity: 1; transform: translateX(26rem); } }
+  .cf-tags { @apply relative mt-auto flex min-h-[1.7rem] flex-wrap gap-2; }
+  .cf-tags .pill:not(.on) { @apply absolute; }
 
-  /* Anchors: the code, the card bound to one method, and what the agent received */
-  .an-body { @apply grid min-h-0 flex-1 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]; }
-  .an-code { @apply relative border-b border-white/[0.06] py-3 md:border-b-0 md:border-r; }
-  .an-ins { @apply max-h-0 overflow-hidden opacity-0 transition-all duration-700; }
-  .an-ins.on { @apply max-h-[2em] opacity-100; background: rgba(255, 255, 255, 0.04); }
-  .an-method { @apply relative transition-colors duration-500; }
-  .an-method.on > .sh-line { border-color: rgba(196, 181, 253, 0.7); background: rgba(196, 181, 253, 0.06); }
-  .an-method.stale > .sh-line { border-color: rgba(252, 211, 77, 0.8); background: rgba(252, 211, 77, 0.07); }
-  .an-new { @apply hidden rounded-sm bg-amber-300/15 text-amber-200; }
-  .an-field.changed .an-old { @apply hidden; }
-  .an-field.changed .an-new { @apply inline; animation: line-in 0.4s ease-out both; }
-  .an-agent { @apply pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 opacity-0 transition duration-500; }
-  .an-agent.on { @apply opacity-100; }
-  .an-card { @apply m-3 flex flex-col gap-2 rounded-xl border border-white/10 bg-night-3/80 p-3 font-sans text-[11.5px] opacity-0 transition duration-700; transform: translateX(14px); }
-  .an-card.on { @apply opacity-100; transform: none; border-color: rgba(196, 181, 253, 0.45); box-shadow: 0 0 30px -10px rgba(196, 181, 253, 0.5); }
-  .an-card.stale { border-color: rgba(252, 211, 77, 0.6); box-shadow: 0 0 30px -10px rgba(252, 211, 77, 0.5); }
-  .an-card.send { animation: card-flash 0.9s ease-out; }
-  .an-card-head { @apply flex items-center justify-between gap-2 font-mono text-[11px] text-ink; }
-  .an-meaning { @apply font-serif text-[15px] italic leading-snug text-ink; }
-  .an-facts { @apply grid grid-cols-[3.6rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 font-mono text-[10.5px]; }
-  .an-facts dt { @apply text-ink-3; }
-  .an-facts dd { @apply truncate text-ink-2; }
-  .an-facts dd span { @apply rounded-sm transition-colors duration-500; }
-  .an-facts dd span.flash { @apply bg-white/[0.14] text-ink; }
-  .an-note { @apply min-h-[1.3em] font-mono text-[10.5px] text-ink-3; }
-  .an-note.ok { @apply text-green-300; animation: line-in 0.4s ease-out both; }
-  .an-note.warn { @apply text-amber-200; animation: line-in 0.4s ease-out both; }
-  .an-ctx { @apply flex min-h-[2.2rem] items-center gap-3 border-t border-white/[0.06] px-3 font-mono text-[10.5px] text-ink-3; }
-  .an-ctx span:last-child { @apply truncate; }
-  .an-ctx.on span:last-child { @apply text-ink; animation: line-in 0.4s ease-out both; }
-  .sh-tag.warn { @apply border-amber-300/40 bg-amber-300/10 text-amber-200; }
+  /* Proof that holds up: hash-chained records */
+  .blk rect { fill: #0f0f12; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.2; transition: stroke 0.4s, fill 0.4s; }
+  .blk text { fill: #ededef; }
+  .viz[data-s="4"] .tamper rect { stroke: #f87171; fill: rgba(248, 113, 113, 0.12); animation: scene-shake 0.45s; transform-box: fill-box; }
+  .viz[data-s="4"] .draw.cut { stroke: #f87171; stroke-dasharray: 0.25 0.2; }
 
-  /* Change impact: the diff, the graph, and the five lines */
-  .im-diff { @apply grid gap-0.5 border-b border-white/[0.06] px-4 py-2.5 font-mono text-[11px]; }
-  .im-diff .bad { @apply text-red-300/90; }
-  .im-diff .ok { @apply text-green-300; }
-  .im-graph { @apply px-2 py-3; }
-  .im-lines { @apply grid gap-1 border-t border-white/[0.06] px-4 py-3 font-mono text-[10.5px] sm:text-[11px]; }
-  .im-lines li { @apply grid grid-cols-[5.6rem_minmax(0,1fr)] items-baseline gap-x-2 opacity-25 transition duration-500 sm:grid-cols-[5.6rem_minmax(0,1fr)_4.6rem]; }
-  .im-lines li b { @apply font-medium text-ink-3; }
-  .im-lines li span { @apply text-ink-2; }
-  .im-lines li em { @apply hidden text-right not-italic text-ink-3 sm:block; }
-  .im-lines li.on { @apply opacity-100; }
-  .im-lines li.now { @apply -mx-2 rounded-md bg-white/[0.05] px-2; }
-  .im-lines li.now b { @apply text-ink; }
-  .im-lines li.risk.on b, .im-lines li.risk.on span { @apply text-amber-200; }
+  /* Products */
+  .term { @apply flex h-full flex-col justify-center gap-1.5 px-5 font-mono text-[12px] text-ink-2 sm:text-[12.5px]; }
+  .term b { @apply font-normal text-ink-3; }
+  .term .ok { @apply text-green-300; }
+  .type { clip-path: inset(0 100% 0 0); }
+  .type.on { clip-path: inset(0 0 0 0); transition: clip-path 0.9s steps(26, end); }
+  .flow { fill: rgba(255, 255, 255, 0.025); stroke: rgba(255, 255, 255, 0.4); stroke-dasharray: 5 5; }
+  .flow-t { font-family: "Geist Mono", ui-monospace, monospace !important; font-size: 11px !important; text-anchor: start !important; fill: #ededef !important; }
+  .okpill { fill: rgba(134, 239, 172, 0.12); stroke: rgba(134, 239, 172, 0.5); }
+  .oktext { fill: #86efac !important; font-size: 11px !important; }
+  .sea { @apply flex h-full flex-col p-4; }
+  .sea-top { @apply flex min-h-[1.7rem] items-center justify-between gap-2 font-mono text-[11px] text-ink-3; }
+  .sea-bars { @apply mt-auto flex h-[70%] items-end gap-1.5; }
+  .sea-bars i { @apply block flex-1 origin-bottom scale-y-0 rounded-t bg-gradient-to-t from-white/10 to-white/50; height: var(--h); transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .sea-bars.on i { transform: scaleY(1); }
+  .sea-bars i.deny { @apply transition-[transform,background,box-shadow] duration-500; }
+  .viz[data-s="2"] .sea-bars i.deny { @apply from-red-400/30 to-red-400; box-shadow: 0 0 18px rgba(248, 113, 113, 0.5); }
+  .viz[data-s="2"] .sea-bars i:not(.deny) { @apply opacity-50; }
 
-  /* Flow contracts: the rule, the paths a request can take, and the witness */
-  .ct-rule { @apply overflow-x-auto border-b border-white/[0.06] px-4 py-3 font-mono text-[11px] leading-[1.75] text-ink-2 transition-colors duration-500; }
-  .ct-rule.on { background: rgba(196, 181, 253, 0.06); box-shadow: inset 2px 0 0 rgba(196, 181, 253, 0.7); }
-  .ct-graph { @apply px-2 py-3; }
-  .ct-track { fill: none; stroke: none; }
-  .ct-gate rect { rx: 20; }
-  .ct-witness { @apply grid gap-1 border-t border-white/[0.06] px-4 py-3 font-mono text-[10.5px] text-ink-2 sm:text-[11px]; }
-  .ct-witness li { @apply flex gap-3 opacity-0 transition duration-500; transform: translateX(-6px); transition-delay: calc(var(--i, 0) * 0.35s); }
-  .ct-witness li i { @apply w-[6.6rem] shrink-0 not-italic text-red-300/80; }
-  .ct-witness li b { @apply font-normal text-red-300; }
-  .ct-witness.on li { @apply opacity-100; transform: none; }
-  .sh-foot.bad { @apply text-red-300; }
-  .sh-foot.ok { @apply text-green-300; }
+  /* The building blocks, each with a small icon that keeps showing what it does */
+  .blocks { @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-5; }
+  .blocks li { @apply glass flex flex-col p-4 text-sm; }
+  .blocks b { @apply mt-3 font-medium text-ink; }
+  .blocks li > span:last-child { @apply mt-1 text-[13px] leading-snug text-ink-2; }
+  .ico { @apply grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-ink; }
+  .ico svg { @apply h-5 w-5; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .ico-lock .shackle { animation: shackle 3.2s ease-in-out infinite; }
+  @keyframes shackle { 0%, 60%, 100% { transform: none; } 70%, 90% { transform: translateY(-2px); } }
+  .ico-zone .z2 { transform-box: fill-box; transform-origin: center; animation: zone 3.2s ease-in-out infinite; }
+  @keyframes zone { 0%, 100% { transform: scale(0.7); opacity: 0.6; } 50% { transform: scale(1.1); opacity: 1; } }
+  .ico-brick .drop { animation: drop 3.2s cubic-bezier(0.5, 0, 0.3, 1.3) infinite; }
+  @keyframes drop { 0% { transform: translateY(-6px); opacity: 0; } 30%, 85% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+  .ico-pulse .beat { stroke-dasharray: 1; animation: beat 3.2s linear infinite; }
+  @keyframes beat { 0% { stroke-dashoffset: 1; } 50%, 100% { stroke-dashoffset: 0; } }
+  .ico-chain circle { animation: link 3.2s ease-in-out infinite; }
+  .ico-chain .c2 { animation-delay: 0.3s; }
+  .ico-chain .c3 { animation-delay: 0.6s; }
+  @keyframes link { 0%, 100% { fill: transparent; } 30%, 60% { fill: currentColor; } }
 
-  /* Session protection: six layers, the lease, the fenced folder, and the decisions */
-  .ss-layers { @apply grid grid-cols-6 gap-1 border-b border-white/[0.06] px-3 py-2.5 font-mono text-[9px] text-ink-3 sm:text-[10px]; }
-  .ss-layers li { @apply flex min-w-0 flex-col items-center gap-1.5 truncate transition-colors duration-300; }
-  .ss-layers li::before { content: ""; @apply h-1 w-full rounded-full bg-white/10 transition duration-500; }
-  .ss-layers li.done { @apply text-ink-2; }
-  .ss-layers li.done::before { @apply bg-green-300/60; }
-  .ss-layers li.on { @apply text-ink; }
-  .ss-layers li.on::before { @apply bg-white shadow-[0_0_10px_rgba(255,255,255,.8)]; }
-  .ss-body { @apply grid gap-3 p-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]; }
-  .ss-lease { @apply rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 opacity-30 transition duration-700; }
-  .ss-lease.on { @apply opacity-100; border-color: rgba(134, 239, 172, 0.35); }
-  .ss-lease dl { @apply mt-2 grid grid-cols-[4.8rem_minmax(0,1fr)] gap-y-0.5 font-mono text-[10.5px]; }
-  .ss-lease dt { @apply text-ink-3; }
-  .ss-lease dd { @apply truncate text-ink-2; }
-  .ss-stamp { @apply ml-1 rounded bg-green-400/15 px-1 normal-case tracking-normal text-green-300 opacity-0 transition duration-500; }
-  .ss-lease.on .ss-stamp { @apply opacity-100; }
-  .ss-tree { @apply relative grid content-start gap-0.5 font-mono text-[11px] text-ink-2; }
-  .ss-dir { @apply px-2 py-0.5 text-ink-3; }
-  .ss-file { @apply flex items-center gap-2 rounded-md px-2 py-0.5 pl-5 transition duration-500; }
-  .ss-file.bad { @apply bg-red-400/15 text-red-300; animation: scene-shake 0.45s ease-in-out; }
-  .ss-file.ask { @apply bg-amber-300/10 text-amber-200; }
-  .ss-file.ok { @apply bg-green-400/10 text-green-300; }
-  .ss-fence { @apply relative my-1 rounded-lg border border-dashed border-white/10 py-1 transition duration-700; }
-  .ss-fence.on { border-color: rgba(134, 239, 172, 0.55); background: rgba(134, 239, 172, 0.03); }
-  .ss-fence-label { @apply absolute -top-2 right-2 bg-night-2 px-1 text-[9px] uppercase tracking-[0.14em] text-ink-3 opacity-0 transition duration-500; }
-  .ss-fence.on .ss-fence-label { @apply text-green-300/80 opacity-100; }
-  .ss-worker { @apply mt-2 grid gap-1 rounded-lg border border-white/[0.08] bg-black/40 p-2 opacity-0 transition duration-500; }
-  .ss-worker code { @apply truncate text-[10px] text-ink-2; }
-  .ss-worker.on { @apply opacity-100; }
-  .ss-worker.bad { border-color: rgba(248, 113, 113, 0.5); }
-  .ss-log, .nw-log { @apply min-h-[7.4rem] border-t border-white/[0.06]; }
-  .res-log li.bad > i { @apply text-red-300; }
-  .res-log li.bad > span b, .res-log li.ok > span b, .res-log li.ask > span b { @apply font-medium; }
-  .res-log li.bad > span b { @apply text-red-300; }
-  .res-log li.ok > span b { @apply text-green-300; }
-  .res-log li.ask > span b { @apply text-amber-200; }
+  /* What's new · anchors: the code, two inserted lines, and the meaning card riding with the method */
+  .an-code { @apply absolute inset-0 overflow-hidden p-4 font-mono text-[12px] leading-[1.95] text-ink-2 sm:p-5 sm:text-[12.5px]; }
+  .an-code > div:not(.an-m), .an-lines > div { @apply flex whitespace-pre; }
+  .an-code i { @apply w-7 shrink-0 select-none pr-3 text-right not-italic text-ink-3/60; }
+  .an-code .n1 { display: none; }
+  .an[data-s="1"] .an-code .n0, .an[data-s="2"] .an-code .n0 { display: none; }
+  .an[data-s="1"] .an-code .n1, .an[data-s="2"] .an-code .n1 { display: block; }
+  .an-code .k { color: #8b8b93; }
+  .an-ins { max-height: 0; opacity: 0; overflow: hidden; transition: max-height 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.5s; }
+  .an-ins.on { max-height: 2em; opacity: 1; }
+  .an-ins span { @apply text-ink-3; }
+  .an-m { @apply relative my-1 flex flex-col gap-2 rounded-r-lg border-l-2 border-green-300/70 bg-green-300/[0.05] py-1 pr-2 transition-colors duration-500 sm:flex-row sm:items-center sm:gap-5; }
+  .an[data-s="2"] .an-m { @apply border-amber-300 bg-amber-300/[0.07]; }
+  .an-lines { @apply min-w-0 flex-1; }
+  .an-f { @apply relative inline-grid; }
+  .an-f > span { grid-area: 1 / 1; transition: opacity 0.4s, transform 0.4s; }
+  .an-new { @apply rounded-sm bg-amber-300/20 text-amber-100 opacity-0; transform: translateY(-6px); }
+  .an[data-s="2"] .an-old { opacity: 0; transform: translateY(6px); }
+  .an[data-s="2"] .an-new { opacity: 1; transform: none; }
+  .an-card { @apply relative ml-7 grid w-max max-w-[15rem] gap-1 rounded-xl border border-white/15 bg-night-3/90 p-3 font-sans shadow-2xl sm:ml-0; }
+  .an-card::before { content: ""; @apply absolute -left-5 top-1/2 hidden h-px w-5 bg-green-300/60 sm:block; }
+  .an[data-s="2"] .an-card { @apply border-amber-300/50; }
+  .an[data-s="2"] .an-card::before { @apply bg-amber-300/70; }
+  .an-k { @apply font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3; }
+  .an-v { @apply whitespace-normal text-[13px] leading-snug text-ink; }
+  .an-card .pill { @apply mt-1 justify-self-start; }
+  .an-card .pill:not(.on) { @apply absolute; }
 
-  /* Agent network: the signed graph, the join gate, and the run's counters */
-  .nw-graph { @apply px-2 pt-3; }
-  .nw-graph .nw-bad { opacity: 0; }
-  .nw-graph .nw-bad.bad { opacity: 1; stroke-dasharray: 4 4; }
-  .nw-join rect { fill: #111114; stroke: rgba(255, 255, 255, 0.3); stroke-width: 1.2; transition: stroke 0.4s, fill 0.4s; }
-  .nw-join text { fill: #a1a1a6; font: 500 9px "Geist Mono", ui-monospace, monospace; text-anchor: middle; }
-  .nw-join.open rect { stroke: #86efac; fill: rgba(134, 239, 172, 0.12); }
-  .nw-join.open text { fill: #86efac; }
-  .nw-meter { @apply flex flex-wrap gap-x-5 gap-y-1 px-4 pb-3 font-mono text-[10.5px] text-ink-3; }
-  .nw-meter b { @apply font-normal tabular-nums text-ink; }
+  /* What's new · sessions: the lease fence, files, and the agent moving */
+  .ss-fence { @apply absolute left-[5%] top-[20%] h-[64%] w-[50%] rounded-xl border border-dashed border-green-300/50 bg-green-300/[0.03] transition duration-500; }
+  .ss-fence.on { @apply border-solid border-red-400 bg-red-400/[0.06]; box-shadow: 0 0 24px rgba(248, 113, 113, 0.3); animation: scene-shake 0.45s; }
+  .viz[data-s="3"] .ss-fence { @apply border-white/20 bg-transparent; }
+  .ss-label { @apply absolute -top-2.5 left-3 whitespace-nowrap rounded bg-night-2 px-1.5 font-mono text-[10.5px] text-green-200; }
+  .viz[data-s="3"] .ss-label { @apply text-ink-3; }
+  .ss-time { @apply absolute bottom-0 left-0 h-0.5 w-full origin-left rounded bg-green-300/70; }
+  .ss-time.on { animation: lease 1.6s linear both; }
+  @keyframes lease { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  .ss-file { @apply absolute rounded-md border border-white/10 bg-night-3 px-2 py-1 font-mono text-[10.5px] text-ink-2; }
+  .ss-file.out { @apply border-white/15; }
+  .ss-agent { @apply absolute flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-semibold text-night shadow-lg; left: 30%; top: 33%; transition: left 1s cubic-bezier(0.45, 0, 0.3, 1), top 1s cubic-bezier(0.45, 0, 0.3, 1), opacity 0.4s; }
+  .ss-agent i { @apply h-1.5 w-1.5 rounded-full bg-green-500; }
+  .viz[data-s="1"] .ss-agent, .viz[data-s="2"] .ss-agent { left: 48%; top: 46%; }
+  .viz[data-s="2"] .ss-agent i { @apply bg-red-500; }
+  .viz[data-s="3"] .ss-agent { @apply opacity-30; left: 30%; top: 33%; }
+  .ss-say { @apply absolute bottom-3 left-1/2; }
+  .ss-say, .ss-say.on { transform: translateX(-50%); }
 
-  @keyframes fx-draw { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
-  @keyframes fx-ring { 0% { filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0.9)); } 70% { filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0)); } 100% { filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0)); } }
+  .viz[data-s="3"] .unlock rect { stroke: #f87171; fill: rgba(248, 113, 113, 0.1); filter: drop-shadow(0 0 10px rgba(248, 113, 113, 0.4)); }
+  .viz[data-s="3"] .unlock text { fill: #fecaca; }
+  .ripple { fill: none; stroke: rgba(255, 255, 255, 0.4); transform-box: fill-box; transform-origin: center; opacity: 0; }
+  .ripple.on { animation: ripple 1.8s ease-out infinite; }
+  @keyframes ripple { from { transform: scale(1); opacity: 0.7; } to { transform: scale(3); opacity: 0; } }
 
   /* Sections fade up the first time they scroll into view (app.js adds .seen) */
   .reveal { opacity: 0; transform: translateY(18px); transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1); }
@@ -531,8 +349,3 @@
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   .reveal { opacity: 1; transform: none; }
 }
-
-/* Layers rise to their depth and fade in as one value each, so they can be animated */
-@property --z { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --o { syntax: "<number>"; inherits: false; initial-value: 1; }
-@property --lift { syntax: "<length>"; inherits: false; initial-value: 0px; }

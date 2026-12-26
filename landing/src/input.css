@@ -55,7 +55,8 @@
 }
 .navbar { height: var(--header); justify-content: space-between; position: relative }
 .brand { gap: 10px; color: #f5f5f6; font-size: 19px; font-weight: 600; letter-spacing: -.045em }
-.brand img { filter: grayscale(1) }
+.brand img { transition: transform .35s ease }
+.brand:hover img { transform: perspective(160px) rotateY(-22deg) translateZ(8px) }
 .navigation, .nav-actions { font-size: 14px; font-weight: 500; letter-spacing: -.015em }
 .navigation { gap: clamp(17px, 2.05vw, 34px); color: #b4b4b8 }
 .navigation a { gap: 4px }
@@ -69,86 +70,109 @@
 #menu, .navigation .mobile-link { display: none }
 
 
-/* The copy scrolls past the camera on the same plane as the viewer. */
-#main { position: relative; isolation: isolate }
+/* The camera is shared. Controls follow their solid faces in each section. */
+#main { position: relative; isolation: isolate; overflow: clip }
 #world { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none }
 .chapter {
   --frame: calc(100svh - var(--header));
   position: relative; min-height: var(--frame); display: grid; grid-template-columns: 46% 51%; gap: 3%;
   align-items: center;
 }
-.copy {
-  min-width: 0; position: relative; padding: clamp(50px,7vh,90px) 0;
-  transform-origin: left center;
-}
+.copy { min-width: 0; position: relative; padding: clamp(50px,7vh,90px) 0; transform-origin: left center }
 .chapter + .chapter .copy { border-top: 1px solid var(--line) }
 .viewer {
-  position: fixed; top: var(--header); right: var(--gutter); visibility: hidden;
-  width: calc((100% - 2 * var(--gutter)) * .51);
+  position: sticky; top: var(--header); align-self: start;
   height: var(--frame); user-select: none; min-width: 0;
 }
-.viewer.active { visibility: visible }
-.object { position: absolute; inset: 4% -6% 13%; cursor: grab; touch-action: pan-y }
-.object:active { cursor: grabbing }
-.object:focus-visible { border-radius: 16px; outline-color: #ffffff44 }
+.object { position: absolute; inset: 0 0 58px; cursor: grab; touch-action: pan-y }
+.object:active, .object:active .part { cursor: grabbing }
+.part {
+  position: absolute; top: 0; left: 0; margin: 0; display: grid; place-items: center; border-radius: 18px;
+  color: #e5e5e7; font-size: clamp(12px,1vw,15px); font-weight: 500; line-height: 1.25;
+  transition: color .2s; outline-offset: 0; cursor: pointer; letter-spacing: -.015em;
+}
+.part span {
+  position: absolute; top: calc(50% + var(--label,0px)); left: 50%; transform: translateX(-50%);
+  white-space: nowrap; padding: 4px 5px; border-radius: 7px; text-shadow: 0 1px 4px #000, 0 0 8px #000;
+  transition: background .18s, color .18s, box-shadow .18s;
+}
+.part:hover, .part:focus-visible { color: #fff }
+.part:is(:hover,:focus-visible) span { background: #222225; box-shadow: 0 0 0 1px #ffffff42 }
+.part[aria-pressed="true"] span { color: white }
+.part[data-agent]:is(:hover,:focus-visible) span::before { content: "Set up " }
+.part[data-agent] span::after, .layer span::after { content: "↗"; color: #aaaab0; margin-left: .35em; font-size: .91em }
+.layer span { top: 50%; transform: translate(-50%,-50%) }
+.core span, .layer span, .screen span {
+  font-weight: 500; background: linear-gradient(#222225,#101011); border: 1px solid #ffffff38;
+  box-shadow: 0 3px 0 #060607, 0 4px 0 #ffffff2a, 0 6px 20px #0009; padding: 8px 14px;
+}
+.core span::before { content: "+"; margin-right: .5em }
+.core[aria-expanded="true"] span::before { content: "−" }
+.screen span { opacity: 0; transition: opacity .18s; top: 40%; pointer-events: none }
+.screen:is(:hover,:focus-visible) span { opacity: 1 }
+.screen:focus-visible { outline: none }
+.screen:focus-visible span { outline: 2px solid white }
+#new .part:first-child span { top: auto; bottom: calc(50% + var(--label)) }
+#new .part span { max-width: 12em; white-space: normal; width: max-content }
 .controls {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: clamp(18px, 5svh, 65px);
-  display: flex; gap: 8px; align-items: center; white-space: nowrap;
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; display: flex;
+  gap: 8px; align-items: center; white-space: nowrap;
 }
 .controls .icon { width: 16px; height: 16px }
 .controls button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  border-radius: 8px; background: #0f0f11dc; color: #d4d4d8; border: 1px solid #ffffff26;
-  font-size: 12px; font-weight: 500; min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border-radius: 50%; color: #d4d4d8; background: #111113; border: 1px solid #ffffff29;
+  box-shadow: inset 0 1px 1px #ffffff10, 0 2px 0 #000, 0 3px 0 #ffffff1a;
+  font-size: 12px; font-weight: 500; min-height: 36px; width: 36px;
 }
-.controls button:hover, .controls .action[aria-pressed=true] { border-color: #ffffff57; background: #232327; color: white }
-.controls .action { padding: 0 12px }
-.controls .icon-btn { width: 36px }
+.controls button:hover { border-color: #ffffff57; background: #232327; color: white }
 .motion:not(.paused) .play, .motion.paused .pause { display: none }
-.controls .motion.paused { width: auto; padding-inline: 10px; gap: 6px; background: #eeeef0; color: #101014 }
+.controls .motion.paused { width: auto; padding-inline: 10px; gap: 6px; background: #eeeef0; color: #101014; border-radius: 30px }
 .motion.paused::after { content: "Play" }
 .hint { display: inline-flex; align-items: center; gap: 8px; padding-right: 9px; color: #b7b7bd; font-size: 12px }
+.navigation [aria-current] { color: white }
+
+/* The first view spans the entire board. */
+.hero { display: flex; flex-direction: column; gap: 0 }
+.hero .copy { padding: clamp(35px,5.2svh,80px) 20px 0; text-align: center; transform-origin: center bottom }
+.hero .viewer { position: relative; top: auto; width: 100%; height: auto; flex: 1; min-height: 340px }
+.hero .controls { left: auto; right: var(--gutter); transform: none; bottom: 24px }
+.hero .controls .hint::before { content: "Choose an agent for setup"; margin-right: 12px }
+.hero:has(.core[aria-expanded="true"]) .hint::before { content: "Choose a layer" }
 .scroll-cue {
   display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px;
-  position: absolute; left: 0; bottom: clamp(18px, 5svh, 65px); height: 36px;
+  position: absolute; left: var(--gutter); bottom: 24px; height: 36px; z-index: 1;
 }
 .scroll-cue:hover { color: white }
 .scroll-cue .icon { width: 16px; height: 16px }
-.navigation [aria-current] { color: white }
-.hero .copy { padding: 76px 0 106px }
 .release-link {
-  display: inline-flex; align-items: center; gap: 11px;
-  color: #bcbcc0; font-size: 13px; font-weight: 450; letter-spacing: -.015em;
-  border-radius: 50px; border: 1px solid #ffffff23; padding: 6px 11px 6px 14px; background: #ffffff08;
+  display: inline-flex; align-items: center; gap: 11px; color: #c2c2c7;
+  font-size: 13px; font-weight: 450; letter-spacing: -.015em;
+  border-radius: 50px; border: 1px solid #ffffff23; padding: 6px 11px 6px 14px;
+  background: linear-gradient(#1b1b1d,#0b0b0c); box-shadow: 0 2px 8px #000b;
 }
 .release-link span { @apply font-mono; padding-right: 11px; border-right: 1px solid #ffffff29; color: var(--ink); font-size: 12px; line-height: 1.2 }
 .release-link .icon { width: 14px; height: 14px; transition: transform .2s }
 .release-link:hover { color: white; border-color: #ffffff42 }
 .release-link:hover .icon { transform: translateX(2px) }
 h1 {
-  font-size: clamp(50px, 5.15vw, 82px);
-  font-weight: 550; letter-spacing: -.065em; line-height: 1.035;
-  margin: 28px 0 0 -.05em; color: #f7f7f8;
+  font-size: clamp(48px,5.1vw,82px); font-weight: 560; letter-spacing: -.064em; line-height: 1.08;
+  margin-top: 20px; color: #fafafa; text-wrap: balance;
 }
 h1 span {
   display: inline-block; padding: 0 .08em .12em .05em; margin-left: -.05em;
-  color: transparent; background: linear-gradient(170deg, #f5f5f6 5%, #b9b9be 90%); background-clip: text;
+  color: transparent; background: linear-gradient(175deg,#fcfcfe 7%,#a1a1a7 92%); background-clip: text;
 }
-.hero .copy > p:not(.selection) { font-size: clamp(17px, 1.32vw, 20px); line-height: 1.6; letter-spacing: -.014em; color: #adadb2; max-width: 26em; margin-top: 16px; text-wrap: balance }
-.hero-actions { display: flex; gap: 13px; margin-top: 34px }
+.hero .copy > p { font-size: clamp(17px, 1.32vw, 20px); line-height: 1.55; letter-spacing: -.014em; color: #b5b5bc; max-width: 34em; margin: 9px auto 0; text-wrap: balance }
+.hero-actions { display: flex; gap: 13px; justify-content: center; margin-top: 25px }
 .hero-actions .btn-ghost .icon { width: 16px; height: 16px }
-
-.agents { display: flex; align-items: center; gap: clamp(13px, 1.55vw, 25px); margin-top: 38px; flex-wrap: wrap }
-.agents button {
-  display: inline-flex; align-items: center; gap: 7px; font-weight: 500; font-size: 14px;
-  padding-block: 5px; color: #aaaab1; letter-spacing: -.022em;
-}
-.agents svg { width: 22px; height: 22px; transition: transform .25s }
-.agents button:hover, .agents button[aria-pressed=true] { color: white }
-.agents button:hover svg { transform: translateY(-3px) }
-.selection { position: absolute; margin-top: 8px; font-size: 13px; color: #bbbbc2 }
-.hero .copy { transform-style: preserve-3d }
-.hero .btn-light:hover, .hero .btn-ghost:hover { transform: perspective(540px) translateZ(10px) rotateX(-6deg) }
+.agents { display: none }
+.selection { color: var(--ink); font-size: 16px }
+.selection:not(:empty) { margin-top: 16px }
+.btn-light { background: linear-gradient(#fff,#e0e0e3); box-shadow: 0 2px #949497, 0 6px 14px #0006 }
+.btn-ghost { background: linear-gradient(#1d1d20,#101013); box-shadow: 0 2px #39393e, 0 6px 14px #0005 }
+.btn-light:hover, .btn-ghost:hover { transform: perspective(540px) translateZ(5px) rotateX(-4deg) translateY(-1px) }
+.btn-light:active, .btn-ghost:active { transform: translateY(2px); box-shadow: none }
 .allowed { --signal: #80e4a5 }
 .denied { --signal: #fa8282 }
 .decision .icon { border: 1.5px solid var(--signal); border-radius: 50%; stroke-width: 2.4; width: 15px; height: 15px }
@@ -183,9 +207,15 @@ h3 { font-size: clamp(20px, 1.65vw, 25px); font-weight: 540; letter-spacing: -.0
 .copy > .panel, .choices { transform: perspective(1200px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)); transition: transform .28s ease-out }
 .still .copy > .panel, .still .choices { transform: none }
 .example .panel-head { background: #ffffff03 }
-.choices { margin-top: 32px }
+.choices {
+  margin-top: 32px; padding-inline: clamp(15px,2vw,30px); border-radius: 18px;
+  background: linear-gradient(130deg,#151518 0%,#0a0a0c 68%); border: 1px solid #ffffff26;
+}
+.choices, .copy > .panel {
+  box-shadow: inset 0 1px 0 #ffffff0d, 0 2px #18181b, 0 3px #39393d, 0 7px #0c0c0d, 0 8px #29292e, 0 12px 32px #0008;
+}
 .choices details, .extra, .resource { border-top: 1px solid var(--line) }
-.choices details:last-child { border-bottom: 1px solid var(--line) }
+.choices details:first-child { border-top: none }
 .choices summary, .extra > summary { font-size: clamp(18px,1.52vw,23px); line-height: 1.4; color: #b0b0b7 }
 .choices summary:hover, .extra > summary:hover, details[open] > summary { color: white }
 .choices small { @apply font-mono; margin-right: 20px; font-size: 12px; letter-spacing: 0; color: #a5a5ab }
@@ -201,7 +231,7 @@ details[open] > summary::after { content: "−" }
 .more a { margin: 12px 12px 0 0; font-size: 14px }
 .more a:hover, .install-note a:hover { text-decoration: underline }
 
-.extra { border-top: none }
+.extra { border-top: none; margin-top: 12px }
 .more { padding-left: 15px; border-left: 1px solid var(--line) }
 .more summary { padding-block: 10px }
 #release-meta { margin: 14px 0 24px; font-size: 15px }
@@ -230,7 +260,7 @@ footer { position: relative; z-index: 1; background: var(--night); border-top: 1
 @keyframes enter { from { opacity: 0; transform: perspective(950px) translateZ(-70px) rotateX(-8deg) translateY(15px) } to { opacity: 1; transform: none } }
 @keyframes scroll-nudge { 0%,100% { transform: translateY(-3px) } 55% { transform: translateY(4px) } }
 @media (prefers-reduced-motion: no-preference) {
-  .hero .copy > :not(.selection), .decision, details[open] > :not(summary) { animation: enter .53s ease-out backwards }
+.hero .copy > *, .decision, details[open] > :not(summary) { animation: enter .53s ease-out backwards }
   .hero h1 { animation-delay: .09s !important }
   .hero .copy > p { animation-delay: .16s !important }
   .hero .hero-actions { animation-delay: .23s !important }
@@ -248,14 +278,19 @@ footer { position: relative; z-index: 1; background: var(--night); border-top: 1
   .install-head { padding: 12px 10px }
   #os-tabs button { padding-inline: 9px }
   .install .btn-light { font-size: 13px; padding-inline: 12px }
-  .agents { gap: 12px }
-  .agents button { font-size: 13px; gap: 5px }
-  .agents svg { width: 18px; height: 18px }
 }
 @media (max-height: 820px) {
   :root { --header: 70px }
-  .hero .copy { padding-block: 46px 86px }
-  .controls, .scroll-cue { bottom: 18px }
+  .hero .copy { padding-top: 24px }
+  .hero .controls, .scroll-cue { bottom: 15px }
+  h1 { font-size: clamp(48px,4.85vw,68px); margin-top: 15px }
+  .hero-actions { margin-top: 19px }
+}
+@media (max-height: 730px) and (min-width: 801px) {
+  .hero .copy { padding-top: 17px }
+  .hero .copy > p { max-width: 52em; font-size: 16px }
+  .hero-actions { margin-top: 16px }
+  .hero .btn-light, .hero .btn-ghost { min-height: 42px }
 }
 @media (max-width: 1040px) {
   :root { --header: 68px }
@@ -270,28 +305,30 @@ footer { position: relative; z-index: 1; background: var(--night); border-top: 1
   .github-link { display: none }
   .hero-actions :is(.btn-light,.btn-ghost) { font-size: 14px; padding: 0 16px; gap: 8px }
 
-  .agents { max-width: 340px; gap: 6px 16px }
-  .agents button { min-width: 122px }
   .chapter { grid-template-columns: 47% 50% }
   h1 { font-size: 5.64vw }
   .panel-head, .install .panel-head { padding-inline: 14px; font-size: 13px }
   .install-head { justify-content: center }
 }
 @media (max-width: 800px), (max-height: 540px) {
-  .chapter, .hero { display: block; min-height: 0 }
+  .chapter { display: block; min-height: 0 }
   .chapter + .chapter { border-top: 1px solid var(--line) }
   .chapter + .chapter .copy { border-top: 0 }
   .chapter .copy { padding: 56px 0; max-width: 600px; margin: auto }
-  .hero .copy { text-align: center; padding: 56px 0 0 }
+  .hero .copy { padding: 48px 14px 0 }
   h1 { font-size: clamp(43px, 9.6vw, 64px); margin-top: 23px }
-  .hero .copy > p:not(.selection) { max-width: 450px; margin: 12px auto 0; font-size: 17px }
+  .hero .copy > p { max-width: 450px; margin: 12px auto 0; font-size: 17px }
   .hero-actions { justify-content: center; margin-top: 26px }
-  .agents { margin: 21px auto 0; max-width: none; justify-content: center }
-  .agents button { min-width: 0 }
-  .selection { width: 100% }
-  .viewer { position: relative; inset: auto; visibility: visible; width: 100%; height: clamp(320px, 86vw, 505px); margin: 10px auto 18px }
-  .hero .viewer { margin-top: 16px }
-  .object { inset: 0 -4% 14% }
+
+  .viewer { position: relative; inset: auto; width: 100%; height: clamp(365px, 86vw, 505px); margin: 22px auto 18px }
+  .hero .viewer { height: clamp(343px,85vw,515px); min-height: 0; margin-top: 10px }
+  .hero .controls { right: auto; left: 50%; transform: translateX(-50%); bottom: 2px }
+  .hero .controls .hint::before { margin-right: 3px }
+  .part { font-size: 12px }
+  #new .part span { width: 7em }
+  .layer span { padding: 6px }
+  .core span { padding: 7px 10px }
+  .object { inset: 0 0 58px }
   .controls { bottom: 2px }
   .scroll-cue { display: none }
   .footer-bar { align-items: flex-start; flex-direction: column }
@@ -308,27 +345,26 @@ footer { position: relative; z-index: 1; background: var(--night); border-top: 1
   .nav-actions .btn-light svg { display: none }
   .brand { font-size: 16px }
   .hero .copy { padding-top: 34px }
-  .hero .copy > p:not(.selection) { font-size: 16px; line-height: 1.55; max-width: 23em }
+  .hero .copy > p { font-size: 16px; line-height: 1.55; max-width: 23em }
   .hero-actions { gap: 10px }
   .hero-actions :is(.btn-light,.btn-ghost) { min-height: 45px; padding: 0 14px; font-size: 14px }
   .release-link { font-size: 12px }
 
-  .agents { gap: 7px 14px }
-  .agents button { font-size: 12px }
-  .agents svg { width: 17px; height: 17px }
   .hint { font-size: 11px; gap: 5px; padding-right: 2px }
   .controls { gap: 6px }
-  .controls .action { padding: 0 9px }
+  .viewer { height: 382px }
+  #new .part span { width: 6.3em; padding: 3px }
   .controls .icon { width: 15px; height: 15px }
   .decision code { font-size: 12px }
   .edits { padding-inline: 10px }
   #feedback-form { padding: 16px }
 }
 @media (max-width: 420px) {
-  .still .hint { display: none }
-  .agents { gap: 6px 12px }
-  .agents button { font-size: 0; gap: 0; padding: 4px }
-  .agents svg { width: 22px; height: 22px }
+  .part { font-size: 11px }
+  .layer span::after { display: none }
+}
+@media (max-width: 800px), (hover: none) {
+  .part[data-agent]:is(:hover,:focus-visible) span::before { content: none }
 }
 @media (max-width: 375px) {
   .brand { font-size: 14px; gap: 4px }
@@ -337,8 +373,11 @@ footer { position: relative; z-index: 1; background: var(--night); border-top: 1
   h1 { font-size: 10.8vw }
   .hero-actions :is(.btn-light,.btn-ghost) { padding: 0 10px; gap: 5px; font-size: 13px }
 
-  .hint .icon, .action .icon { display: none }
+  .hint .icon { display: none }
+  .hero .controls .hint::before { display: none }
+  .layer span { padding: 5px 3px }
 }
 @media (max-width: 350px) {
-  .nav-actions .btn-light, .hint { display: none }
+  .nav-actions .btn-light { display: none }
+  .part { font-size: 10px }
 }

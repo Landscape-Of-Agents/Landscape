@@ -14,19 +14,26 @@
   const profile = document.querySelector("#profile");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const compact = matchMedia("(max-width: 800px), (max-height: 540px)");
-  const fox = document.querySelector(".brand img");
-  const actions = ["Explode stack", "Switch edit", "Next product", "Next feature", "Next check", "Switch agent"];
-  const names = ["Agent connections", "Policy gate", "Platform views", "Feature network", "Trust vault", "Setup terminal"];
-  const viewers = chapters.map((chapter, index) => {
+  const logo = document.querySelector(".brand img");
+  const collections = chapters.map(chapter => [...chapter.querySelectorAll(".choices > details")]);
+  const systems = [...document.querySelectorAll("#os-tabs button")];
+  const names = ["Choose an agent for setup", "Test an edit", "Select a product", "Explore a feature", "Inspect a check", "Choose an operating system"];
+  const options = [
+    agents.map(a => a.textContent.trim()),
+    edits.map(e => e.textContent.trim()),
+    ["Crane CLI", "VS Code", "DataSea"],
+    collections[3].map(detail => detail.querySelector("summary").lastChild.textContent.trim()),
+    ["Signatures", "File checks", "Evidence"],
+    systems.map(tab => tab.textContent.trim()),
+  ];
+  const viewers = names.map(name => {
     const view = document.querySelector("#viewer").content.firstElementChild.cloneNode(true);
-    view.querySelector(".object").setAttribute("aria-label", names[index] + ". " + actions[index]);
-    view.querySelector(".action span").textContent = actions[index];
+    view.querySelector(".object").setAttribute("aria-label", name);
     return view;
   });
-  const collections = chapters.map(chapter => [...chapter.querySelectorAll(".choices > details")]);
-  const selected = chapters.map(() => 0);
+  const selected = [-1,0,0,0,0,systems.findIndex(tab => tab.getAttribute("aria-selected")==="true")];
   const triggered = chapters.map(() => -10);
-  let agent = -1, spread = 0, expanded = false;
+  let spread = 0, expanded = false;
   let time = 0, last = 0, paused = reduced.matches, frame = 0;
   let width, height, ratio, yaw, pitch, cs, sn, cp, sp;
   let turn = 0, tilt = 0, wantedTurn = 0, wantedTilt = 0;
@@ -208,48 +215,122 @@
     ctx.restore();
   }
 
-  const targets = [];
+  // Each visible part has a native control. The canvas and the controls use
+  // the same projected coordinates, even while the user turns the board.
+  function control(view, name, button = document.createElement("button")) {
+    button.type = "button";
+    button.className = "part";
+    const caption = document.createElement("span");
+    caption.textContent = name;
+    button.replaceChildren(caption);
+    view.querySelector(".object").append(button);
+    return button;
+  }
+  const parts = options.map((labels,i) => labels.map((label,j) =>
+    control(viewers[i], label, i===0 ? agents[j] : undefined)
+  ));
+  const core = control(viewers[0], "Explore layers");
+  core.classList.add("core");
+  const layers = ["Evidence","Signed rules","Context"].map(name => control(viewers[0],name));
+  for (const layer of layers) layer.classList.add("layer");
+  const display = control(viewers[5],"Copy setup commands");
+  display.classList.add("screen");
+  const shield = control(viewers[1],"Try the other edit");
+  const lock = control(viewers[4],"Inspect next check");
+  shield.classList.add("screen");
+  lock.classList.add("screen");
+  const panels = parts[2].map(button=>{
+    const panel = control(viewers[2],button.textContent);
+    panel.classList.add("screen");
+    // The equivalent keys are already in the tab order.
+    panel.tabIndex = -1;
+    panel.addEventListener("click",()=>button.click());
+    return panel;
+  });
+  document.querySelector(".agents").remove();
+
+  let scale, originX, originY;
+  const lit = button => button.matches(":hover,:focus-visible");
+  function pin(button, u, v, w, h, captionOffset, skew = 0) {
+    const x = originX + u*scale, y = originY + v*scale;
+    const width = Math.max(44, w*scale), height = Math.max(44, h*scale);
+    const style = button.style;
+    style.width = width+"px";
+    style.height = height+"px";
+    style.transform = "translate3d("+(x-width/2)+"px,"+(y-height/2)+"px,0)"+(skew?" skewY("+Math.atan(skew)+"rad)":"");
+    if(captionOffset != null) style.setProperty("--label",captionOffset*scale+"px");
+  }
+  // Position controls in rows on the actual board. Keep the orbit limited
+  // so a labelled part cannot swing behind another one.
+  function onBoard(u, v, angle = 0) {
+    const c = Math.cos(yaw-angle), s = Math.sin(yaw-angle);
+    const z = v/sp;
+    return [c*u+s*z, c*z-s*u];
+  }
+
   function chip(index,x,z,hot) {
-    if (spread>.97) return;
     ctx.save();
     ctx.globalAlpha*=1-spread;
+    const button = parts[0][index];
     const y = 30 + 5*Math.sin(time*2.1+index) + (hot?14:0);
     const [u,v] = project(x,y,z);
-    targets.push({x:u,y:v,id:index});
+    pin(button,u,project(x,0,z)[1]+4,148,144,44);
     horizontal(x,0,z,() => glow(0,0,124,"#000000",1));
-    slab(x,7,z,99,99,7,16);
-    slab(x,y-7,z,88,88,5,13,"metal");
-    slab(x,y,z,97,97,10,15,"graphite",() => {
-      rect(-44,-44,88,88,12,null,hot?white:"#ffffff33",1.4);
-      ctx.rotate(-.44);
+    slab(x,7,z,105,105,7,16);
+    slab(x,y-7,z,94,94,5,13,"metal");
+    slab(x,y,z,104,104,10,15,"graphite",() => {
+      rect(-47,-47,94,94,12,hot?"#ffffff18":null,hot?white:"#ffffff33",1.4);
+      ctx.rotate(-.6);
       mark(index);
     });
-    if (hot) glow(...project(x,y,z),93,white,.19);
+    if (hot) glow(u,v,93,white,.22);
     ctx.restore();
   }
+  function emblem(size) {
+    if(!logo.naturalWidth) return;
+    ctx.save();
+    ctx.rotate(-.64);
+    ctx.shadowColor="#000";
+    ctx.shadowOffsetY=3;
+    ctx.shadowBlur=4;
+    ctx.drawImage(logo,-size/2,-size/2,size,size);
+    ctx.restore();
+  }
+
   function processor() {
-    const ports = [[-314,0],[0,-314],[0,314],[314,0]];
-    const gap = 34 + spread*56 + Math.sin(time*1.95)*8;
+    const narrow = compact.matches;
+    const outer = narrow ? 269 : 469;
+    const inner = narrow ? 247 : 294;
+    const offset = narrow ? 115 : 86;
+    const angle = turn*.1+Math.sin(time*.8)*.023;
+    const ports = [[-outer,-offset],[ -inner,offset],[inner,offset],[outer,-offset]];
+    const gap = 34 + spread*44 + Math.sin(time*1.95)*6;
     const rise = 1-ease(time/.95);
-    const lid = 79+2*gap+rise*132+spread*30;
-    const order = ports.map(([x,z],i) => ({x,z,i,depth:x*sn+z*cs})).sort((a,b)=>a.depth-b.depth);
+    const lid = 79+2*gap+rise*104+spread*18;
+    const order = ports.map(([u,v],i) => {
+      const [x,z] = onBoard(u,v,angle);
+      return {x,z,i,depth:x*sn+z*cs};
+    });
     ctx.save();
     ctx.globalAlpha*=1-spread;
     for (const {x,z,i} of order) {
-      const color = i===3 ? red : i===2 ? green : white;
-      horizontal(0,2,0,() => {
-        ctx.rotate(Math.atan2(z,x));
-        for (let j=-3; j<=3; j++) {
-          const v = j*10;
-          line([[105,v*1.7],[172,v*1.7],[202,v],[300,v]], "#ffffff54", 1.2);
-        }
-      });
-      const track = [.36,.61,.86].map(f=>project(x*f,8,z*f));
-      if (i<2) track.reverse();
-      signal(track,color,(time*.65+.25*i)%1,3);
+      const color = i===3 ? red : i===0 ? green : white;
+      const track = [];
+      const [u,v] = project(x,0,z);
+      const dir = Math.sign(u);
+      for(let j=-3; j<=3;j++) {
+        const dy = j*6;
+        const route = [[dir*84,dy],[dir*(Math.abs(u)-Math.abs(v)-48),dy],[u-dir*48,v+dy],[u,v+dy]];
+        line(route, "#ffffff50", 1.2);
+        if(j===0) track.push(...route);
+      }
+      if(i%2===0) track.reverse();
+      signal(track,color,(time*.58+.25*i)%1,2.5);
+      if(lit(parts[0][i]) || selected[0]===i) line(track,"#ffffffc0",2);
     }
     ctx.restore();
-    for (const {x,z,i,depth} of order) if (depth<0) chip(i,x,z,agent===i);
+    for (const {x,z,i,depth} of order) if (depth<0 && spread<.995) chip(i,x,z,lit(parts[0][i]) || selected[0]===i);
+    if (lit(core)) glow(0,-50,222,white,.22);
     horizontal(0,0,0,() => {
       glow(0,0,308,"#000000",1);
       for (let i=0; i<4; i++) {
@@ -286,21 +367,20 @@
         dot(88,88,3,"#0b0b0c","#ffffff80");
         for(let k=-6;k<=6;k++) rect(k*6-1,87,2,5,1,"#ffffff63");
       }
-      ctx.rotate(-.38);
-      if (fox.naturalWidth) ctx.drawImage(fox,-64,-64,128,128);
+      emblem(138);
     });
-    for (const {x,z,i,depth} of order) if (depth>=0) chip(i,x,z,agent===i);
-    if (spread>.3) {
+    for (const {x,z,i,depth} of order) if (depth>=0 && spread<.995) chip(i,x,z,lit(parts[0][i]) || selected[0]===i);
+    pin(core,0,-50,260,260,181);
+    if (spread>.2) {
       ctx.save();
-      ctx.globalAlpha*=ease((spread-.3)/.7);
-      ["Evidence","Signed policy","Context"].forEach((name,i)=>{
+      ctx.globalAlpha*=ease((spread-.2)/.8);
+      layers.forEach((layer,i)=>{
         const side=i===1?-1:1;
-        const x=side*113, y=-(42+i*gap)*cp+23;
-        line([[x,y],[side*168,y],[side*196,y-25]],"#ffffffae",1.4);
-        light(x,y,white,.75);
-        const w=name.length*11+26, u=side*(190+w/2);
-        rect(u-w/2,y-45,w,41,9,"#101014","#78787f");
-        label(name,u,y-18,18);
+        const y=-(42+i*gap)*cp+19;
+        const x=side*119, end=side*(compact.matches?212:235);
+        line([[x,y],[side*164,y],[end,y-24]],lit(layer)?white:"#ffffff99",1.4);
+        light(x,y,white,.85);
+        pin(layer,end,y-24,166,52);
       });
       ctx.restore();
     }
@@ -334,6 +414,7 @@
     const allow = selected[1]===1, color = allow ? green : red;
     const y = 238 + Math.sin(time*2)*15, scan = 60+330*((time*.37)%1);
     const swivel = Math.sin(time*1.2)*.2;
+    pin(shield,0,-y*cp,220,222);
     pedestal(color);
     orbit(scan,179,color,false);
     const outline = new Path2D("M0 -137 Q58 -104 125 -95 L125 -6 Q126 97 0 149 Q-126 97 -125 -6 L-125 -95 Q-58 -104 0 -137Z");
@@ -415,55 +496,52 @@
     const screens=[["Crane CLI",()=>terminal("cli")],["VS Code  /  payments.crane",editor],["DataSea  /  Flows",dashboard]];
     pedestal(white);
     for(let i=2; i>=0; i--) {
-      const [title,draw]=screens[(index+i)%3];
-      screen(45-i*64,192+i*36+Math.sin(1.55*time+i)*10,74-i*102,yaw,title,draw);
+      const n=(index+i)%3;
+      const [title,draw]=screens[n];
+      const x=45-i*64, y=192+i*36+Math.sin(1.55*time+i)*10, z=74-i*102;
+      screen(x,y,z,yaw,title,draw);
+      const panel=panels[n];
+      // Project the screen corners so the back displays only capture
+      // clicks on their visible faces.
+      pin(panel,...project(x,y,z),420*cs,252*cp,null,sn*sp/cs);
+      panel.style.zIndex=String(3-i);
     }
   }
 
   function network() {
-    const focus = selected[3];
-    const nodes = collections[3].map((detail,i) => {
-      const a = i*tau/5 + time*.22;
-      return {x:Math.cos(a)*244, z:Math.sin(a)*244, y:75+Math.sin(time*2+i)*16+(i===focus?64:0),
-        i, depth:Math.sin(a+yaw), title:detail.querySelector("summary").lastChild.textContent.trim()};
+    const nodes = parts[3].map((button,i) => {
+      const a = i*tau/5 + Math.sin(time*.62)*.08 + turn*.19;
+      const [x,z] = onBoard(Math.sin(a)*231,-Math.cos(a)*189+(i===0?64:0));
+      const hot = selected[3]===i || lit(button);
+      const y=60+Math.sin(time*2+i)*11+(hot?21:0);
+      return {button,x,z,y,hot,i,depth:-Math.cos(a)};
     });
-    const node = ({x,y,z,i}) => {
-      const hot = i===focus;
+    const node = ({button,x,y,z,i,hot}) => {
       slab(x,y-12,z,94,94,9,15,hot?"metal":"glass");
       slab(x,y,z,110,110,15,18,"graphite",() => {
         ctx.rotate(-yaw);
-        label("0"+(i+1),0,10,33);
+        label("0"+(i+1),0,10,33,hot?green:white);
       });
       const [u,v] = project(x,y,z);
-      targets.push({x:u,y:v,id:i});
+      pin(button,u,project(x,60,z)[1]+(i===0?-16:29),157,152,i===0?61:40);
       if (hot) glow(u,v,112,green,.25);
     };
-    for(const {x,y,z,i} of nodes) {
-      const next = nodes[(i+1)%5];
-      const color=i===focus?green:white;
-      signal([project(0,24,0),project(x*.74,24,z*.74),project(x,24,z),project(x,y-15,z)],color,(time*.54+i*.17)%1,2.3);
+    for(const {x,y,z,i,hot} of nodes) {
+      const next = nodes[(i+1)%nodes.length];
+      signal([project(0,24,0),project(x*.74,24,z*.74),project(x,24,z),project(x,y-15,z)],hot?green:white,(time*.54+i*.17)%1,2.3);
       line([project(x,24,z),project(next.x,24,next.z)],"#ffffff48",1.3);
     }
     nodes.sort((a,b)=>a.depth-b.depth);
     for(const item of nodes) if(item.depth<0) node(item);
     slab(0,89,0,146,146,63,20);
     slab(0,103,0,156,156,13,22,"metal");
-    slab(0,135+Math.sin(time*2)*9,0,157,157,20,21,"graphite",()=>{
-      if(fox.naturalWidth) ctx.drawImage(fox,-43,-43,86,86);
-    });
+    slab(0,135+Math.sin(time*2)*9,0,157,157,20,21,"graphite",()=>emblem(98));
     for(const item of nodes) if(item.depth>=0) node(item);
-    const {x,y,z,title}=nodes.find(item=>item.i===focus);
-    const [u,v]=project(x,y,z);
-    const size=title.length*10+30;
-    const center=clamp(u,-330+size/2,330-size/2);
-    const tagY=v>0?v+77:v-81;
-    line([[u,v+Math.sign(v)*34],[center,tagY]],green,1.5);
-    rect(center-size/2,tagY-21,size,42,9,"#101012","#b3b3b8");
-    label(title,center,tagY+6,16);
   }
 
   function vault() {
     const y=169+Math.sin(time*1.8)*13, index=selected[4];
+    pin(lock,...project(0,y,44),254,180);
     pedestal(white);
     const ring=83+index*86+Math.cos(time*2)*14;
     orbit(ring,199,white,false);
@@ -515,73 +593,121 @@
     signal([project(-130,17,145),project(0,17,145),project(130,17,145)],green,time*.3%1);
   }
 
+  // The key faces use the same symbols as the panels they operate.
+  function symbol(scene, i, color) {
+    ctx.lineCap = ctx.lineJoin = "round";
+    const stroke = points => line(points,color,4.5);
+    if(scene===1) {
+      if(i===0) {
+        stroke([[-15,-15],[15,15]]);
+        stroke([[15,-15],[-15,15]]);
+      } else stroke([[-19,-1],[-5,13],[20,-14]]);
+    } else if(scene===2 && i===1) {
+      stroke([[-13,-13],[-24,0],[-13,13]]);
+      stroke([[13,-13],[24,0],[13,13]]);
+      stroke([[-5,18],[5,-18]]);
+    } else if(scene===2 && i===2) {
+      for(const x of [-19,3]) for(const y of [-19,3]) rect(x,y,16,16,3,color);
+    } else if(scene===4) {
+      label("0"+(i+1),0,11,35,color);
+    } else if(i===0) {
+      stroke([[-18,-14],[-5,-1],[-18,12]]);
+      stroke([[0,13],[18,13]]);
+    } else if(i===1) {
+      rect(-8,-8,16,16,1,null,color,4);
+      for(let j=0;j<4;j++){
+        ctx.rotate(Math.PI/2);
+        rect(8,8,13,13,5,null,color,4);
+      }
+    } else {
+      for(const x of [-20,2]) for(const y of [-20,2]) rect(x,y,18,18,0,color);
+    }
+  }
+  function keys(index, offset) {
+    parts[index].forEach((button,i,buttons) => {
+      const active = selected[index]===i, hover = lit(button);
+      const color = index===1 ? (i===0 ? red : green) : white;
+      const u = (i-(buttons.length-1)/2)*(index===1 ? 260 : 184);
+      const [x,z] = onBoard(u,241-offset,turn*.11);
+      const [a,b] = project(x,0,z);
+      const y = button.matches(":active") ? 19 : hover ? 43 : active ? 35 : 29;
+      const p = project(x,y,z);
+      signal([[0,95-offset*.35],[a*.68,b-71],[a,b-33],[a,b]],active?color:"#65656a",(time*.7+i*.25)%1,active?2:1);
+      horizontal(x,0,z,()=>glow(0,0,103,"#000000",1));
+      slab(x,9,z,110,110,8,17);
+      slab(x,y-7,z,99,99,7,15,"metal");
+      slab(x,y,z,107,107,11,16,"graphite",()=>{
+        const ink = active || hover ? color : "#b6b6bd";
+        rect(-49,-49,98,98,13,active?alpha(color,.13):null,active?color:"#ffffff55",2);
+        ctx.rotate(-yaw);
+        ctx.scale(1,Math.min(1.55,.9/sp));
+        symbol(index,i,ink);
+      });
+      pin(button,a,b,148,148,39);
+      if(active || hover) glow(...p,88,color,.2);
+    });
+  }
+
   const models = [processor,gate,platform,network,vault,laptop];
   // Camera stops are yaw, elevation, and the height of the focal point.
-  const stops = [[.74,.64,72],[.34,.38,185],[-.33,.36,191],[.63,.56,86],[-.37,.35,185],[.37,.45,110]];
-  const hits = [];
-  let current = -1, previous = 0, switchedAt = -10;
-  function scene(active, box, travel, mobile) {
-    // Cross a chapter boundary in real time so stopping the scroll halfway
-    // never leaves a diagram stuck edge-on or half-transparent.
-    const phase = paused || mobile ? 1 : ease((time-switchedAt)/.74);
-    const transition = Math.sin(Math.PI*phase);
-    const index = phase<.5 ? previous : active;
+  const stops = [[.74,.61,0],[.34,.4,97],[-.33,.36,110],[.63,.56,25],[-.37,.35,100],[.37,.45,62]];
+  let current = -1;
+  function scene(index, box, travel) {
+    const hero = index===0, small = compact.matches;
     const [angle, elevation, focus] = stops[index];
-    const entry = paused ? 0 : 1-ease((time-triggered[index])/.65);
-    const tiltRange = index===0 || index===3 ? .88 : .5;
-    const pan = paused ? 0 : travel*.37 + Math.sin(time*.82+index)*.135;
-    yaw = angle + turn*tiltRange + pan + (phase<.5?.49:-.49)*transition - entry*.28;
-    pitch = clamp(elevation+tilt+transition*.21+.037*Math.sin(time*1.25),.21,1.03);
+    const entry = paused ? 0 : 1-ease((time-triggered[index])/.52);
+    const pan = paused ? 0 : travel*.38 + Math.sin(time*.82+index)*.115;
+    yaw = angle + turn*(hero || index===3 ? .76 : .48) + pan - entry*.23;
+    pitch = clamp(elevation+tilt+.12*Math.abs(travel)+.033*Math.sin(time*1.25),.25,.94);
     cs = Math.cos(yaw); sn=Math.sin(yaw);
     cp = Math.cos(pitch); sp=Math.sin(pitch);
-    const h = mobile ? box.height : Math.min(box.height, height);
-    const size = Math.min(box.width/(mobile?710:675), h/(mobile?636:714));
-    const cx = box.x + box.width*.5, cy = box.y + h*.46;
-    const zoom = size * (1 - transition*.33 - entry*.1);
-    const offset = focus + (index===0 ? spread*63 : 0);
-    const r = size*(mobile?481:545);
-    const left = mobile ? 0 : Math.max(cx-r,box.x-125);
-    const top = mobile ? box.y-12 : cy-r;
-    const w = mobile ? width : cx+r-left;
-    const bottom = mobile ? box.bottom+8 : cy+r;
+
+    const h = box.height-58;
+    const fit = hero
+      ? Math.min(box.width/(small?729:1160),h/(small?565:436))
+      : Math.min(box.width/680,h/656);
+    const offset = focus+(hero?spread*42:0);
+    const cx = box.x+box.width*.5, cy = box.y+h*(hero?.57:.49);
+    scale = Math.max(.1,fit*(1-.12*Math.abs(travel))*(hero?1-spread*.085:1));
+    originX = cx-box.x;
+    originY = cy-box.y+(offset-entry*27)*scale;
+    const top = box.y-(hero ? 85 : 0);
+    const left = hero || small ? 0 : Math.max(0,box.x-169);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(left,top,w,bottom-top);
+    ctx.rect(left,top,width-left,box.bottom-top);
     ctx.clip();
     ctx.save();
     ctx.translate(cx,cy);
-    ctx.scale(zoom,zoom);
-    glow(0,-46,474,"#76767d",.19);
+    ctx.scale(scale,scale);
+    glow(0,-46,hero?619:474,"#76767d",.18);
     ctx.translate(0,offset);
     ctx.lineJoin="round";
     grid();
-    ctx.globalAlpha=1-transition**3;
+    // Only the main object responds to a key press. The keys stay put.
+    ctx.save();
+    ctx.translate(0,entry*-27);
     models[index]();
     ctx.restore();
+    originY += entry*27*scale;
+    if(index!==0 && index!==3) keys(index,offset);
+    if(index===5) pin(display,...project(0,175,-134),440*cs,263*cp,null,sn*sp/cs);
+    ctx.restore();
 
-    // Fade into the page background within this view. A full-canvas alpha
-    // mask would also erase adjacent diagrams on phones.
     const clear = background+"00";
-    const vignette=ctx.createRadialGradient(cx,cy,.64*r,cx,cy,r);
+    const r = Math.max(1, fit*(hero?885:555));
+    const vignette=ctx.createRadialGradient(cx,cy,.61*r,cx,cy,r);
     vignette.addColorStop(0,clear);
     vignette.addColorStop(1,background);
     ctx.fillStyle=vignette;
-    ctx.fillRect(left,top,w,bottom-top);
-    if(mobile) {
-      ctx.fillStyle=gradient(0,box.y,0,box.bottom,background,clear,clear,clear,clear,background);
-      ctx.fillRect(left,top,w,bottom-top);
-    } else {
-      ctx.fillStyle=gradient(box.x-125,0,box.x+36,0,background,clear);
-      ctx.fillRect(box.x-125,top,161,bottom-top);
+    ctx.fillRect(left,top,width-left,box.bottom-top);
+    ctx.fillStyle=gradient(0,top,0,box.bottom,background,clear,clear,clear,clear,clear,background);
+    ctx.fillRect(left,top,width-left,box.bottom-top);
+    if(!hero && !small) {
+      ctx.fillStyle=gradient(left,0,box.x+36,0,background,clear);
+      ctx.fillRect(left,top,box.x+36-left,box.bottom-top);
     }
     ctx.restore();
-
-    if(index===active && (index===0 || index===3)) {
-      for(const point of targets) {
-        hits.push({x:cx+point.x*zoom,y:cy+(offset+point.y)*zoom, radius:zoom*64, id:point.id, index});
-      }
-    }
-    targets.length=0;
   }
 
   function draw(now) {
@@ -597,45 +723,35 @@
     ctx.fillStyle=background;
     ctx.fillRect(0,0,width,height);
     const small = compact.matches;
-    const view = viewers[0].getBoundingClientRect();
     const header = document.querySelector(".header").offsetHeight;
     const middle = (height+header)/2;
-    const step = view.height;
-    hits.length=0;
-
-    // The desktop camera stays in place and rotates as a chapter scrolls past.
-    // Phones use the same camera inside each flow, retaining native touch scroll.
     const positions = chapters.map(chapter=>chapter.getBoundingClientRect());
+    const boxes = viewers.map(view=>view.getBoundingClientRect());
     const next = positions.findIndex(box=>box.bottom>middle);
     const index = next<0?chapters.length-1:next;
     if (index!==current) {
-      if (current!==-1 && !paused) {
-        previous=current;
-        switchedAt=time;
-      }
       current=index;
-      viewers.forEach((v,i)=>v.classList.toggle("active",i===index));
       for (const a of document.querySelectorAll(".navigation a")) {
         if(a.hash==="#"+chapters[index].id) a.setAttribute("aria-current","location");
         else a.removeAttribute("aria-current");
       }
     }
+    let visible = false;
     positions.forEach((box,i)=>{
       if(box.bottom<0 || box.top>height) return;
-      const t = clamp((middle-box.top)/step,0,.5)-clamp((box.bottom-middle)/step,0,.5);
-      if(small) {
-        const rect = viewers[i].getBoundingClientRect();
-        if(rect.bottom>=0 && rect.top<=height)
-          scene(i,rect,paused?0:clamp((middle-rect.y-rect.height/2)/height,-.34,.34),true);
-      } else if (i===index) {
-        scene(i,{ x:view.x, y:header, width:view.width, height:step },t,false);
+      const rect = boxes[i];
+      const t = paused ? 0 : clamp((middle-rect.top-rect.height/2)/height,-.75,.75);
+      if(rect.bottom>header && rect.top<height) {
+        visible = true;
+        scene(i,rect,i===0 ? (paused ? 0 : clamp((header-box.top)/height)) : t);
       }
       const copy=chapters[i].querySelector(".copy");
-      if(!small && !paused && Math.abs(t)>.02) {
-        copy.style.transform = "perspective(1400px) translateZ("+(-Math.abs(t)*200)+"px) rotateX("+(t*19)+"deg) rotateY("+(t*10)+"deg)";
+      const angle = i===0 ? -clamp((header-box.top)/height) : t;
+      if(!small && !paused && Math.abs(angle)>.02) {
+        copy.style.transform = "perspective(1400px) translateZ("+(-Math.abs(angle)*200)+"px) rotateX("+(angle*18)+"deg) rotateY("+(angle*8)+"deg)";
       } else if(copy.style.transform) copy.style.transform="";
     });
-    if(!paused) request();
+    if(!paused && visible) request();
   }
   function request() {
     if(!frame && !document.hidden) frame=requestAnimationFrame(draw);
@@ -661,7 +777,6 @@
     paused=value;
     if (paused) {
       time=Math.max(time,1);
-      switchedAt=-10;
       triggered.fill(-10);
     }
     document.documentElement.classList.toggle("still",paused);
@@ -673,48 +788,92 @@
     request();
   }
 
-  function change(i,choice) {
+  function highlight(i,choice) {
     selected[i]=choice;
+    parts[i].forEach((button,j)=>button.setAttribute("aria-pressed",String(j===choice)));
+    if(i===1) shield.firstChild.textContent="Try “"+options[i][1-choice]+"”";
+    if(i===4) lock.firstChild.textContent="Inspect "+options[i][(choice+1)%3].toLowerCase();
     if (!paused) triggered[i]=time;
     request();
   }
-  function selectAgent(i) {
-    agent=i;
-    agents.forEach((button,j)=>button.setAttribute("aria-pressed",String(i===j)));
-    document.querySelector(".selection").textContent=agents[i].textContent.trim()+" selected for setup.";
-    change(5,i);
-  }
   function separate(on) {
     expanded=on;
-    const button=viewers[0].querySelector(".action");
-    button.setAttribute("aria-pressed",String(on));
-    button.querySelector("span").textContent=on?"Stack layers":actions[0];
+    core.setAttribute("aria-expanded",String(on));
+    core.firstChild.textContent=on?"Close layers":"Explore layers";
+    for(const agent of agents) agent.hidden=on;
+    for(const layer of layers) layer.hidden=!on;
     request();
   }
-  function activate(i,id) {
-    const choices=collections[i];
-    if(i===0) {
-      if(id!=null) agents[id].click();
-      else separate(!expanded);
-    } else if(i===1) edits[1-selected[i]].click();
-    else if(i===5) agents[(profile.selectedIndex+1)%agents.length].click();
-    else {
-      const next=id??(selected[i]+1)%choices.length;
-      choices[next].open=true;
-      change(i,next);
-    }
+  function togglePanel(i,j) {
+    collections[i].forEach((detail,k)=>{detail.open=j===k;});
+    highlight(i,j);
   }
-  agents.forEach(button=>button.addEventListener("click",()=>{
-    profile.value=button.dataset.agent;
-    profile.dispatchEvent(new Event("change"));
-  }));
-  profile.addEventListener("change",()=>selectAgent(profile.selectedIndex));
-  edits.forEach((button,i)=>button.addEventListener("click",()=>change(1,i)));
+  function updateAgent() {
+    highlight(0,profile.selectedIndex);
+    document.querySelector(".selection").textContent="Setting up "+profile.selectedOptions[0].textContent;
+  }
+  function updateSystem() {
+    highlight(5,systems.findIndex(tab=>tab.getAttribute("aria-selected")==="true"));
+  }
+  // Keep the result and its control together on shorter screens.
+  function reveal(element) {
+    const rect = element.getBoundingClientRect();
+    if(rect.bottom>height || rect.top<document.querySelector(".header").offsetHeight)
+      element.scrollIntoView({block:"nearest"});
+  }
+  function visit(id) {
+    const chapter=document.getElementById(id);
+    if(location.hash==="#"+id) chapter.scrollIntoView();
+    else location.hash=id;
+    const heading=chapter.querySelector("h2");
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+  }
+  parts.forEach((buttons,i)=>{
+    highlight(i,selected[i]);
+    buttons.forEach((button,j)=>{
+      button.addEventListener("click",()=>{
+        if (i===0) {
+          profile.value=button.dataset.agent;
+          profile.dispatchEvent(new Event("change"));
+          visit("get");
+        } else if(i===1) {
+          edits[j].click();
+          reveal(document.getElementById(edits[j].getAttribute("aria-controls")));
+        } else if(i===5) {
+          systems[j].click();
+          reveal(document.querySelector(".install-head"));
+        } else {
+          togglePanel(i,j);
+          reveal(collections[i][j]);
+        }
+      });
+    });
+  });
+  profile.addEventListener("change",updateAgent);
+  edits.forEach((button,i)=>button.addEventListener("click",()=>highlight(1,i)));
   collections.forEach((choices,i)=>choices.forEach((detail,j)=>{
     detail.addEventListener("toggle",()=>{
-      if(detail.open) change(i,j);
+      if(detail.open) highlight(i,j);
+      else if(!choices.some(d=>d.open)) parts[i].forEach(button=>button.setAttribute("aria-pressed","false"));
     });
   }));
+  core.addEventListener("click",()=>separate(!expanded));
+  shield.addEventListener("click",()=>parts[1][1-selected[1]].click());
+  lock.addEventListener("click",()=>parts[4][(selected[4]+1)%3].click());
+  layers.forEach((button,j)=>{
+    const [id,choice] = [["trust",2],["why",0],["products",1]][j];
+    button.setAttribute("aria-label",button.textContent+" — "+document.getElementById(id).querySelector(".eyebrow").textContent.split("/").pop().trim());
+    button.addEventListener("click",()=>{
+      if(id==="why") edits[choice].click();
+      else togglePanel(id==="trust"?4:2,choice);
+      visit(id);
+    });
+  });
+  display.addEventListener("click",()=>document.querySelector('[data-copy="setup-code"]').click());
+  document.querySelector("#os-tabs").addEventListener("click",updateSystem);
+  document.querySelector("#os-tabs").addEventListener("keydown",updateSystem);
+
   function rotate(y,p) {
     wantedTurn=clamp(y,-1,1);
     wantedTilt=clamp(p,-.26,.29);
@@ -736,49 +895,49 @@
       panel.style.removeProperty("--ry");
     });
   }
-  viewers.forEach((view,i)=>{
+  viewers.forEach(view=>{
     const object=view.querySelector(".object");
-    const hit = event=>hits.find(item=>item.index===i && Math.hypot(item.x-event.clientX,item.y-event.clientY)<item.radius);
-    let drag;
+    let drag, moved = false;
     object.addEventListener("pointerdown",event=>{
       if(!event.isPrimary || event.button!==0) return;
-      object.setPointerCapture(event.pointerId);
-      drag={x:event.clientX,y:event.clientY,turn,tilt};
+      moved=false;
+      drag={x:event.clientX,y:event.clientY,turn,tilt,id:event.pointerId};
+      request();
     });
     object.addEventListener("pointermove",event=>{
-      if (!drag || !object.hasPointerCapture(event.pointerId)) {
-        object.style.cursor=hit(event)?"pointer":"";
-        return;
-      }
+      if (!drag || event.pointerId!==drag.id) return;
       const dx=event.clientX-drag.x, dy=event.clientY-drag.y;
-      if (Math.hypot(dx,dy)>5) drag.moved=true;
-      if (drag.moved) rotate(drag.turn-dx/object.clientWidth*3.25,drag.tilt+dy/object.clientHeight*.91);
+      if (!moved && Math.hypot(dx,dy)>7) {
+        moved=true;
+        object.setPointerCapture(event.pointerId);
+      }
+      if (moved) rotate(drag.turn-dx/object.clientWidth*3.25,drag.tilt+dy/object.clientHeight*.91);
     });
-    object.addEventListener("pointerup",event=>{
-      if (drag && !drag.moved && object.hasPointerCapture(event.pointerId)) activate(i,hit(event)?.id);
-      drag=null;
-    });
-    object.addEventListener("lostpointercapture",()=>{drag=null;});
+    const stop = ()=>{drag=null;request();};
+    object.addEventListener("pointerup",stop);
+    object.addEventListener("pointercancel",stop);
+    object.addEventListener("lostpointercapture",stop);
+    object.addEventListener("pointerleave",()=>{if(!moved)stop();});
+    object.addEventListener("click",event=>{
+      if (moved && event.detail) event.stopPropagation();
+    },true);
+    for (const name of ["focusin","focusout","pointerover","pointerout"]) object.addEventListener(name,request);
     object.addEventListener("keydown",event=>{
       const delta={ArrowLeft:[.16,0],ArrowRight:[-.16,0],ArrowUp:[0,-.06],ArrowDown:[0,.06]}[event.key];
       if (delta) rotate(wantedTurn+delta[0],wantedTilt+delta[1]);
-      else if(event.key==="Enter" || event.key===" ") activate(i);
-      else if(event.key==="Home") reset();
+      else if(event.key==="Home" || event.key==="Escape") reset();
       else return;
       event.preventDefault();
     });
     view.querySelector(".reset").addEventListener("click", reset);
     view.querySelector(".motion").addEventListener("click",()=>motion(!paused));
-    view.querySelector(".action").addEventListener("click",()=>activate(i));
   });
   compact.addEventListener("change",placeViews);
   reduced.addEventListener("change",()=>motion(reduced.matches));
   addEventListener("scroll",request,{passive:true});
   addEventListener("resize",resize);
   document.addEventListener("visibilitychange",request);
-  document.querySelector("#os-tabs").addEventListener("click",request);
-  document.querySelector("#os-tabs").addEventListener("keydown",request);
-  fox.addEventListener("load", request);
+  logo.addEventListener("load", request);
   const observer=new ResizeObserver(request);
   for (const chapter of chapters) observer.observe(chapter);
   placeViews();

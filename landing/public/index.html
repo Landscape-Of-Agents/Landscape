@@ -10,14 +10,15 @@
 <meta property="og:url" content="https://agentslandscape.cloud/">
 <meta property="og:title" content="Landscape of Agents">
 <meta property="og:description" content="Guardrails for AI coding agents, from your editor to pull request verification.">
-<link rel="icon" href="favicon.png?v=3" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="icon" href="favicon.png?v=4" type="image/png">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 <script src="app.js?v=8" defer></script>
-<script src="studio.js?v=1" defer></script>
+<script src="studio.js?v=2" defer></script>
 </head>
 <body id="top">
 <a href="#main" class="skip">Skip to content</a>
@@ -35,7 +36,7 @@
 
 <header class="header">
   <div class="wrap navbar">
-    <a href="#top" class="brand"><img src="logo.png?v=3" alt="" width="36" height="36">Landscape of Agents</a>
+    <a href="#top" class="brand"><img src="logo.svg" alt="" width="36" height="36">Landscape of Agents</a>
     <nav class="navigation" id="links" aria-label="Main">
       <a href="#why">How it works</a>
       <a href="#products">Platform</a>
@@ -61,10 +62,9 @@
   <canvas id="world" aria-hidden="true"></canvas>
   <template id="viewer">
     <div class="viewer">
-      <div class="object" tabindex="0" role="group" aria-describedby="instructions"></div>
+      <div class="object" role="group" aria-describedby="instructions"></div>
       <div class="controls">
         <span class="hint"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M7 7C4 8 2 9.5 2 12c0 3 4 5 10 5s10-2 10-5c0-2.5-2-4-5-5M9 14l3 3-3 3M12 4v6"/></svg>Drag to rotate</span>
-        <button type="button" class="action"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5-10-5Zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg><span></span></button>
         <button type="button" class="icon-btn reset" aria-label="Reset view" title="Reset view">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v6h6M3.4 9A9 9 0 1 1 4 16"/></svg>
         </button>
@@ -75,33 +75,33 @@
       </div>
     </div>
   </template>
-  <p class="sr-only" id="instructions">Drag or use arrow keys to rotate the model. Press Enter to interact or Home to reset the view.</p>
+  <p class="sr-only" id="instructions">Choose a labelled object to interact. Drag or use the arrow keys to rotate. Press Home to reset the view.</p>
 
-  <section class="wrap chapter hero" aria-labelledby="hero-title">
+  <section class="chapter hero" id="home" aria-labelledby="hero-title">
     <div class="copy">
         <a class="release-link" href="#new">
           <span>v0.6.2</span> What’s new in Crane
           <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
         </a>
-        <h1 id="hero-title">Guardrails for<br><span>AI coding agents.</span></h1>
-        <p>Crane gives agents context before they act, checks edits against your signed rules, and keeps a verifiable record of what changed on disk.</p>
+        <h1 id="hero-title">Guardrails for <span>AI coding agents.</span></h1>
+        <p>Crane gives agents context, checks edits against your signed rules, and verifies what changed on disk.</p>
         <div class="hero-actions">
           <a href="#get" class="btn-light"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>Install Crane</a>
           <a href="#why" class="btn-ghost"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.7a.8.8 0 0 1 1.2-.7l12 7.3a.8.8 0 0 1 0 1.4L7.2 20a.8.8 0 0 1-1.2-.7Z"/></svg>Try an edit</a>
         </div>
-        <div class="agents" role="group" aria-label="Select an agent for setup">
-          <button type="button" data-agent="claude" aria-pressed="false" title="Select Claude Code for setup"><svg aria-hidden="true"><use href="#claude"/></svg>Claude Code</button>
-          <button type="button" data-agent="codex" aria-pressed="false" title="Select Codex for setup"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
+        <div class="agents" role="group" aria-label="Set up Crane for your coding agent">
+          <button type="button" data-agent="claude" aria-pressed="false" aria-label="Set up Claude Code"><svg aria-hidden="true"><use href="#claude"/></svg>Claude Code</button>
+          <button type="button" data-agent="codex" aria-pressed="false" aria-label="Set up Codex"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
         <path id="knot" d="m11.3 18.72 0-10.1a7.1 7.1 0 0 1 13.37-2.49M11.3 10.6l6.7-3.87a7.1 7.1 0 0 1 9.7 9.79"/>
         <use href="#knot" transform="rotate(120 16 16)"/><use href="#knot" transform="rotate(240 16 16)"/>
       </svg>Codex</button>
-          <button type="button" data-agent="copilot" aria-pressed="false" title="Select Copilot CLI for setup"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round">
+          <button type="button" data-agent="copilot" aria-pressed="false" aria-label="Set up Copilot CLI"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round">
         <path d="M4 14v9q12 9 24 0v-9M4 15l-2 2v5l2 1m24-8 2 2v5l-2 1M12 18v3m8-3v3" stroke-linecap="round"/>
         <path d="M4 12q0-8 7-8 4 0 4 3t-2 6q-1 1-6 1-3 0-3-2Zm24 0q0-8-7-8-4 0-4 3t2 6q1 1 6 1 3 0 3-2ZM15 8h2M4 14l2-1m22 1-2-1"/>
       </svg>Copilot CLI</button>
-          <button type="button" data-agent="gemini" aria-pressed="false" title="Select Gemini CLI for setup"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M16 0c.6 8.8 6.7 15.1 16 16-9.3.9-15.4 7.2-16 16C15.1 23.2 8.8 16.9 0 16 8.8 15.1 15.1 8.8 16 0Z"/></svg>Gemini CLI</button>
+          <button type="button" data-agent="gemini" aria-pressed="false" aria-label="Set up Gemini CLI"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M16 0c.6 8.8 6.7 15.1 16 16-9.3.9-15.4 7.2-16 16C15.1 23.2 8.8 16.9 0 16 8.8 15.1 15.1 8.8 16 0Z"/></svg>Gemini CLI</button>
         </div>
-        <p class="selection" role="status"></p>
+
     </div>
     <a href="#why" class="scroll-cue"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-6-6 6 6 6-6"/></svg> Scroll to explore</a>
   </section>
@@ -110,7 +110,7 @@
     <div class="copy">
       <p class="eyebrow">01 &nbsp; / &nbsp; How it works</p>
       <h2 id="why-title">One policy.<br>Two different edits.</h2>
-      <p class="lede">A developer asks Claude Code to fix partial refunds. The audited fee must stay at 3%. Try both edits to see how Crane applies the signed policy.</p>
+      <p class="lede">Claude Code needs to fix partial refunds while keeping the fee at 3%. Select an edit to see what Crane allows.</p>
       <div class="panel example">
         <div class="panel-head"><span><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>payments.crane</span>AgentScript</div>
         <pre><span>policy</span> payments {
@@ -248,6 +248,7 @@
     <div class="copy install">
       <p class="eyebrow">05 &nbsp; / &nbsp; Get started</p>
       <h2 id="get-title">Install Crane</h2>
+      <p class="selection" role="status"></p>
       <p id="release-meta" aria-live="polite">Binaries for Linux, macOS, and Windows</p>
       <div class="panel">
         <div class="install-head">
@@ -320,7 +321,7 @@ crane agent install --profile <span id="agent-profile">claude</span></pre>
 
 <footer class="wrap">
   <div class="footer-bar">
-    <a href="#top" class="brand"><img src="logo.png?v=3" alt="" width="26" height="26"> Landscape of Agents</a>
+    <a href="#top" class="brand"><img src="logo.svg" alt="" width="26" height="26"> Landscape of Agents</a>
     <nav aria-label="Footer">
       <a href="https://github.com/Landscape-Of-Agents/Landscape">GitHub</a>
       <a href="https://github.com/Landscape-Of-Agents/Landscape/tree/main/docs">Docs</a>

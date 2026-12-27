@@ -36,6 +36,18 @@ pub(crate) fn init(args: &[String]) -> Result<(), String> {
         );
     }
     let connection = github::require_connected(&workspace)?;
+    if initialize(workspace, &connection)? {
+        println!("Next: 'crane checkpoint NAME' to record a trusted baseline, then 'crane protect FILE ...'.");
+    }
+    Ok(())
+}
+
+/// Initialize with a checked connection. Only the invocation that created
+/// the signed state may automatically record the first checkpoint.
+pub(crate) fn initialize(
+    workspace: Workspace,
+    connection: &github::Connection,
+) -> Result<bool, String> {
     println!(
         "Repository status: CONNECTED ({} via {})",
         connection.normalized,
@@ -43,7 +55,8 @@ pub(crate) fn init(args: &[String]) -> Result<(), String> {
     );
     let state = State::load(&workspace)?;
     if state.registry.manifest.is_some() {
-        return join(&workspace, &state);
+        join(&workspace, &state)?;
+        return Ok(false);
     }
     require_human("crane init")?;
     fs::create_dir_all(workspace.policies_dir()).map_err(|error| error.to_string())?;
@@ -112,8 +125,7 @@ pub(crate) fn init(args: &[String]) -> Result<(), String> {
         ),
         None => println!("  telemetry:      local only (no ingestion service in this build)"),
     }
-    println!("Next: 'crane checkpoint NAME' to record a trusted baseline, then 'crane protect FILE ...'.");
-    Ok(())
+    Ok(true)
 }
 
 /** Join an initialized repository, or re-check it. When the state verifies, nothing changes. When

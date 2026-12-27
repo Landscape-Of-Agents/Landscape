@@ -715,10 +715,21 @@ impl Hook {
             "signed": signature.is_some(),
             "signer": "installation",
         });
+        let review = crate::telemetry::review::evaluate(&events);
+        event.payload["action_review"] = review.clone();
         event.payload["end_reason"] = json!(self.provider.end_reason);
         event.payload["final_safety"] = json!(session.safety);
         event.payload["session_duration_ms"] =
             json!(now_millis().saturating_sub(session.started_at));
-        self.emit(session, event, None)
+        self.emit(session, event, None)?;
+        if !events.iter().any(|e| e.event_type == "session.attested") {
+            crate::telemetry::review::notify(
+                &self.workspace,
+                &self.stores.directory,
+                &session.foxx_session_id,
+                &review,
+            );
+        }
+        Ok(())
     }
 }

@@ -7,23 +7,21 @@ const RELEASES = "https://github.com/" + REPO + "/releases";
 const VISITS = "https://abacus.jasoncameron.dev";
 const VISITS_KEY = "agent-landscape/visits";
 
+const WORKSPACE = {
+  setup: "Connect to origin and verify signed rules. New repositories get a baseline at HEAD. Add --profile to install agent hooks.",
+  init: "Connect to origin and create or join signed rules. Checkpoints and agent hooks stay unchanged.",
+  rebind: "After a move, point origin to the new repository. Replace OLD_REMOTE with the previous Git URL to verify and reconnect.",
+  delete: "Disconnect locally. Keep .crane, keys, history and hooks. Add --profile PROFILE to remove one agent’s hooks too.",
+};
 const COMMANDS = [
+  ...Object.entries(WORKSPACE).map(([action,help])=>["Workspace", "crane workspace " + action + (action==="rebind" ? " OLD_REMOTE" : ""), help]),
   ["Basics", "crane --version", "Print the installed Crane version."],
   ["Basics", "crane help", "Print the full command reference with every option."],
   ["Basics", "crane init", "Create the repository's signed rules and this machine's signing key (owner), or join them after confirming the owner key (teammate)."],
   ["Basics", "crane checkpoint baseline", "Record the current commit as a trusted checkpoint. Selections and later checks are compared against it."],
-  ["Selections", "crane protect FILE start-line N end-line N context TEXT", "Preserve lines: agents may not change them. Crane inserts anchor comments, signs the selection, and adds it to the policy. Options: policy NAME, checkpoint NAME, name LABEL."],
-  ["Selections", "crane target FILE start-line N end-line N change_type logical_bn context TEXT", "Target lines: the task passes only once the agent changes them, optionally by kind: logical_bn, logical_cn, logical_sn, or semantic."],
-  ["Selections", "crane --set default policy NAME", "Use this policy for new selections when none is given."],
-  ["Selections", "crane --set default checkpoint NAME", "Use this checkpoint for new selections when none is given."],
   ["Checks", "crane validate --json", "Verify integrity, signatures, policy syntax, markers, zones, and flows."],
   ["Checks", "crane test . --json", "Run every preserve and target rule. A policy passes only if all its rules pass."],
   ["Checks", "crane parse file FILE", "Check the syntax of one policy file."],
-  ["Policies", "crane create policy NAME FILENAME", "Create a policy in .crane/policies/FILENAME.crane."],
-  ["Policies", "crane add policy NAME marker MARKER", "Move a selection's rule into another policy."],
-  ["Policies", "crane policy NAME status", "Run one policy end to end, with an enforcement self-test and a check of the hooks and CI."],
-  ["Policies", "crane add policy-context file FILE policy NAME", "Attach a text file as guidance agents receive with the policy."],
-  ["Policies", "crane policy-context NAME --view", "Show the context files bound to a policy."],
   ["Zones", "crane governance sign", "Approve .crane/governance.yaml (zones, flows, context packs) with an admin key. Refused while flows form a cycle."],
   ["Zones", "crane governance graph --json", "Zones, flows in stage order, and selections as an acyclic graph, with the agents active in each."],
   ["Repository", "crane repo --https https://github.com/OWNER/REPO", "Connect this clone to its GitHub repository (or --ssh, --gh-cli), with optional privileges."],
@@ -42,50 +40,25 @@ const COMMANDS = [
   ["Agents", "crane agent uninstall --profile claude", "Remove Crane's hooks for an agent. Refused inside an agent session."],
   ["Agents", "crane agent hooks --profile claude", "Validate an agent's installed hooks."],
   ["Agents", "crane agent link", "Link this machine's upload key to your GitHub account."],
-  ["Admins", "crane admin register", "Owner: ask a GitHub admin to confirm the owner key on the dashboard."],
-  ["Admins", "crane admin list", "Show the owner, the admins, and this machine's role."],
-  ["Admins", "crane admin add PUBLIC_KEY name NAME", "Owner: let another key sign governance changes."],
-  ["Admins", "crane admin del PUBLIC_KEY", "Owner: revoke an admin key."],
-  ["Alerts", "crane integrate slack", "Set up an integration: jira, whatsapp, slack, or github."],
-  ["Alerts", "crane alert add NAME metric METRIC above N window 15m", "Add an alert rule on a metric, with channels, severity, cooldown, and filters."],
-  ["Alerts", "crane alert list --json", "List the alert rules with their state."],
-  ["Alerts", "crane alert check --json", "Evaluate every rule now and deliver new notifications."],
-  ["Alerts", "crane alert test NAME", "Send a test notification (also remove, enable, or disable NAME)."],
-  ["Alerts", "crane alert log --json", "Show the history of firings, resolutions, and deliveries."],
-  ["Alerts", "crane alert metrics", "List the metrics an alert rule can use."],
-  ["Scope", "crane scope inspect", "Inspect the effective boundaries in this repository."],
-  ["Scope", "crane scope audit", "Audit tool decisions, coverage gaps, and changes outside recorded calls."],
-  ["Scope", "crane scope explain TOOL_CALL_ID", "Show which rules applied to a tool call."],
-  ["Impact", "crane impact --staged", "See affected callers, dependencies, risks, and suggested tests for the staged diff."],
-  ["Impact", "crane impact --base main --head HEAD", "Compare committed revisions."],
-  ["Impact", "crane impact --at PATH:LINE", "Preview the potential effects of editing a symbol."],
-  ["Contracts", "crane flow contract verify --base main --head HEAD", "Check the branch against the base revision’s flow contracts."],
-  ["Contracts", "crane flow contract diff NAME", "Review rules, paths, and signature changes before approval."],
   ["Sessions", "crane session status", "Check the coverage of the configured session protection."],
   ["Sessions", "crane session capabilities", "Show which operations each installed agent can enforce."],
   ["Checks", "crane verify --base main --head HEAD", "Check a candidate revision against the signed base policy."],
   ["Network", "crane network diff", "Review changes to the signed network of agents."],
   ["Network", "crane network validate", "Check the topology and communication rules."],
   ["Agents", "crane agent adapters", "List network adapters and models."],
-  ["Anchors", "crane anchor diff ID", "Compare the draft guidance with the approved version."],
+  ["Crane Flows", "crane flow trace --from FILE:FUNCTION --flow NAME", "Trace the calls from an entry point."],
+  ["Crane Flows", "crane flow approve NAME --reason TEXT", "Approve a reviewed revision."],
+  ["Crane Flows", "crane flow retrace NAME", "Trace again and compare revisions."],
+  ["Pull Request Report", "crane verify --pr --base main --head HEAD --report review.json", "Check the proposed change and save the result."],
+  ["Pull Request Report", "crane report render review.json --format markdown", "Read the report as Markdown."],
+  ["Pull Request Report", "crane report verify review.json", "Verify a saved report offline."],
   ["Bricks", "crane brick types", "List the fixed Brick types, their settings, and what Crane does with each today."],
   ["Bricks", "crane brick create --type TYPE --name NAME", "Draft a Brick of one fixed type (or --file DRAFT.json). A draft grants nothing."],
   ["Bricks", "crane brick test ID --target flow:ID", "Simulate a Brick on a real Flow and list exactly which files the guard would restrict."],
   ["Bricks", "crane brick activate ID --reason TEXT", "Admin: sign a validated version into .crane/bricks.json. An active version never changes."],
   ["Bricks", "crane brick stack create", "Combine exact Brick versions into a named Stack, such as Production code change."],
-  ["Bricks", "crane brick attach ID@N --target flow:ID --context TEXT", "Pin an exact Brick or Stack version to a Flow, Zone, or Runbook, with its Current Context. Takes --dry-run."],
-  ["Bricks", "crane brick assign AGENT --targets flow:ID", "Assign an agent to Flows and Zones: the signed authority resident agents act under."],
+  ["Bricks", "crane brick attach ID@N --target flow:ID --context TEXT", "Pin an exact Brick or Stack version to a Flow or Zone, with its Current Context. Takes --dry-run."],
   ["Bricks", "crane brick monitor run", "Run the Monitoring Bricks' checks now (a schedule can call it)."],
-  ["Residents", "crane resident catalog", "Show the step types and trigger sources, and which can run today."],
-  ["Residents", "crane resident definition save --file DEFINITION.json", "Save an immutable definition version: its mission, triggers, allowed steps, and limits."],
-  ["Residents", "crane resident create --file ASSIGNMENT.json --dry-run", "Draft an assignment of one definition to one Flow, Zone, or Runbook, for 1 to 90 days."],
-  ["Residents", "crane resident test ID --event EVENT.json", "Plan only: would the trigger match, the context, the RCA path, the plan, and Crane's decision per step. Nothing runs."],
-  ["Residents", "crane resident activate ID --reason TEXT", "Admin: validate again and turn it on. It then sits ACTIVE_IDLE at zero model cost."],
-  ["Residents", "crane resident trigger --file EVENT.json", "Deliver a ci or webhook event, then run a tick."],
-  ["Residents", "crane resident status", "Ticks, idle ticks, model calls while idle, triggers, queue depth, cache, and outcomes."],
-  ["Residents", "crane resident activation ACTIVATION", "One activation's timeline: trigger, context, causes, plan, decisions, approvals, and verification."],
-  ["Residents", "crane resident approve ACTIVATION --step STEP --reason TEXT", "Admin: approve a waiting step (or --deny). Bound to the plan digest and the signed state."],
-  ["Residents", "crane resident pause ID --reason TEXT", "Pause an assignment (also resume or revoke). Making things stricter never needs an admin."],
 ].map(([group, command, help]) => ({ group, command, help }));
 
 const $ = (selector, root) => (root || document).querySelector(selector);
@@ -150,9 +123,23 @@ for (const edit of edits) {
     }
   });
 }
-$("#profile").addEventListener("change", (event) => {
-  $("#agent-profile").textContent = event.target.value;
-});
+// Reuse the same controls for the 3D monitor and the accessible flat page.
+const workspaceButtons = $$(".workspace-picker button");
+const agents = $$("#get [data-agent]");
+function showWorkspace(action,profile) {
+  for (const button of workspaceButtons) button.setAttribute("aria-pressed", String(button.dataset.action === action));
+  for (const button of agents) button.setAttribute("aria-pressed", String(button.dataset.agent === profile));
+  $("#get .agents").hidden = action !== "setup";
+  const suffix = action === "setup" ? " --profile " + profile : action === "rebind" ? " OLD_REMOTE" : "";
+  $("#setup-code").replaceChildren("crane workspace " + action, make("span", {}, suffix));
+  $("#workspace-note").textContent = action === "setup"
+    ? "Connect to origin, verify signed rules and install hooks. Only new repositories get a baseline at HEAD."
+    : WORKSPACE[action];
+  $("#get").dispatchEvent(new Event("workspace-change"));
+}
+for (const button of workspaceButtons) button.addEventListener("click", () => showWorkspace(button.dataset.action, $('#get [data-agent][aria-pressed="true"]').dataset.agent));
+for (const button of agents) button.addEventListener("click", () => showWorkspace("setup",button.dataset.agent));
+showWorkspace("setup","claude");
 
 // ------------------------------------------------------------------ download and install
 // Downloads are named by platform (crane-0.5.10-windows.zip); releases before 0.5.11 used Rust's
@@ -192,7 +179,7 @@ function formatSize(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed
 function showOs(next) {
   os = next;
   for (const tab of $$("#os-tabs [role=tab]")) { const on = tab.dataset.os === os; tab.setAttribute("aria-selected", String(on)); tab.tabIndex = on ? 0 : -1; }
-  const tag = latest ? latest.tag_name : $(".release-link span").textContent;
+  const tag = latest ? latest.tag_name : "v0.6.2";
   $("#installation").setAttribute("aria-labelledby", "tab-" + os);
   $("#install-code").textContent = INSTALL[os](tag);
   $("#install-caption").textContent = os === "macos" ? "Install on macOS · Apple silicon" : "Install on " + NAMES[os];
@@ -241,7 +228,7 @@ async function loadReleases() {
       releases = cached && cached.releases;
     }
   }
-  if (!releases || !releases.length) { $("#release-meta").textContent = "Showing setup commands for Crane v0.6.2. See GitHub for the latest build."; return; }
+  if (!releases || !releases.length) { $("#release-meta").textContent = "Showing downloads for Crane v0.6.2. See GitHub for the latest build."; return; }
   // The newest stable release that carries binaries (a release whose build failed has none)
   const stable = releases.filter((release) => !release.draft && !release.prerelease);
   latest = stable.find((release) => /^v?\d+\.\d+\.\d+$/.test(release.tag_name) &&
@@ -250,11 +237,6 @@ async function loadReleases() {
   const date = latest.published_at ? new Date(latest.published_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
   $("#release-meta").textContent = "Crane " + latest.tag_name + (date ? " · released " + date : "");
   $("#release-page").href = latest.html_url;
-  const releaseLink = $(".release-link");
-  if (plain(latest.tag_name) !== plain($("span", releaseLink).textContent)) {
-    $("span", releaseLink).textContent = latest.tag_name;
-    releaseLink.href = latest.html_url;
-  }
   showOs(os);
   const published = releases.filter((release) => !release.draft);
   setStat("releases", published.length);
@@ -297,7 +279,7 @@ document.addEventListener("keydown", (event) => { if (event.key === "Escape") hi
 window.addEventListener("scroll", hideTip, { passive: true });
 
 const GROUPS = [...new Set(COMMANDS.map((item) => item.group))];
-let group = "Basics";
+let group = "Workspace";
 function renderGroups() {
   $("#command-groups").replaceChildren(...GROUPS.map((name) => make("button", {
     type: "button",
@@ -390,3 +372,10 @@ for (const link of $$('a[href^="#"]')) {
 window.addEventListener("hashchange", () => openResource(location.hash.slice(1)));
 openResource(location.hash.slice(1));
 $("#year").textContent = String(new Date().getFullYear());
+
+// Allow time for the local 3D modules to start, with a readable fallback.
+setTimeout(() => {
+  if (document.body.classList.contains("booting")) {
+    document.body.classList.replace("booting", "flat");
+  }
+}, 9000);

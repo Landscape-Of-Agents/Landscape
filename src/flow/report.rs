@@ -90,6 +90,30 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
         Err(error) => return json!({"error": error}),
     };
     let runtime = workspace.trust().map(|trust| trust.runtime()).ok();
+    let recent = runtime
+        .as_deref()
+        .and_then(|dir| {
+            crate::telemetry::events::EventStore::open(dir)
+                .read_all()
+                .ok()
+        })
+        .map(|events| crate::telemetry::review::history(&events))
+        .unwrap_or_default();
+    let mut anchors = BTreeMap::<String, Vec<String>>::new();
+    if let Ok(book) = crate::anchor::model::Book::of(&state) {
+        for anchor in book.ordered() {
+            if let Some(v) = anchor.current() {
+                for (kind, id) in [("flow", &v.intent.flow), ("zone", &v.intent.zone)] {
+                    if let Some(id) = id {
+                        anchors
+                            .entry(format!("{kind}:{id}"))
+                            .or_default()
+                            .push(anchor.anchor_id.clone());
+                    }
+                }
+            }
+        }
+    }
     let results = runtime
         .as_deref()
         .map(watch::test_results)
@@ -133,7 +157,7 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
                 "id": zone.id, "key": key, "description": zone.description,
                 "criticality": name(zone.criticality), "ceiling": zone.autonomy_ceiling.name(), "status": name(zone.status),
                 "files": files.get(&key), "bricks": bricks.get(&key).cloned().unwrap_or_default(),
-                "owner": zone.owner,
+                "owner": zone.owner, "parent":zone.parent,"recent":recent.get(&key),"anchors":anchors.get(&key),
             })
         })
         .collect::<Vec<_>>();
@@ -166,7 +190,7 @@ pub(crate) fn collect(workspace: &Workspace) -> Value {
                 "id": flow.id, "key": key, "description": flow.description, "entry_points": flow.entry_points,
                 "stages": flow.stages.iter().map(|stage| stage.id.clone()).collect::<Vec<_>>(),
                 "criticality": name(flow.criticality), "ceiling": flow.autonomy_ceiling.name(), "status": name(flow.status),
-                "max_depth": flow.max_depth.unwrap_or(trace::DEFAULT_DEPTH), "owner": flow.owner,
+                "max_depth": flow.max_depth.unwrap_or(trace::DEFAULT_DEPTH), "owner": flow.owner, "recent":recent.get(&key),"anchors":anchors.get(&key),
                 "files": files.get(&key), "bricks": bricks.get(&key).cloned().unwrap_or_default(),
                 "priority": knowledge.priority.map(Priority::name), "enforce_model": knowledge.enforce_model, "routed": routed,
                 "people": knowledge.people,

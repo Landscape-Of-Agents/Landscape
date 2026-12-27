@@ -295,6 +295,19 @@ pub(crate) fn connect(
     workspace: &Workspace,
     method: Method,
     remote: &str,
+    privileges: Vec<String>,
+) -> Result<Connection, String> {
+    let connection = prepare_connection(workspace, method, remote, privileges)?;
+    save_connection(workspace, &connection)?;
+    Ok(connection)
+}
+
+/// Check the destination before signing a move, without recording a
+/// connection for a move that has not yet been proven.
+pub(crate) fn prepare_connection(
+    workspace: &Workspace,
+    method: Method,
+    remote: &str,
     mut privileges: Vec<String>,
 ) -> Result<Connection, String> {
     require_human("crane repo")?;
@@ -332,9 +345,15 @@ pub(crate) fn connect(
         connected_by: actor(),
     };
     probe(&connection).map_err(|error| format!("GitHub connection failed: {error}"))?;
-    let text = serde_json::to_string_pretty(&connection).map_err(io_error)?;
-    write_atomic(&connection_path(workspace)?, text.as_bytes())?;
     Ok(connection)
+}
+
+pub(crate) fn save_connection(
+    workspace: &Workspace,
+    connection: &Connection,
+) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(connection).map_err(io_error)?;
+    write_atomic(&connection_path(workspace)?, text.as_bytes())
 }
 
 /** Check the live connection status

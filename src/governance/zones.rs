@@ -143,6 +143,8 @@ pub(crate) struct Selectors {
 #[serde(default)]
 pub(crate) struct Zone {
     pub(crate) id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) parent: Option<String>,
     pub(crate) description: String,
     pub(crate) selectors: Selectors,
     pub(crate) owner: Option<String>,
@@ -813,6 +815,31 @@ pub(crate) fn resolve(
             graph: Some(graph),
         });
     }
+    // Hierarchy is explicit. Two unrelated teams can legitimately overlap.
+    // Strict ceiling descent also makes cycles impossible.
+    let by_id: BTreeMap<_, _> = governance.zones.iter().map(|z| (&z.id, z)).collect();
+    let coverage: BTreeMap<_, _> = resolution
+        .entities
+        .iter()
+        .filter(|e| e.kind == "zone")
+        .map(|e| (&e.id, &e.files))
+        .collect();
+    for child in &governance.zones {
+        let Some(id) = &child.parent else { continue };
+        let valid = by_id.get(id).is_some_and(|parent| {
+            child.autonomy_ceiling < parent.autonomy_ceiling
+                && child.criticality >= parent.criticality
+                && (child.status != Lifecycle::Active || parent.status == Lifecycle::Active)
+                && coverage
+                    .get(&child.id)
+                    .zip(coverage.get(id))
+                    .is_some_and(|(inner, outer)| inner.is_subset(outer))
+        });
+        if !valid {
+            resolution.findings.push(finding("zone_hierarchy",Severity::High,
+                format!("zone {} must be inside parent {id} with a strictly lower autonomy ceiling and no lower criticality. Active children require active parents.",child.id)));
+        }
+    }
     // Source markers: zones and flows can also be marked by comments inside files. A file too large
     // to scan that still holds a marker cannot be enforced, so it is reported
     resolution.findings.extend(stage_findings(governance));
@@ -967,6 +994,27 @@ pub(crate) fn resolve(
         let mut stack: Vec<(&str, usize)> = Vec::new();
         for (line, start, id) in events {
             if *start {
+                if let Some(child) = governance.zones.iter().find(|zone| zone.id == *id) {
+                    let enclosing = stack
+                        .iter()
+                        .rev()
+                        .find_map(|(name, _)| governance.zones.iter().find(|z| z.id == *name));
+                    let outside = child.parent.as_ref().is_some_and(|parent| {
+                        !coverage
+                            .get(parent)
+                            .is_some_and(|files| files.contains(*path))
+                            && !stack.iter().any(|(name, _)| *name == parent)
+                    });
+                    if outside
+                        || enclosing.is_some_and(|outer| {
+                            child.autonomy_ceiling >= outer.autonomy_ceiling
+                                || child.criticality < outer.criticality
+                        })
+                    {
+                        resolution.findings.push(finding("zone_hierarchy",Severity::High,
+                            format!("{path}:{line}: zone {id} must stay within its parent and tighten the enclosing zone's baseline")));
+                    }
+                }
                 stack.push((id, *line));
             } else if stack.last().is_some_and(|(open, _)| open == id) {
                 stack.pop();
@@ -1151,7 +1199,11 @@ pub(crate) fn cached_limits(
         Err(error) => return Err(format!("could not read .crane/{FILE}: {error}")),
     };
     // Bricks tighten the limits (brick::effect), so their signed store is part of the fingerprint
-    let mut material = format!("{text}\n{}\n{}\n", state.generation(), state.bricks_digest);
+    let mut material = format!(
+        "hierarchy-v1\n{text}\n{}\n{}\n",
+        state.generation(),
+        state.bricks_digest
+    );
     for path in git::list_files(&workspace.root)? {
         if let Ok(metadata) = fs::metadata(workspace.root.join(&path)) {
             let modified = metadata
@@ -1175,11 +1227,10 @@ pub(crate) fn cached_limits(
     let governance = load(workspace)?;
     let policies = PolicySet::load(workspace)?;
     let resolution = resolve(workspace, &governance, state, &policies)?;
-    if let Some(problem) = resolution
-        .findings
-        .iter()
-        .find(|finding| finding.code.starts_with("source_marker_") && finding.blocking())
-    {
+    if let Some(problem) = resolution.findings.iter().find(|finding| {
+        (finding.code.starts_with("source_marker_") || finding.code == "zone_hierarchy")
+            && finding.blocking()
+    }) {
         return Err(problem.message.clone());
     }
     let mut limits = Limits::new();

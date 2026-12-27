@@ -11,6 +11,7 @@ pub(crate) mod ledger;
 pub(crate) mod model;
 pub(crate) mod query;
 pub(crate) mod redact;
+pub(crate) mod review;
 pub(crate) mod rules;
 pub(crate) mod spec;
 pub(crate) mod spec_bricks;

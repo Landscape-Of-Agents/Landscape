@@ -24,17 +24,50 @@ editor: install it from the
 
 ## Quick start
 
-```bash
-crane repo --https https://github.com/OWNER/REPO    # connect the clone to its GitHub repository
-crane init                                          # create .crane/ and a signing key
-crane checkpoint baseline                           # trusted baseline = current HEAD
+From a Git clone with a GitHub `origin`, choose your agent and run one command.
+For a build that doesn't recognize `crane workspace --help`, build from source as described above.
 
+```bash
+crane workspace setup --profile claude
+```
+
+Use `claude`, `codex`, `copilot`, or `gemini`. Omit `--profile` to skip hooks.
+Review HEAD before first setup. On an existing team repository, pull the committed
+`.crane/` and compare the owner fingerprint with the owner before accepting it.
+Review and commit the new rules and project hook settings you want to share.
+
+### Workspace actions
+
+Pick the action you need. These commands are independent.
+
+| Command | Effect |
+| --- | --- |
+| `crane workspace setup [--profile PROFILE]` | Connect, initialize or join, validate, and optionally install and check hooks. Only a newly initialized repository gets a `baseline` checkpoint at HEAD. |
+| `crane workspace init` | Connect and create or join signed rules, then validate. Leaves checkpoints and hooks alone. Also reconnects after a disconnect. |
+| `crane workspace delete [--profile PROFILE]` | Remove the saved connection on this machine. Include a profile to remove its Crane hooks too. Keeps Git remotes, signed state, keys, and history. |
+| `crane workspace rebind OLD_REMOTE` | After a transfer or rename, verify the move from the old Git URL, carry trust forward, reconnect to the new origin and validate. |
+
+The shortcuts detect HTTPS and SSH origins and reuse an existing connection for the same
+repository, including GitHub CLI access and explicit privileges. A new destination starts
+without extra privileges. The individual `crane repo` and `crane init` commands remain available.
+
+For a move, update Git's `origin` first. The owner runs rebind and commits the re-signed
+`.crane/`. Teammates pull that commit and run the same rebind command with the old URL.
+For example, after moving away from `example/shop`, run
+`crane workspace rebind https://github.com/example/shop.git`.
+
+Setup never replaces a checkpoint or accepts a scope change. If you chose init first,
+review HEAD and use `crane checkpoint baseline` when you want a first checkpoint.
+Review scope changes separately with `crane scope diff` before recording them.
+
+### Add rules
+
+```bash
 crane protect app/payments.py start-line 12 end-line 30 context "Fees are audited; keep the rate."
 crane target  app/refunds.py  start-line 5 end-line 18 change_type logical_bn context "Refunds must be partial-aware."
 
 crane validate          # integrity, syntax, and markers
 crane test .            # run every preserve/target command
-crane agent install --profile claude
 ```
 
 Then open the dashboard at <https://dashboard.agentslandscape.cloud> and sign in with GitHub.
@@ -56,6 +89,7 @@ comments); whitespace-only changes never satisfy a target.
 
 | Area | Commands |
 | --- | --- |
+| [Workspace](#workspace-actions) | `workspace setup [--profile PROFILE]`, `workspace init`, `workspace delete [--profile PROFILE]`, `workspace rebind OLD_REMOTE` |
 | Basic | `--version`, `init`, `checkpoint [NAME]`, `protect FILE ...`, `target FILE ...`, `--set default policy\|checkpoint NAME`, `parse file FILE`, `validate`, `test .`, `add policy-context file FILE [policy NAME]`, `policy-context NAME --view` |
 | Repository | `repo --ssh\|--https\|--gh-cli REMOTE [privileges]`, `repo status`, `repo --view`, `repo del`, `repo rebind OLD_REMOTE`, `github`, `github days DAYS` |
 | Policies | `create policy NAME FILENAME`, `add policy NAME marker MARKER`, `policy NAME status` |

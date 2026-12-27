@@ -144,6 +144,8 @@ pub(crate) const OPERATIONS: &[(&str, Role, &str)] = &[
         Role::Admin,
         "Set a flow's priority and model routing",
     ),
+    ("flow-zone-add", Role::Admin, "Create a governed zone"),
+    ("flow-zone-edit", Role::Admin, "Update a zone baseline"),
     ("flow-context-add", Role::Admin, "Add context to a flow"),
     (
         "flow-context-remove",
@@ -700,6 +702,29 @@ fn flow_check(op: &str, params: &Value) -> Result<Value, String> {
     };
     // Each operation keeps exactly the fields its crane flow command takes
     Ok(match op {
+        "flow-zone-add" | "flow-zone-edit" => {
+            let zone = name("zone", params["zone"].as_str().unwrap_or_default())?;
+            let parent = short(params, "parent", 120, false)?;
+            if !parent.is_empty() {
+                name("parent", &parent)?;
+            }
+            let pattern = short(params, "pattern", 500, op == "flow-zone-add")?;
+            if pattern.starts_with('/') || pattern.contains("..") || pattern.contains(['\\', ':']) {
+                return Err("use a repository-relative path glob".into());
+            }
+            let ceiling = short(params, "ceiling", 20, true)?;
+            let criticality = short(params, "criticality", 20, true)?;
+            if !matches!(
+                ceiling.as_str(),
+                "observe" | "assisted" | "delegated" | "autonomous"
+            ) || !matches!(
+                criticality.as_str(),
+                "routine" | "sensitive" | "critical" | "restricted"
+            ) {
+                return Err("invalid zone baseline".into());
+            }
+            json!({"zone":zone,"parent":parent,"pattern":pattern,"ceiling":ceiling,"criticality":criticality})
+        }
         // Trace: a starting symbol, an optional Flow, and a bounded depth
         "flow-trace" => {
             let depth = bounded(params, "depth", 1, crate::flow::trace::MAX_DEPTH as u64)?;
@@ -973,6 +998,7 @@ fn flow_command(op: &str, params: &Value, why: &str) -> Vec<String> {
     };
     // The command and its positional arguments
     let mut args = match op {
+        "flow-zone-add" | "flow-zone-edit" => words(&["governance", op, &params.to_string(), why]),
         "flow-trace" => words(&["flow", "trace", "--from", &text("from")]),
         "flow-retrace" => words(&["flow", "retrace", &text("flow"), "--reason", why]),
         "flow-rewind" => words(&[

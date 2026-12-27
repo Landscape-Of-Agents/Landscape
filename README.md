@@ -60,6 +60,14 @@ enforces the policy in Claude Code, Codex, GitHub Copilot CLI, and Gemini CLI.
 | **Landscape** | The VS Code extension: protect code, draw zones and flows on a graph, and watch the context agents receive. |
 | **Dashboard** | DataSea: the organization's knowledge by section. Engineering holds every flow of a repository, what it calls, and who watches it. |
 
+## Set up a workspace
+
+With Crane installed, run `crane workspace setup --profile claude` in your Git clone.
+Choose `claude`, `codex`, `copilot`, or `gemini`. Review HEAD first, since a new setup
+records it as the trusted baseline. In a shared repository, verify the owner's fingerprint.
+See the [workspace commands](docs/surfaces/cli.md#workspace-actions) to initialize without
+hooks, disconnect, or rebind after a move.
+
 ## Get involved
 
 - **See everything at once:** the [complete system reference](docs/SYSTEM-README.md): every

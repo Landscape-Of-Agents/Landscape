@@ -320,8 +320,13 @@ impl Hook {
             .then(|| crate::contract::hooks::pre_edit(&self.state, &touched))
             .flatten();
         let guidance = [
-            zone_guidance,
             flow_guidance,
+            zone_guidance,
+            crate::telemetry::review::feedback(
+                &self.stores.directory,
+                &session.agent_id,
+                &entities,
+            ),
             contract_guidance,
             incident_notice,
             bricks.map(|bricks| bricks.text),
@@ -421,9 +426,11 @@ impl Hook {
                 )
             })
             .collect::<Vec<_>>();
-        let before = (allowed && matches!(action.operation, Operation::Execute | Operation::Other))
-            .then(|| tree(&self.workspace).ok())
-            .flatten();
+        let before = (allowed
+            && (matches!(action.operation, Operation::Execute | Operation::Other)
+                || (action.operation == Operation::Write && !limits.is_empty())))
+        .then(|| tree(&self.workspace).ok())
+        .flatten();
         let baseline = self
             .with_calls(session, |calls| calls.baseline.is_none())?
             .then(|| tree(&self.workspace).ok())
@@ -861,12 +868,43 @@ impl Hook {
                 failed,
             );
         }
+        let mut changed_targets = std::collections::BTreeSet::new();
         let mut attributed_files = None;
         if let Some(before) = record.as_ref().and_then(|record| record.before.as_ref()) {
             if let Ok(after) = tree(&self.workspace) {
-                let changed = tree_changes(before, &after);
+                let mut changed = tree_changes(before, &after);
+                if action.operation == Operation::Write {
+                    let declared = action
+                        .files
+                        .iter()
+                        .filter_map(|change| {
+                            repository_path(
+                                &self.workspace,
+                                self.provider.cwd.as_deref().map(std::path::Path::new),
+                                &change.path,
+                            )
+                        })
+                        .collect::<std::collections::BTreeSet<_>>();
+                    changed.retain(|path| declared.contains(path));
+                }
                 attributed_files = Some(changed.len());
-                self.with_calls(session, |calls| calls.attributed.extend(changed))?;
+                if !changed.is_empty() {
+                    if let Ok(limits) = crate::governance::zones::cached_limits(
+                        &self.workspace,
+                        &self.state,
+                        &self.stores.directory,
+                    ) {
+                        for file in &changed {
+                            if let Some(limit) = limits.get(file) {
+                                changed_targets.extend(limit.entities.iter().cloned());
+                            }
+                        }
+                    }
+                }
+                // A direct write remains attributed only to its declared files.
+                if action.operation != Operation::Write {
+                    self.with_calls(session, |calls| calls.attributed.extend(changed))?;
+                }
             }
         }
         if let Some(record) = &record {
@@ -1058,6 +1096,10 @@ impl Hook {
         event.payload["tool"] = json!(action.tool);
         event.payload["operation"] = json!(action.operation.name());
         event.payload["tool_failed"] = json!(failed);
+        if !changed_targets.is_empty() {
+            // Decision bindings already count a call in the activity graph.
+            event.payload["changed_scopes"] = json!(changed_targets);
+        }
         event.payload["scan_mode"] = json!(match action.operation {
             Operation::Write => "PATHS",
             Operation::Read => "NONE",

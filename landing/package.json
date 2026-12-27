@@ -1,12 +1,17 @@
 {
   "name": "agent-landscape",
   "private": true,
-  "description": "The Landscape of Agents landing page: static HTML with Tailwind CSS compiled at build time.",
+  "description": "The Landscape of Agents landing page: a three.js world (vendored, no bundler) with Tailwind CSS compiled at build time.",
   "scripts": {
+    "preview": "node preview.js",
     "build": "tailwindcss -i src/input.css -o public/styles.css --minify",
-    "dev": "tailwindcss -i src/input.css -o public/styles.css --watch"
+    "dev": "tailwindcss -i src/input.css -o public/styles.css --watch",
+    "vendor": "node vendor.js"
   },
   "devDependencies": {
     "tailwindcss": "3.4.17"
+  },
+  "dependencies": {
+    "three": "0.180.0"
   }
 }

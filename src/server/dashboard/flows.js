@@ -380,7 +380,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
   /** A short explanatory paragraph. */
   const note = (text) => h("p", { class: "fx-note" }, text);
   const ENDED_SHOWN_MS = 3 * 24 * 60 * 60 * 1000;
-  const SIGNED = new Set(["flow-approve", "flow-discard", "flow-priority", "flow-context-add", "flow-context-remove", "flow-person-add", "flow-person-remove", "flow-test-require", "flow-proposal-approve", "flow-proposal-reject", "flow-limit"]);
+  const SIGNED = new Set(["flow-zone-add","flow-zone-edit","flow-approve", "flow-discard", "flow-priority", "flow-context-add", "flow-context-remove", "flow-person-add", "flow-person-remove", "flow-test-require", "flow-proposal-approve", "flow-proposal-reject", "flow-limit"]);
   // Code owners of .crane/flows.json ask for these; only SIGNED ones change signed knowledge
   const OWNERS = new Set([...SIGNED, "flow-watch-edit"]);
   const CHECKS = [
@@ -416,6 +416,27 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
    * on a machine. fields: [{key, label, kind: text|textarea|select|number|check|stepper, options,
    * value, hint}]; a stepper also has min, max, and explain(value), and sends only a changed value.
    * options.steps replaces the closing note with the steps that follow. */
+  function zoneRequest(zone) {
+    const choices = values => values.map(v => [v, v]);
+    request(zone ? "flow-zone-edit" : "flow-zone-add", zone ? "Edit " + zone.id : "Add zone", {
+      params: zone ? { zone: zone.id } : {},
+      fields: [
+        ...zone ? [] : [{key:"zone",label:"Zone ID",required:true},{key:"pattern",label:"Repository path",hint:"src/payments/**",required:true}],
+        {key:"parent",label:"Parent zone ID (optional)",value:zone?.parent || ""},
+        {key:"criticality",label:"Criticality",kind:"select",value:zone?.criticality || "sensitive",options:choices(["routine","sensitive","critical","restricted"])},
+        {key:"ceiling",label:"Autonomy ceiling",kind:"select",value:zone?.ceiling || "assisted",options:choices(["autonomous","delegated","assisted","observe"])}
+      ],
+      effect:"An admin applies and signs this locally. Children must stay inside their parent, lower autonomy and keep or raise criticality."
+    });
+  }
+
+  function recentChanges(entity) {
+    return h("div", {class:"fx-section"}, h("h3", {}, "Last five observed changes"),
+      field("Semantic anchors", (entity.anchors || []).join(", ") || "None linked"),
+      ...(entity.recent || []).map(row => field(dt(row.at), [row.agent,row.operation,row.result,row.verdict && ("Session " + row.verdict + " · " + row.grievances + " grievances")].filter(Boolean).join(" · "))),
+      !entity.recent?.length ? h("p",{class:"fx-note"},"No changes reported by this machine.") : null);
+  }
+
   function request(op, title, options) {
     options = options || {};
     const inputs = {};
@@ -722,6 +743,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
     root.append(h("div", { class: "fx-head" },
       h("div", {}, h("h1", { class: "fx-title" }, "Flows"), h("p", { class: "fx-meta" }, "Where work runs in this repository, what it calls, and who watches it. Reported by ", data.reported_by ? data.reported_by.actor : "a member", " · ", dt(data.reported_at))),
       h("div", { class: "fx-spacer" }),
+      h("button", { class:"fx-btn", type:"button", onclick:()=>zoneRequest(null) }, "Add zone"),
       h("button", { class: "fx-btn primary", type: "button", onclick: () => request("flow-trace", "Trace a new flow", { effect: "Crane follows the calls from a starting point through the repository and saves the result as a draft. The same code always gives the same trace; a code owner or admin approves it.", fields: [
         { key: "from", label: "Starting point (function, RPC handler, or path:Symbol)", hint: "api/pay.py:CheckoutService.submit", required: true },
         { key: "flow", label: "Flow id (made from the starting point when empty)", hint: "checkout" },
@@ -1062,6 +1084,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       else if (state.filter === "agents") pane = list(agents.map((assignment, index) => itemRow({ type: "assignment", id: index, key: "zone:" + zone.id }, assignment.agent, (assignment.targets || []).join(", "), chip(assignment.runtime_status || assignment.assignment_status))), "No agent is assigned to this zone (assign one on the Bricks page).");
       else if (state.filter === "bricks") pane = bricksList(zone.bricks || []);
       else pane = h("div", { class: "fx-grid" }, field("Description", zone.description), field("Criticality", zone.criticality), field("Autonomy ceiling", zone.ceiling), field("Status", zone.status), field("Files covered", empty(zone.files) ? "" : String(zone.files)), field("Owner", zone.owner), field("Flows through it", String(through.length)));
+      if (state.filter === "overview") pane = [h("div",{class:"fx-acts"}, h("button",{class:"fx-btn small",type:"button",onclick:()=>zoneRequest(zone)},"Edit zone"),field("Parent", zone.parent || "Root")), pane, recentChanges(zone)];
       return { head, chips: nav, pane, peek: state.peek ? sharedPeek(state.peek) : null };
     }
 
@@ -1109,7 +1132,7 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       else if (state.filter === "contracts") pane = contractsPane(flow, flowContracts);
       else if (state.filter === "runs") pane = runsPane(flow, flowRuns);
       else if (state.filter === "impact") pane = impactPane(flow, flowImpact);
-      else pane = overviewPane(flow, watchers, agents);
+      else pane = [overviewPane(flow, watchers, agents), recentChanges(flow)];
       let peek = state.peek ? sharedPeek(state.peek) : null;
       if (!peek && state.filter === "overview") peek = [peekHead("At a glance", flow.id), field("Monitored by", monitorsOf("flow:" + flow.id, flow.id).join(", ") || "nobody"), field("Zones", (flow.stages || []).join(" → ")), field("Required tests", String((flow.tests || []).filter((test) => test.required).length)), field("Incidents", String(flow.incidents || 0))];
       return { head, chips: nav, pane, peek };

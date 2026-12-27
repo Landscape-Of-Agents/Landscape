@@ -47,6 +47,7 @@ mod selection;
 mod session;
 mod skill;
 mod verification;
+mod workspace;
 
 use std::env;
 
@@ -106,6 +107,7 @@ fn dispatch(arguments: &[String]) -> Result<(), String> {
             println!("crane {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
+        ["workspace", ..] => workspace::run(&arguments[1..]),
         ["init", ..] => governance::init(&rest(1)),
         ["checkpoint", ..] => governance::checkpoint(&rest(1)),
         ["protect", ..] => governance::select(crate::selection::registry::Operation::Preserve, &rest(1)),
@@ -130,6 +132,7 @@ fn dispatch(arguments: &[String]) -> Result<(), String> {
         ["github", ..] => repo::github(&rest(1)),
         ["task", ..] => runtime::task(&rest(1)),
         ["session", ..] => session::session(&rest(1)),
+        ["review", ..] => crate::telemetry::review::command(&words[1..]),
         ["doctor", ..] => session::doctor(&rest(1)),
         ["verify", ..] if words.contains(&"--pr") => prverify::verify(&rest(1)),
         ["verify", ..] => session::verify(&rest(1)),
@@ -184,6 +187,12 @@ fn dispatch(arguments: &[String]) -> Result<(), String> {
 /** The command reference printed by crane help */
 const HELP: &str = r#"Crane: signed selection contracts and runtime enforcement for AI coding agents
 
+Workspace (uses the clone's origin)
+  crane workspace setup [--profile claude|codex|copilot|gemini]
+  crane workspace init                 (connect and initialize or join without a checkpoint)
+  crane workspace delete [--profile PROFILE]  (disconnect, keep signed rules and keys)
+  crane workspace rebind OLD_REMOTE    (after updating origin for a move or rename)
+
 Basic
   crane --version
   crane init
@@ -205,6 +214,10 @@ Repository
              [gh-actions] [gh-branches] [gh-insights]
   crane github
   crane github days DAYS
+  crane review show [SESSION] | history zone:ID|flow:ID
+  crane review notify slack|whatsapp|gmail ADDRESS|off
+  crane review send SESSION slack|whatsapp|gmail ADDRESS|pr NUMBER
+  crane review approve SESSION "amended feedback"
   crane repo status
   crane repo --view
   crane repo del

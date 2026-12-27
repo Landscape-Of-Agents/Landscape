@@ -334,6 +334,8 @@ function refreshGraph(): Promise<GraphData | undefined> {
     return data;
   })().finally(() => {
     graphRunning = undefined;
+    if (graphError) lastGraph = undefined;
+    decorateAll();
     FoxxSidebar.update();
     FoxxGraph.update(lastGraph, graphError);
     Workbench.update(BRICKS_PANEL);
@@ -751,7 +753,7 @@ async function runAction(action: string, values: Record<string, string | boolean
       const missing = needSelection();
       if (missing) return missing;
       const id = value("id");
-      const zone: ZoneInput = { id, description: value("description"), criticality: value("criticality") as ZoneInput["criticality"], autonomy_ceiling: value("ceiling") as ZoneInput["autonomy_ceiling"], selectors: cover() };
+      const zone: ZoneInput = { id, parent: value("parent") || undefined, description: value("description"), criticality: value("criticality") as ZoneInput["criticality"], autonomy_ceiling: value("ceiling") as ZoneInput["autonomy_ceiling"], selectors: cover() };
       return governed((text) => {
         let next = addZone(text, zone);
         if (lines.length) next = addContext(next, "zone", id, lines);
@@ -1269,6 +1271,9 @@ async function test(): Promise<boolean | undefined> {
 /**
  * Decorate the selections of every visible editor (decorations never change the file).
  */
+const scopeLabel = vscode.window.createTextEditorDecorationType({
+  after: { margin: "0 0 0 2em", color: new vscode.ThemeColor("editorCodeLens.foreground") },
+});
 function decorateAll(): void {
   for (const editor of vscode.window.visibleTextEditors) {
     const file = relative(editor.document.uri.fsPath);
@@ -1285,6 +1290,14 @@ function decorateAll(): void {
         });
     editor.setDecorations(preserveDecoration, ranges("preserve"));
     editor.setDecorations(targetDecoration, ranges("target"));
+    const scopes = (lastGraph?.nodes ?? []).filter(node =>
+      (node.kind === "zone" || node.kind === "flow") && node.paths?.includes(file));
+    const names = scopes.map(node => node.kind + " · " + node.name + " (" + node.ceiling + ", " + node.status + ")");
+    editor.setDecorations(scopeLabel, names.length ? [{
+      range: editor.document.lineAt(0).range,
+      hoverMessage: names.join("\n\n"),
+      renderOptions: { after: { contentText: names.slice(0, 2).join("   |   ") + (names.length > 2 ? " +" + (names.length - 2) : "") } },
+    }] : []);
   }
 }
 

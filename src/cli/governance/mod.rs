@@ -13,6 +13,7 @@ mod zones;
 pub(crate) use admin::admin;
 pub(crate) use checks::{test, validate};
 pub(crate) use init::init;
+pub(super) use init::initialize;
 pub(crate) use policies::{add_context, create_policy, move_marker, policy_status, view_context};
 pub(crate) use selections::{
     checkpoint, parse, select, set_default_checkpoint, set_default_policy,

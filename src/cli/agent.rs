@@ -36,7 +36,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     - Result<AgentKind, String>
     - Error if it is missing or not claude or codex
 */
-fn profile(args: &[String]) -> Result<AgentKind, String> {
+pub(super) fn profile(args: &[String]) -> Result<AgentKind, String> {
     let parsed = Args::parse(args, &["profile"], &[])?;
     parsed.expect_positional(
         0,
@@ -59,7 +59,7 @@ fn profile(args: &[String]) -> Result<AgentKind, String> {
  * Output
     - Result<(), String>
 */
-fn install_hooks(kind: &AgentKind) -> Result<(), String> {
+pub(super) fn install_hooks(kind: &AgentKind) -> Result<(), String> {
     let added = install::install(*kind)?;
     if added.is_empty() {
         println!("Crane {} hooks are already installed", kind.display());
@@ -86,7 +86,7 @@ fn install_hooks(kind: &AgentKind) -> Result<(), String> {
  * Output
     - Result<(), String>
 */
-fn uninstall_hooks(kind: &AgentKind) -> Result<(), String> {
+pub(super) fn uninstall_hooks(kind: &AgentKind) -> Result<(), String> {
     let removed = install::uninstall(*kind)?;
     if removed == 0 {
         println!(
@@ -109,7 +109,7 @@ fn uninstall_hooks(kind: &AgentKind) -> Result<(), String> {
     - Result<(), String>
     - Error listing the problems
 */
-fn validate_hooks(kind: &AgentKind) -> Result<(), String> {
+pub(super) fn validate_hooks(kind: &AgentKind) -> Result<(), String> {
     let report = install::validate(*kind)?;
     println!(
         "{} hooks ({}): {}",

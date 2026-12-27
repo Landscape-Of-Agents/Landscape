@@ -1,22 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 96 96" role="img" aria-label="Landscape of Agents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" role="img" aria-label="Landscape of Agents">
   <title>Landscape of Agents</title>
-  <defs>
-    <linearGradient id="left" x1="0" y1="0" x2=".65" y2="1">
-      <stop stop-color="#fff"/>
-      <stop offset="1" stop-color="#d4d4d8"/>
-    </linearGradient>
-    <linearGradient id="right" x1=".2" y1="0" x2=".8" y2="1">
-      <stop stop-color="#84848b"/>
-      <stop offset="1" stop-color="#bcbcc1"/>
-    </linearGradient>
-  </defs>
-  <!-- Two folded guardrails enclosing a single agent. -->
-  <path fill="#fff" d="M48 1 62 9 48 18 34 9Z"/>
-  <path fill="url(#left)" d="M34 9 48 17 48 27 20 76 2 66Z"/>
-  <path fill="url(#right)" d="M62 9 48 17 48 27 76 76 94 66Z"/>
-  <path fill="#626268" d="M48 27 48 37 24 78 20 76Z"/>
-  <path fill="#424246" d="M48 27 48 37 72 78 76 76Z"/>
-  <path fill="#fff" d="M48 59 62 67 48 76 34 67Z"/>
-  <path fill="#d4d4d8" d="M34 67 48 75 48 94 34 86Z"/>
-  <path fill="#99999f" d="M62 67 48 75 48 94 62 86Z"/>
+  <!-- The same facets form the silver crane above the central station. -->
+  <polygon fill="#b5b5bd" points="34,55 65,6 58,54 48,70"/>
+  <polygon fill="#707078" points="48,70 65,6 58,54"/>
+  <polygon fill="#dddde1" points="1,49 41,59 55,78"/>
+  <polygon fill="#fafafa" points="8,13 51,42 63,68 42,66"/>
+  <polygon fill="#bcbcc4" points="8,13 63,68 42,66"/>
+  <polygon fill="#f2f2f4" points="55,78 79,30 83,40 65,73"/>
+  <polygon fill="#9c9ca6" points="79,30 99,45 83,40"/>
+  <polygon fill="#85858e" points="34,63 63,68 55,78"/>
+  <polygon fill="#fdfdff" points="34,63 55,78 43,94"/>
 </svg>

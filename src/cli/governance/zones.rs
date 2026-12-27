@@ -17,6 +17,14 @@ use serde_json::json;
       blocking findings (unknown references, duplicate identifiers, unresolved flows, stage cycles)
 */
 pub(crate) fn governance(args: &[String]) -> Result<(), String> {
+    if let [op, input, reason, format, json] = args {
+        if matches!(op.as_str(), "flow-zone-add" | "flow-zone-edit")
+            && format == "--format"
+            && json == "json"
+        {
+            return edit_zone(op, input, reason);
+        }
+    }
     if args.first().map(String::as_str) == Some("graph") {
         return graph(&args[1..]);
     }
@@ -114,5 +122,91 @@ fn graph(args: &[String]) -> Result<(), String> {
             }
         );
     }
+    Ok(())
+}
+
+/// A dashboard request is applied only by a local human with signing rights.
+/// Preserve non-zone settings and refuse to sign unrelated pending edits.
+fn edit_zone(op: &str, input: &str, reason: &str) -> Result<(), String> {
+    use crate::governance::{
+        state::{integrity, State},
+        zones,
+    };
+    use crate::platform::files::write_atomic;
+    use std::fs;
+    require_human("apply zone request")?;
+    let w = Workspace::locate()?;
+    let state = State::load(&w)?;
+    if let Some(problem) = integrity(&w, &state, &w.trust()?)
+        .into_iter()
+        .find(|f| f.blocking())
+    {
+        return Err(problem.message);
+    }
+    let params = crate::brick::requests::check(
+        op,
+        &serde_json::from_str(input).map_err(|e| e.to_string())?,
+        reason,
+    )?;
+    let path = w.file(zones::FILE);
+    let original = match fs::read_to_string(&path) {
+        Ok(s) => Some(s),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut doc: serde_yaml::Value =
+        serde_yaml::from_str(original.as_deref().unwrap_or("version: 1\n"))
+            .map_err(|e| e.to_string())?;
+    if doc["zones"].is_null() {
+        doc["zones"] = serde_yaml::Value::Sequence(vec![]);
+    }
+    let rows = doc["zones"]
+        .as_sequence_mut()
+        .ok_or("expected a list of zones")?;
+    let id = params["zone"].as_str().unwrap_or_default();
+    let index = rows.iter().position(|r| r["id"].as_str() == Some(id));
+    let row = match (op, index) {
+        ("flow-zone-add", None) => {
+            rows.push(
+                serde_yaml::to_value(
+                    json!({"id":id,"status":"active","selectors":{"paths":[params["pattern"]]}}),
+                )
+                .map_err(|e| e.to_string())?,
+            );
+            rows.last_mut().unwrap()
+        }
+        ("flow-zone-edit", Some(i)) => &mut rows[i],
+        _ => return Err("zone already exists or no longer exists. Refresh the dashboard.".into()),
+    };
+    for (field, key) in [
+        ("autonomy_ceiling", "ceiling"),
+        ("criticality", "criticality"),
+        ("parent", "parent"),
+    ] {
+        row[field] = if params[key] == "" {
+            serde_yaml::Value::Null
+        } else {
+            serde_yaml::Value::String(params[key].as_str().unwrap_or_default().to_owned())
+        };
+    }
+    let updated = serde_yaml::to_string(&doc).map_err(|e| e.to_string())?;
+    write_atomic(&path, updated.as_bytes())?;
+    if let Err(error) = sign_with(
+        &w,
+        "crane governance zone",
+        json!({"zone":id,"reason":reason}),
+        |_| Ok(()),
+    ) {
+        if let Some(old) = original {
+            write_atomic(&path, old.as_bytes())?;
+        } else {
+            fs::remove_file(path).map_err(|e| e.to_string())?;
+        }
+        return Err(error);
+    }
+    println!(
+        "{}",
+        json!({"status":"ok","summary":format!("Signed zone {id}. Review and commit governance.yaml.")})
+    );
     Ok(())
 }

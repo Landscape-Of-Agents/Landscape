@@ -20,6 +20,7 @@ export interface GraphNode {
   criticality?: string;
   ceiling?: string;
   files?: number;
+  paths?: string[];
   stage_of?: string[];
   stages?: string[];
   top_level?: boolean;

@@ -410,6 +410,7 @@ pub(crate) fn build(workspace: &Workspace) -> Result<Value, String> {
             "id": node,
             "kind": "zone",
             "name": zone.id,
+            "parent": zone.parent, "paths": files,
             "description": zone.description,
             "status": zone.status,
             "criticality": zone.criticality,
@@ -421,6 +422,16 @@ pub(crate) fn build(workspace: &Workspace) -> Result<Value, String> {
         }));
         kinds.insert(zone.id.clone(), "zone");
         zone_files.insert(node, files);
+    }
+    for zone in &governance.zones {
+        if let Some(parent) = &zone.parent {
+            graph.edge(
+                &format!("zone:{parent}"),
+                &format!("zone:{}", zone.id),
+                "nests",
+                None,
+            );
+        }
     }
     for flow in &governance.flows {
         let files = covered("flow", &flow.id);
@@ -439,6 +450,7 @@ pub(crate) fn build(workspace: &Workspace) -> Result<Value, String> {
             "id": node,
             "kind": "flow",
             "name": flow.id,
+            "paths": files,
             "description": flow.description,
             "status": flow.status,
             "criticality": flow.criticality,

@@ -15,6 +15,7 @@ export const SELECTOR_KINDS = ["paths", "files", "directories", "symbols", "sele
 
 /** A zone as the editor creates it. */
 export interface ZoneInput {
+  parent?: string;
   id: string;
   description: string;
   owner?: string;
@@ -123,6 +124,7 @@ export function addZone(text: string, zone: ZoneInput): string {
   sequence(document, "zones").add(
     document.createNode({
       id: zone.id,
+      ...(zone.parent ? { parent: zone.parent } : {}),
       description: zone.description,
       ...(zone.owner ? { owner: zone.owner } : {}),
       selectors,

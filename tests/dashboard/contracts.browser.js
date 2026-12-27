@@ -44,6 +44,7 @@ function flowsView(report, contracts) {
   view.reported_at = report.collected_at;
   view.requests = [];
   view.operations = [];
+  view.zones.push({id:"payments",key:"zone:payments",status:"active",parent:"app",ceiling:"assisted",criticality:"critical",files:1,anchors:["A-22"],recent:[{at:1700000000000,agent:"agent-a",operation:"write",verdict:"concern",grievances:2}]});
   return view;
 }
 
@@ -112,6 +113,20 @@ async function step(name, body) {
   try {
     await browser.open(base + "#/engineering/flows");
     await browser.until(`document.querySelector('.fx-node[data-key="flow:TicketEscalation"]')`, "the TicketEscalation node");
+
+    await step("zone history, links and admin request forms", async () => {
+      const press = label => browser.eval(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === ${JSON.stringify(label)}).click()`);
+      await press("Add zone");
+      check(await browser.eval("!!document.querySelector('#fx-pattern')"),"new zone has a path selector");
+      await press("Cancel");
+      await browser.eval(`document.querySelector('.fx-node[data-key="zone:payments"]').focus()`);
+      await browser.key("Enter", 13);
+      await browser.until("document.querySelector('.fx-pane')?.textContent.includes('2 grievances')", "last changes");
+      check(await browser.eval("document.querySelector('.fx-pane').textContent.includes('A-22')"),"anchor ID");
+      await press("Edit zone");
+      check(await browser.eval("document.querySelector('#fx-parent').value === 'app' && document.querySelector('#fx-ceiling').value === 'assisted'"), "zone baseline");
+      await press("Cancel");
+    });
 
     await step("the flow is picked with the keyboard and its inspector shows Contracts and Runs with counts", async () => {
       await browser.eval(`document.querySelector('.fx-node[data-key="flow:TicketEscalation"]').focus()`);

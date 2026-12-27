@@ -797,3 +797,116 @@ fn zone_and_flow_markers_are_signed_and_flows_need_context() {
     assert!(removed.contains("source_marker_removed"), "{removed}");
     assert!(removed.contains("app/ledger.py"), "{removed}");
 }
+
+#[test]
+fn nested_zones_and_dashboard_edits_preserve_signed_limits() {
+    let f = Fixture::ready();
+    let create = |id: &str, parent: &str, pattern: &str, level: &str| {
+        json!({"zone":id,"parent":parent,"pattern":pattern,"ceiling":level,"criticality":"sensitive"}).to_string()
+    };
+    for data in [
+        create("root", "", "**", "autonomous"),
+        create("app", "root", "app/**", "delegated"),
+        create("money", "app", "app/payments.py", "assisted"),
+    ] {
+        let result = f.ok(&[
+            "governance",
+            "flow-zone-add",
+            &data,
+            "Manage scope",
+            "--format",
+            "json",
+        ]);
+        assert!(result.contains("Signed zone"), "{result}");
+    }
+    let original = f.read(".crane/governance.yaml");
+    for invalid in [
+        create("money", "app", "", "delegated"),
+        create("money", "money", "", "observe"),
+        create("money", "missing", "", "observe"),
+    ] {
+        f.fails(&[
+            "governance",
+            "flow-zone-edit",
+            &invalid,
+            "Invalid scope",
+            "--format",
+            "json",
+        ]);
+        assert_eq!(f.read(".crane/governance.yaml"), original);
+    }
+    f.fails(&[
+        "governance",
+        "flow-zone-add",
+        &create("outside", "app", "docs/**", "observe"),
+        "Invalid scope",
+        "--format",
+        "json",
+    ]);
+    f.ok(&[
+        "governance",
+        "flow-zone-edit",
+        &create("money", "app", "", "observe"),
+        "Lock payments",
+        "--format",
+        "json",
+    ]);
+    f.ok(&["validate"]);
+}
+
+#[test]
+fn changes_are_bounded_and_only_approved_feedback_returns() {
+    let f = Fixture::ready();
+    govern(&f,"version: 1\nzones:\n  - id: docs\n    selectors: {paths: ['docs/**']}\n    autonomy_ceiling: autonomous\nflows:\n  - id: guide\n    entry_points: ['app/payments.py:charge']\n    include: ['docs/**']\n    context_packs: [notes]\ncontext_packs:\n  - id: notes\n    content: ['Keep the guide aligned with fees.']\n");
+    let session = json!({"session_id":"lesson"});
+    f.hook("claude", "SessionStart", &session);
+    for i in 0..6 {
+        let value = format!("chapter {i} {}", "x".repeat(i));
+        let payload = json!({"session_id":"lesson","tool_use_id":format!("call{i}"),"cwd":f.work.to_string_lossy(),"tool_name":"Write","tool_input":{"file_path":f.work.join("docs/guide.md"),"content":value},"tool_response":{"success":true}});
+        let pre = f.hook("claude", "pre-tool-use", &payload);
+        assert!(pre.status.success(), "{}", text(&pre));
+        f.write("docs/guide.md", &value);
+        let post = f.hook("claude", "post-tool-use", &payload);
+        assert!(post.status.success(), "{}", text(&post));
+    }
+    let end = f.hook("claude", "SessionEnd", &session);
+    assert!(end.status.success(), "{}", text(&end));
+    let history: Value = serde_json::from_str(&f.ok(&["review", "history", "zone:docs"])).unwrap();
+    assert_eq!(history.as_array().unwrap().len(), 5, "{history}");
+    assert_eq!(history[0]["grievances"], 0, "{history}");
+    let flow: Value = serde_json::from_str(&f.ok(&["review", "history", "flow:guide"])).unwrap();
+    assert_eq!(history, flow);
+    let report: Value = serde_json::from_str(&f.ok(&["review", "show"])).unwrap();
+    assert_eq!(report["review"]["calls"], 6, "{report}");
+    let cmd = [
+        "review",
+        "approve",
+        report["session"].as_str().unwrap(),
+        "Always check glossary",
+    ];
+    assert!(!f.as_agent(&cmd).status.success());
+    f.ok(&cmd);
+    f.hook("claude", "SessionStart", &json!({"session_id":"follow"}));
+    let result = text(&write(&f, "follow", "again", "docs/guide.md", "edit"));
+    assert!(result.contains("Always check glossary"), "{result}");
+}
+
+#[test]
+fn review_flags_retries_and_never_sends_in_dry_run() {
+    let f = Fixture::ready();
+    govern(&f,"version: 1\nzones:\n  - id: lock\n    selectors: {paths: ['docs/**']}\n    autonomy_ceiling: observe\n");
+    f.ok(&["review", "notify", "gmail", "example@example.org"]);
+    let session = json!({"session_id":"retry"});
+    f.hook("claude", "SessionStart", &session);
+    for id in ["one", "two"] {
+        write(&f, "retry", id, "docs/guide.md", "denied");
+    }
+    f.hook("claude", "SessionEnd", &session);
+    let report: Value = serde_json::from_str(&f.ok(&["review", "show"])).unwrap();
+    assert_eq!(report["review"]["denied"], 2, "{report}");
+    assert_eq!(report["review"]["repeated_denied_inputs"], 1, "{report}");
+    assert_eq!(report["review"]["verdict"], "concern");
+    assert_eq!(report["last_delivery"]["delivered"], false);
+    assert_eq!(f.ok(&["review", "history", "zone:lock"]).trim(), "[]");
+    f.ok(&["review", "notify", "off"]);
+}

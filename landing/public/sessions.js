@@ -1,4 +1,4 @@
-import { WORKFLOWS, workspacePreview } from "./walkthroughs.js?v=49";
+import { WORKFLOWS, workspacePreview } from "./walkthroughs.js?v=50";
 
 // The six workflow dashboards return a playback function from open(s, step).
 // Platform and setup examples below use open(s) for a shared initial view
@@ -116,22 +116,7 @@ export const SESSIONS = {
       },
     ],
   },
-  vscode: {
-    open(s) { fees(s); },
-    tries: [
-      async (s) => {
-        s.say("Or select the lines in VS Code.");
-        s.mark(3, 5, "target", "selected");
-        await s.read();
-        s.mark(3, 5, "ok", "protected · K7M2P9RX");
-        s.say("One click protects them.");
-        await s.read();
-        SESSIONS.zones.open(s);
-        s.say("And see every zone on a map.", "ok");
-        await s.read();
-      },
-    ],
-  },
+  vscode: WORKFLOWS.zones,
   datasea: {
     open(s) {
       s.open({ project: "dashboard.agentslandscape.cloud", term: false });

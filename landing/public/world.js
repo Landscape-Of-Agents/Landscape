@@ -16,12 +16,12 @@ import * as THREE from "./vendor/three/three.module.min.js";
 import { OrbitControls } from "./vendor/three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "./vendor/three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "./vendor/three/addons/geometries/RoundedBoxGeometry.js";
-import { CHAPTERS, FEATURES, examples, byId, renderPanels, showFeature } from "./features.js?v=49";
-import { SESSIONS } from "./sessions.js?v=49";
-import { preview } from "./walkthroughs.js?v=49";
+import { CHAPTERS, FEATURES, examples, byId, renderPanels, showFeature } from "./features.js?v=50";
+import { SESSIONS } from "./sessions.js?v=50";
+import { preview } from "./walkthroughs.js?v=50";
 import { createScreen } from "./screen.js?v=47";
 import { createDrones } from "./drones.js?v=47";
-import { buildCity, cityMap, DISTRICTS, FRONT_Y, PLAN, PORTS, PLAZA_Z } from "./city.js?v=49";
+import { buildCity, cityMap, DISTRICTS, FRONT_Y, PLAN, PORTS, PLAZA_Z } from "./city.js?v=50";
 import { createLand, height, HORIZON } from "./land.js?v=47";
 
 // The panels are plain HTML, so they are filled even when WebGL is missing
@@ -125,7 +125,7 @@ function tween(secs, update, curve = ease, tag = "demo") {
 const wait = (secs) => tween(secs, () => {});
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)); // real time, for tours
 const storyLine = $("#caption");
-let storyTimer;
+let storyTimer, workflowPaused = false;
 const story = { running: false, shown: 0, words: 0 };
 /** Let the guide say something. tone: ok, warn, or bad, when it is a result. */
 function note(text, tone = "", secs = 13) {
@@ -136,7 +136,7 @@ function note(text, tone = "", secs = 13) {
   story.shown = 0;
   story.words = text.split(" ").length;
   bubble.stale = true;
-  if (secs) storyTimer = setTimeout(hush, secs * 1000);
+  if (secs && !(focusFeature==="zones" && story.running)) storyTimer = setTimeout(hush, secs * 1000);
 }
 /** Wait as long as the sentence in the bubble still needs. */
 const read = () => wait(Math.max(0.3, THREE.MathUtils.clamp(1.4 + story.words * 0.32, 2.65, 6) - story.shown));
@@ -156,6 +156,7 @@ function play(run, byTour = false) {
 }
 /** Drop the running session. */
 function settle() {
+  workflowPaused = false;
   plays++;
   for (const t of tweens) if (t.tag === "demo") tweens.delete(t);
   story.running = false;
@@ -768,10 +769,35 @@ function openFeature(id, { quiet = false, exampleStep = 0 } = {}) {
 }
 let lastTry = 0;
 /** Play one of a feature's stories. */
-function playTry(id, index, byTour = false) {
+function selectStep(index) {
   lastTry = index;
-  for (const button of document.querySelectorAll("[data-try]")) button.setAttribute("aria-pressed", String(Number(button.dataset.try) === index));
-  return tell(id, index, byTour);
+  for (const button of document.querySelectorAll("[data-try]")) {
+    const n=Number(button.dataset.try);
+    button.setAttribute("aria-pressed", String(n===index));
+    button.classList.toggle("done",n<index);
+  }
+}
+function playTry(id, index, byTour = false) {
+  if (id!=="zones" || byTour || tour || STILL) {
+    selectStep(index);
+    return tell(id,index,byTour);
+  }
+  // A direct visit plays the whole payment task. A chapter click seeks
+  // within it. Guided city visits already advance on the tour clock.
+  return play(async()=>{
+    const run=plays, button=$("[data-playback]");
+    button.textContent="Ⅱ Pause";
+    for(let i=index;i<byId.get(id).tries.length;i++){
+      selectStep(i);
+      const start=show(id,i);
+      if(i!==index) {
+        screenLayer.animate([{opacity:.35},{opacity:1}],{duration:390});
+      }
+      await start();
+      if(run!==plays || STILL) break;
+    }
+    if(run===plays) button.textContent="↻ Replay";
+  });
 }
 /** Clicking a feature's screen opens it; clicking it again plays its next story. */
 function clickFeature(id) {
@@ -819,7 +845,19 @@ $("#get").addEventListener("workspace-change", () => {
 
 document.addEventListener("click", (event) => {
   const tryButton = event.target.closest("[data-try]"), storyButton = event.target.closest("[data-story]"), tourLink = event.target.closest("[data-tour]");
-  if (tryButton && focusFeature) playTry(focusFeature, Number(tryButton.dataset.try));
+  if (event.target.closest("[data-playback]") && focusFeature==="zones") {
+    if(STILL) { motion(false); playTry("zones",0); }
+    else if(!story.running) playTry("zones",0);
+    else {
+      workflowPaused=!workflowPaused;
+      $("[data-playback]").textContent=workflowPaused?"▶ Resume":"Ⅱ Pause";
+    }
+  }
+  if (tryButton && focusFeature) {
+    const index=Number(tryButton.dataset.try);
+    if(tour?.id===focusFeature) step(index-tour.index);
+    else playTry(focusFeature,index);
+  }
   if (storyButton) playStory("reasons", Number(storyButton.dataset.story));
   if (tourLink) startTour(tourLink.dataset.tour);
   if (event.target.closest("a[href^='#']")) stopTour();
@@ -907,6 +945,7 @@ function glimpse(place) {
     pickGuide(id);
     guide.light.color.setHex(C.white);
     flyoverCard.classList.remove("arrived");
+    $("#watch-example").textContent = id==="zones" ? "Watch VS Code to action report →" : "Watch this example →";
     $("#flyover-title").textContent = name;
     $("#flyover-details .lede").textContent = byId.get(id).line;
     $("#flyover-details .example-request").textContent = example.request;
@@ -1109,6 +1148,7 @@ function motion(still) {
   motionButton.setAttribute("aria-label",motionButton.title);
   motionButton.querySelector("path").setAttribute("d",still?"M6 5v14l12-7Z":"M8 5v14m8-14v14");
   if (still) {
+    workflowPaused=false;
     for (const t of tweens) { t.update(1); t.resolve(); }
     tweens.clear();
   }
@@ -1126,13 +1166,13 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.12);
   if (!STILL) time += dt;
   for (const t of tweens) {
-    if (!questions.hidden && t.tag==="demo") continue;
+    if ((!questions.hidden || workflowPaused) && t.tag==="demo") continue;
     t.t += dt;
     const k = Math.min(1, t.t / t.secs);
     t.update(t.curve(k));
     if (k >= 1) { tweens.delete(t); t.resolve(); }
   }
-  if(questions.hidden) story.shown += dt / DEMO_DURATION_FACTOR;
+  if(questions.hidden && !workflowPaused) story.shown += dt / DEMO_DURATION_FACTOR;
   walk(dt);
   controls.maxPolarAngle = focusStation==="home" ? Math.PI*.38 : Math.PI*.5;
   glide(dt);

@@ -21,9 +21,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=48">
+<link rel="stylesheet" href="styles.css?v=50">
 <script src="app.js?v=13" defer></script>
-<script type="module" src="world.js?v=49"></script>
+<script type="module" src="world.js?v=50"></script>
 </head>
 <body class="booting">
 <a href="#home" class="skip">Skip to content</a>
@@ -71,7 +71,7 @@
 
 <!-- What the flying agent says; world.js keeps the bubble beside it -->
 <div id="caption"><p class="line" role="status" aria-live="polite"></p>
-  <div class="shortcuts"><a href="#bricks">Bricks</a><a href="#flows">Crane Flows</a><a href="#network">Networks</a><a href="#features">All six →</a></div>
+  <div class="shortcuts"><a href="#bricks">Bricks</a><a href="#flows">Crane Flows</a><a href="#zones">Zones</a><a href="#features">All six →</a></div>
 </div>
 <aside id="flyover-card" class="station home" aria-labelledby="flyover-title" hidden>
   <div id="flyover-details" aria-live="polite" aria-atomic="true">
@@ -109,6 +109,7 @@
       <button type="button" data-tour="intro" class="btn-light" aria-label="Meet Landscape of Agents on a city flyover"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/></svg>Meet Landscape</button>
       <a href="#reasons" class="btn-ghost">Why Us?</a>
     </div>
+    <a class="text-link" href="#zones">Watch the workflow from VS Code to report →</a>
   </section>
 
   <section class="station" id="reasons" aria-labelledby="reasons-title" hidden>
@@ -163,6 +164,7 @@
       <details name="products" data-focus="vscode">
         <summary>VS Code extension</summary>
         <div><p>Protect code and draw zones without commands.</p>
+        <a class="text-link" href="#zones">Watch the full workflow →</a><br>
         <a class="text-link" href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">Get it <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
       </details>
       <details name="products" data-focus="datasea">

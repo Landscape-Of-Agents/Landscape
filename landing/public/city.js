@@ -3,7 +3,7 @@
 // always enter and leave the view together. Scenery is batched by material.
 import { PERIOD, ROAD_Z } from "./land.js?v=47";
 import * as THREE from "./vendor/three/three.module.min.js";
-import { CHAPTERS, FEATURES } from "./features.js?v=49";
+import { CHAPTERS, FEATURES } from "./features.js?v=50";
 import { landmark, instruments } from "./architecture.js?v=47";
 
 const ROW = (index) => 21 - index * 40;          // the front of each row of buildings

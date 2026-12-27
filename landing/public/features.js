@@ -9,8 +9,8 @@ export const FEATURES = [
   { id: "bricks", chapter: "rules", name: "Bricks", line: "Reuse tested approval rules and tool limits.",
     tries: ["Activate a Brick", "Require approval", "Enforce a limit"], points: ["Test a draft before activation", "Pin a signed version to a zone or flow"],
     command: "crane brick test approve-push --target zone:payments" },
-  { id: "zones", chapter: "rules", name: "Zones", line: "Give sensitive code stricter limits inside each zone.",
-    tries: ["Mark a zone in VS Code", "Retrieve flow knowledge", "Route each edit", "Review agent actions"], points: ["Each child must tighten its parent’s ceiling", "Review the last five changes and approve feedback"],
+  { id: "zones", chapter: "rules", name: "Zones", line: "Follow a payment edit from VS Code to review.",
+    tries: ["VS Code", "Checkout workflow", "Zone decisions", "Action report"], points: ["Each child must tighten its parent’s ceiling", "Review the last five changes and approve feedback"],
     command: "crane governance sign" },
   { id: "network", chapter: "work", name: "Agent Networks", line: "Route work without sharing an agent’s permissions.",
     tries: ["Run a review", "Block an unauthorized message"], points: ["Choose which agents can exchange messages", "A message never grants extra access"],
@@ -30,7 +30,7 @@ export const byId = new Map(FEATURES.map(feature=>[feature.id,feature]));
 // Each flyover links to a matching step in walkthroughs.js.
 export const examples = {
   bricks: { step: 2, request: "The agent tries to edit app/pay.py on call 51.", trace: "Call 51  →  Update(app/pay.py)", result: "Call blocked. The file stays unchanged.", tone: "bad" },
-  zones: { step: 2, tone: "ok", request: "Add a retry to a card payment.", trace: "app/pay.py  →  payments", result: "File updated only after you approve." },
+  zones: { step: 0, tone: "bad", request: "Add a payment retry without changing the keys.", trace: "VS Code → Checkout → Action report", result: "Payment approved. Two blocked writes flagged." },
   network: { step: 1, request: "A reviewer tries to assign a test.", trace: "reviewer  →  tester", result: "No permitted route. Message blocked.", tone: "bad" },
   sessions: { step: 1, request: "MER-184 allows edits in src/tickets/ only.", trace: "src/escalation/EscalationService.ts", result: "Write blocked outside the task scope.", tone: "bad" },
   flows: { step: 1, tone: "warn", request: "Checkout now calls a discount function.", trace: "price  →  promo_discount", result: "One new call flagged for review." },
@@ -47,10 +47,13 @@ function page(feature) {
     <a class="back" href="#features">← All workflows</a>
     <h2 id="feature-name" tabindex="-1">${feature.name}</h2>
     <p class="lede">${feature.line}</p>
-    <button class="run-workflow" type="button" data-tour="${feature.id}">▶ Play full workflow</button>
-    <div class="tries" role="group" aria-label="Watch it work">
-      ${feature.tries.map((label, order) => `<button type="button" data-try="${order}" aria-pressed="false">${label}</button>`).join("")}
+    ${feature.id==="zones" ? `<div class="zone-controls">
+      <span>Payment retry</span><button type="button" data-playback>▶ Play</button>
+    </div>` : `<button class="run-workflow" type="button" data-tour="${feature.id}">▶ Play full workflow</button>`}
+    <div class="tries${feature.id==="zones"?" zone-steps":""}" role="group" aria-label="Watch it work">
+      ${feature.tries.map((label, order) => `<button type="button" data-try="${order}" aria-pressed="false">${feature.id==="zones"?`<span>0${order+1}</span>`:""}${label}</button>`).join("")}
     </div>
+    ${feature.id==="flows"?'<a class="text-link" href="#zones">VS Code to action report →</a>':""}
     <details class="more"><summary>Details</summary>
       <ul class="facts">${feature.points.map((point) => `<li>${point}</li>`).join("")}</ul>
       <code class="command">${escape(feature.command)}</code>

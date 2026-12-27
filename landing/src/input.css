@@ -539,3 +539,25 @@ body:not([data-station="home"]) .hint { opacity: 0; pointer-events: none }
   .story #tour-bar button { padding-inline: 9px }
   .monitor-open #caption { max-width: calc(100vw - 460px) }
 }
+
+/* Checkout playback stays on the same monitor as the other workflows. */
+.zone-controls { display:flex; align-items:center; justify-content:space-between; margin-top:16px; font-size:13px; font-weight:600 }
+.zone-controls span { color:var(--muted) }
+.zone-controls button { min-width:83px; border:1px solid #ffffff38; border-radius:18px; padding:5px 10px }
+.zone-controls button:hover { background:#ffffff16 }
+.touring .zone-controls { display:none }
+.zone-steps button { min-height:46px; padding-inline:10px; gap:9px }
+.zone-steps button::before { display:none }
+.zone-steps span { display:grid; place-items:center; width:25px; height:25px; border-radius:50%; font:500 12px "Geist Mono", monospace; border:1px solid #ffffff42; color:#b1b1bb }
+.zone-steps .done span { color:#92e7b2; border-color:#92e7b25c }
+.zone-steps [aria-pressed="true"] span { color:white; background:#18181c }
+@media (max-width:820px) {
+  body:not(.touring) .zone-steps { grid-template-columns:1fr 1.28fr }
+  .zone-steps button { font-size:13px; padding-inline:6px; gap:6px; min-height:42px }
+  .zone-steps span { flex:none; font-size:11px; width:22px; height:22px }
+  .zone-controls { margin-top:8px }
+  #feature-page:has(.zone-steps) .station-nav { display:none }
+}
+@media (max-height:720px) {
+  #feature-page:has(.zone-steps) .lede { display:none }
+}

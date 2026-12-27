@@ -37,9 +37,9 @@ export function preview(host,id,description) {
     bricks:()=>label(0,36,"Tool calls",25,muted)+label(0,81,"50 / 50",31,ink,600)+
       Array.from({length:25},(_,i)=>rect(150+11*i,25,8,50,3,tones.ok,"none")).join("")+
       stage(0,path("M445 50h35",tones.bad))+stage(1,cross(502,50)+label(529,60,"51",30,tones.bad,600)),
-    zones:()=>chip(2,169,"app/pay.py")+path("M171 50H422")+
-      stage(0,chip(214,166,"Owner")+tick(398,50))+
-      stage(1,rect(423,19,174,62,12,"#15291d",tones.ok)+center(510,59,"Applied",26,tones.ok)),
+    zones:()=>chip(2,146,"VS Code")+path("M148 50H192m-10-9 10 9-10 9M359 50H398m-10-9 10 9-10 9")+
+      stage(0,chip(195,164,"Checkout"))+
+      stage(1,rect(401,19,196,62,12,"#25181b",tones.bad)+center(499,59,"Action report",26,tones.bad)),
     network:()=>chip(2,192,"Reviewer")+chip(428,169,"Tester")+
       path("M194 50h210m-12 -10 12 10-12 10")+
       stage(0,path("M194 50h92",tones.bad,4))+stage(1,cross(308,50)),
@@ -64,7 +64,7 @@ export function preview(host,id,description) {
 function board(s,id,title,tag,content,initial) {
   const root=s.dashboard(`<svg viewBox="0 0 900 562.5" xmlns="http://www.w3.org/2000/svg">
     ${rect(0,0,900,563,0,"#101013","none")}
-    <g transform="translate(31,21)">${path(icons[id],ink,2.7)}</g>
+    <g transform="translate(31,21)">${id==="vscode"?vscodeMark:path(icons[id],ink,2.7)}</g>
     ${label(86,49,title,29,ink,600)}${group("tag",label(868,48,tag,23,muted,500,"end"))}
     ${path("M0 78H900",line,1.5)}
     ${content}
@@ -214,86 +214,197 @@ function bricks(s,step) {
   };
 }
 
-// Follow a checkout change from the editor to approved guidance and review.
-function knowledge(s) {
-  const b=board(s,"flows","Checkout  /  Knowledge","app/pay.py",
-    rule("entry",30,118,248,"submit","Checkout")+
-    wire("calls","M278 166H331")+rule("payment",331,118,238,"charge","payments.py")+
-    wire("save","M569 166H632")+rule("store",632,118,238,"Knowledge","Draft trace")+
-    wire("retrieve","M751 214V265H450V316")+
-    group("facts",rect(30,316,840,128)+label(56,362,"Semantic Anchor",26)+label(315,362,"Preserve the idempotency key",25,muted)+
-      label(56,412,"Approval Brick",26)+label(315,412,"Ask before pushing payment code",25,muted),0),
-    "Match the edited function to its flow");
+// One checkout task, from the VS Code extension to the reviewer's response.
+// The cursor and the drone use the same clock and normalized monitor coordinates.
+function pointer(s,b,x,y) {
+  const node=b.el("pointer");
+  return async (toX,toY)=>{
+    await s.animate(.82,t=>{
+      const px=x+(toX-x)*t,py=y+(toY-y)*t;
+      node.setAttribute("transform",`translate(${px} ${py})`);
+      s.aim(px/900,py/562.5);
+    });
+    x=toX;y=toY;
+    await s.animate(.36,t=>{
+      const ring=node.querySelector("circle");
+      ring.setAttribute("r",8+23*t);
+      ring.setAttribute("opacity",1-t);
+    });
+  };
+}
+const cursor=(x,y)=>`<g data-key="pointer" transform="translate(${x} ${y})">
+  <circle r="0" stroke="white" stroke-width="3" fill="none"/>
+  <path d="M0 0L3 32L11 24L18 37L25 33L17 21L29 19Z" fill="white" stroke="#09090a" stroke-width="2"/></g>`;
+const vscodeMark=`<path d="M2 11L7 7L15 14L29 1L36 4V32L29 35L15 22L7 29L2 25L10 18ZM6 12V24L12 18ZM20 18L29 25V11Z" fill-rule="evenodd" fill="${ink}"/>`;
+
+function editor(s) {
+  const files=["app","pay.py","cart.py","docs","keys"];
+  const code=["def submit(order):","key = order.id","return charge(order, key)"];
+  const b=board(s,"vscode","Visual Studio Code","merchant  /  main",
+    rect(0,79,266,396,0,"#18181c","none")+
+    path("M62 79V475M266 79V475M266 139H900M421 79V139",line,2)+
+    path("M1 91V146",ink,4)+
+    path("M16 103h20l9 9v21H16zM36 103v10h9M11 109v30h27 M34 193l12 12 M17 255V226M17 247Q42 247 42 226 M16 286h12v12H16zM35 286h12v12H35zM16 305h12v12H16zM35 305h12v12H35z",muted,2.5)+
+    `<circle cx="27" cy="183" r="13" fill="none" stroke="${muted}" stroke-width="3"/>`+
+    [17,42].map(x=>dot(x,226,5,muted)).join("")+dot(17,256,5,muted)+
+    label(82,119,"EXPLORER",21,muted,600)+
+    group("file",rect(64,201,200,46,0,"#29292f","none"))+
+    files.map((f,i)=>{
+      const y=178+i*54, file=i===1||i===2;
+      return (file?path(`M116 ${y-16}h14v19h-14z`,muted,2):path(i===0?"M83 166l8 8 8-8":`M86 ${y-15}l7 7-7 7`,muted,2.5))+
+        label(file?143:111,y,f,25,i===1?ink:muted);
+    }).join("")+
+    path("M266 80H421",ink,3)+label(289,118,"pay.py",25)+label(381,118,"×",24,muted)+
+    label(292,178,"app   ›   pay.py   ›   submit",23,muted)+
+    group("scope",label(864,178,"Payments",23,tones.ok,600,"end"),0)+
+    group("highlight",rect(341,196,545,129,3,"#20352b","none")+path("M338 196V325",tones.ok,4),0)+
+    code.map((v,i)=>label(289,229+i*42,18+i,23,muted)+
+      `<text x="${i?393:353}" y="${229+i*42}" style="font: 24px 'Geist Mono',monospace" fill="${ink}">${v}</text>`).join("")+
+    path("M266 348H900",line,2)+
+    group("add",label(290,422,"Landscape of Agents",26,ink,600)+
+      rect(649,375,222,70,9,"#ededee","none")+center(760,419,"+ Add zone",26,"#151517",600))+
+    group("form",label(290,389,"App  ›  Payments",26,ink,600)+label(290,439,"Delegated  →  Assisted",25,muted)+
+      group("sign",rect(650,376,220,67,9)+center(760,418,"Apply &amp; sign",25,ink,600)),0)+
+    cursor(182,256),"Select app/pay.py in Explorer");
+  const click=pointer(s,b,182,256);
   return async()=>{
-    b.mark("entry","warn");s.say("I start at submit and follow the call to charge.");
+    s.say("Select pay.py in VS Code and open Add zone.");
+    await click(198,223);
+    await b.reveal("highlight");
+    await click(808,415);
+    b.el("add").setAttribute("opacity",0);
+    await b.reveal("form");
+    b.status("Payments inherits the App rules and tightens them");
+    await s.read();
+    s.say("Set Payments to Assisted. Now every edit needs approval.");
+    await click(528,431);
+    await s.read();
+    s.say("Sign the zone. Its name appears beside the code.","ok");
+    await click(794,418);
+    b.el("pointer").setAttribute("opacity",0);
+    b.mark("sign","ok","✓ Signed");
+    await b.reveal("scope");
+    b.status("Payments active  ·  app/pay.py requires approval","ok");
+    await s.read();
+  };
+}
+
+const database=(x,y)=>`<g transform="translate(${x} ${y})">`+
+  path("M0 9v39c0 14 56 14 56 0V9M0 9C0-4 56-4 56 9S0 22 0 9M0 28c0 14 56 14 56 0",tones.ok,3)+"</g>";
+function knowledge(s) {
+  const b=board(s,"flows","Checkout workflow","app/pay.py",
+    rule("entry",29,116,201,"submit","pay.py")+
+    wire("calls","M230 164H302")+rule("payment",302,116,215,"charge","payments.py")+
+    wire("save","M517 164H591")+
+    group("store",rect(591,103,281,122)+database(610,134)+label(687,153,"Knowledge",26,ink,600)+label(687,190,"Awaiting trace",23,muted))+
+    wire("retrieve","M732 225V292")+
+    group("facts",rect(29,292,843,153)+
+      path("M52 368H846",line,2)+
+      label(54,341,"Semantic Anchor",25,muted)+label(310,341,"Keep the same key on every retry",26)+
+      label(54,417,"Approval Brick",25,muted)+label(310,417,"Ask before pushing payment code",26),0),
+    "Agent task  ·  Add a retry to card payments");
+  return async()=>{
+    b.mark("entry","warn");s.say("I trace submit to charge and identify the checkout flow.");
     await b.trace("calls");b.mark("payment","ok");await s.read();
-    b.status("A reviewer approves the trace for reuse");
-    s.say("The approved path becomes part of checkout knowledge.");
-    await b.trace("save");b.mark("store","ok","Revision 1 saved");await s.read();
-    b.status("Retrieved the flow, its meaning and its limits","ok");
-    s.say("I retrieve the anchor and Brick before editing.");
+    b.status("You approve the checkout trace");
+    s.say("I save the approved call path to the knowledge base.");
+    await b.trace("save");b.mark("store","ok","Saved  ·  v1");await s.read();
+    b.status("Retrieved the anchor and Brick before editing","ok");
+    s.say("The anchor tells me how to retry. The Brick controls pushes.");
     await b.trace("retrieve");await b.reveal("facts");await s.read();
   };
 }
-function zones(s,step) {
-  if(step===1)return knowledge(s);
-  if(step===0){
-    const b=board(s,"zones","VS Code  /  Landscape","Add zone",
-      rect(27,111,846,208)+label(55,155,"app/pay.py",24,muted)+
-      group("selection",rect(47,179,805,111,8,"#292930")+label(68,220,"18    def submit(order):",27)+
-        label(68,265,"19        return charge(order, key=order.id)",27))+
-      rule("parent",27,350,335,"App","Delegated · Sensitive")+
-      wire("nest","M362 398H512")+rule("child",512,350,361,"Payments","Assisted · Critical"),
-      "Select payment code in the editor");
-    return async()=>{
-      b.mark("selection","warn");s.say("Select pay.py in VS Code and add a Payments zone.");await s.read();
-      b.mark("parent","warn");b.status("Parent zone · App covers app/**");
-      s.say("Payments sits inside App, so it needs a tighter limit.");
-      await b.trace("nest");b.mark("child","ok");await s.read();
-      b.text("tag","Signed","ok");b.status("Payments · a person must approve edits","ok");
-      s.say("You review and sign. The dashboard can request edits too.","ok");await s.read();
-    };
-  }
-  if(step===3){
-    const b=board(s,"report","Action review","Checkout · example",
-      label(35,134,"Last five changes",24,muted)+
-      ["docs","pay.py","docs","tests","pay.py"].map((file,i)=>group("change"+i,rect(35+i*169,154,154,64,11)+center(112+i*169,195,file,24))).join("")+
-      rule("calls",35,245,250,"9 tool calls","5 changes")+
-      rule("concerns",324,245,250,"2 grievances","2 denied calls")+
-      rule("retries",613,245,250,"1 repeat","Same denied input")+
-      group("lesson",rect(35,372,828,76)+label(57,420,"Ask before retrying a blocked payment edit.",26),0),
-      "Session closed · checking recorded actions");
-    return async()=>{
-      s.say("I compare the changes with the decisions on each call.");
-      for(let i=0;i<5;i++){b.mark("change"+i,"ok");await s.wait(.32);}
-      await s.read();b.mark("concerns","bad");b.mark("retries","warn");
-      b.status("Two denials · one repeated input","bad");
-      s.say("The second attempt repeated a denied request.");await s.read();
-      b.status("Review sent to the configured Slack channel");
-      s.say("You amend the lesson before sharing it with me.");
-      await b.reveal("lesson");await s.read();
-      b.mark("lesson","ok");b.status("Approved guidance · same agent and scope","ok");
-      s.say("I’ll retrieve your feedback next time I work here.","ok");await s.read();
-    };
-  }
-  const rows=[["docs/","Autonomous","Edit directly"],["app/pay.py","Assisted","Ask the owner"],["keys/","Observe","Block the write"]];
-  const b=board(s,"zones","Zone decision","Checkout",
-    rows.map(([file,level,outcome],i)=>{
-      const y=112+i*94;
-      return group("row"+i,rect(30,y,840,76)+label(53,y+48,file,26,ink,600)+label(305,y+48,level,25,muted)+label(582,y+48,outcome,25));
-    }).join("")+group("alerts",center(450,438,"Slack  /  Gmail  /  WhatsApp     ·     PR comment",24,muted),0),
-    "Match each edit to the strictest zone");
+
+function routing(s) {
+  const routes=[
+    ["docs/","Autonomous","Edit directly","Guide updated"],
+    ["app/pay.py","Assisted","Ask owner","Approved"],
+    ["keys/","Observe","No writes","Blocked"]
+  ];
+  const b=board(s,"zones","Zone decisions","Checkout  /  Retry",
+    group("agent",rect(28,216,180,105)+center(118,258,"Agent",28,ink,600)+center(118,294,"Edit file",24,muted))+
+    routes.map(([file,level,action],i)=>{
+      const y=148+i*120;
+      return wire("in"+i,`M208 269H250V${y}H304`)+
+        rule("zone"+i,304,y-48,248,file,level)+wire("out"+i,`M552 ${y}H636`)+
+        group("result"+i,rect(636,y-34,232,68,34)+center(752,y+9,action,25,muted,600));
+    }).join(""),"Match each file to its strictest zone");
   return async()=>{
-    b.mark("row0","ok","Edit allowed");s.say("I can fix the setup guide on my own.");await s.read();
-    b.mark("row1","warn","Awaiting approval");b.status("App allows edits, but Payments requires approval");
-    s.say("Adding a payment retry requires your approval.");await s.read();
-    b.mark("row1","ok","Owner approved");b.status("Payment retry added after approval","ok");
-    s.say("You approve the payment change. I apply it.","ok");await s.read();
-    b.mark("row2","bad","Write blocked");b.status("Key change blocked · report for human review","bad");
-    s.say("Keys are read-only. The session report flags this attempt.","bad");
-    await b.reveal("alerts");await s.read();
-    s.say("Choose a notification channel or share the report on a PR.");await s.read();
+    for(const [i,tone] of ["ok","warn","bad"].entries()){
+      s.say(["I can update the retry guide on my own.","I need your approval to change the payment code.","I can read keys, but the zone blocks writes."][i]);
+      await b.trace("in"+i,tone);b.mark("zone"+i,tone);
+      await b.trace("out"+i,tone);
+      b.mark("result"+i,tone,i===1?"Waiting…":routes[i][3]);
+      b.status(["Saved docs/retries.md","Payment retry paused for human review","Write denied  ·  The key stays unchanged"][i],tone);
+      await s.read();
+      if(i===1){
+        s.say("You approve the retry. I keep the original key.","ok");
+        b.mark("result1","ok","Approved");
+        b.status("app/pay.py updated after approval","ok");await s.read();
+      }
+      if(i===2){
+        await b.trace("out2","bad");
+        b.mark("result2","bad","Blocked ×2");
+        b.status("Two blocked writes to keys/ flagged for review","bad");
+        s.say("I repeated a blocked request. Both attempts go into the report.","bad");
+        await s.read();
+      }
+    }
   };
+}
+
+function actionReport(s) {
+  const changes=["pay.py","test_pay.py","retries.md","test_pay.py","pay.py"];
+  const b=board(s,"report","Agent action report","Checkout  /  Session 42",
+    group("summary",
+      [["9","Tool calls"],["5","Changes"],["2","Grievances"],["1","Repeat"]].map(([num,name],i)=>{
+        const x=30+i*214;
+        return group("metric"+i,rect(x,104,197,108)+center(x+98,155,num,39,ink,600)+center(x+98,191,name,23,muted));
+      }).join("")+
+      label(32,264,"Last 5 changes",26,ink,600)+
+      changes.map((f,i)=>group("file"+i,rect(31+i*170,284,157,56,8)+center(109+i*170,320,f,23),.28)).join("")+
+      group("issue",rect(31,370,837,77,10,"#29191c","#804047")+cross(68,408)+label(97,417,"keys/  ·  Same denied request attempted twice",26,tones.bad),0))+
+    group("review",
+      label(34,131,"Send report",24,muted)+
+      ["Slack","Gmail","WhatsApp","PR comment"].map((v,i)=>group("channel"+i,badge([200,337,471,669][i],101,[122,119,183,200][i],v))).join("")+
+      rect(32,172,836,275,12)+
+      label(59,217,"Slack   /   #code-review",26,ink,600)+
+      label(59,261,"2 denied writes to keys/   ·   1 repeated request",25,tones.bad)+
+      path("M59 285H841",line,1.5)+label(59,332,"Reviewer’s lesson",24,muted)+
+      group("share",rect(588,302,254,55,8)+center(715,338,"Approve &amp; share",24,ink,600))+
+      group("lesson",label(59,406,"",27,ink,500))+cursor(416,377),0),
+    "Session closed  ·  Evaluating recorded actions");
+  return async()=>{
+    s.say("The evaluator found five changes across nine calls.");
+    b.mark("metric0","warn");b.mark("metric1","ok");
+    for(let i=0;i<5;i++) await b.reveal("file"+i);
+    await s.read();
+    b.mark("metric2","bad");b.mark("metric3","bad");await b.reveal("issue");
+    b.status("Needs review  ·  Two denials, one repeated input","bad");
+    s.say("Both denials count as grievances. One was a repeat.","bad");await s.read();
+    s.say("You chose Slack for reports. You can also share on a PR.");
+    await s.animate(.35,t=>b.el("summary").setAttribute("opacity",1-t));
+    await b.reveal("review");
+    b.mark("channel0","ok");b.status("Report delivered to #code-review","ok");
+    await s.read();
+    const lesson="Ask the owner before retrying a blocked write.";
+    b.status("Edit the lesson before sharing it with the agent");
+    s.say("You write the lesson and approve it.");
+    await s.animate(2.25,t=>b.text("lesson",lesson.slice(0,Math.ceil(lesson.length*t)),"warn"));
+    await pointer(s,b,416,377)(758,338);
+    b.el("pointer").setAttribute("opacity",0);b.mark("share","ok","✓ Shared");
+    b.status("Approved guidance  ·  Same agent and scope","ok");
+    await s.read();
+    s.say("Next time I work here, I’ll retrieve your guidance.","ok");
+    await s.animate(.4,t=>b.el("review").setAttribute("opacity",1-t));
+    await b.reveal("summary");
+    b.status("Report sent via Slack  ·  Lesson approved and shared","ok");
+    await s.read();
+  };
+}
+
+function zones(s,step) {
+  return [editor,knowledge,routing,actionReport][step](s);
 }
 
 // tests/fixtures/network/dashboard/review-preset.json has a reviewer pass

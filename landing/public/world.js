@@ -1,5 +1,5 @@
 import { createDispatch } from "./dispatch.js?v=57";
-import { createArrival } from "./arrival.js?v=57";
+import { createArrival } from "./arrival.js?v=59";
 // The Landscape of Agents world: a small city in one three.js scene that fills the page.
 //   city.js     the plan: buildings, streets, and traffic; every feature is a building with a screen
 //   land.js     the land around the city, which goes on in every direction
@@ -18,12 +18,12 @@ import * as THREE from "./vendor/three/three.module.min.js";
 import { OrbitControls } from "./vendor/three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "./vendor/three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "./vendor/three/addons/geometries/RoundedBoxGeometry.js";
-import { CHAPTERS, FEATURES, examples, byId, renderPanels, showFeature, explainStep, hasChapters } from "./features.js?v=57";
-import { SESSIONS } from "./sessions.js?v=57";
-import { preview } from "./walkthroughs.js?v=57";
+import { CHAPTERS, FEATURES, examples, byId, renderPanels, showFeature, explainStep, hasChapters } from "./features.js?v=62";
+import { SESSIONS } from "./sessions.js?v=62";
+import { preview } from "./walkthroughs.js?v=62";
 import { createScreen } from "./screen.js?v=47";
 import { createDrones } from "./drones.js?v=47";
-import { buildCity, cityMap, BILLBOARD, FRONT_Y, PLAN, PLAZA_Z } from "./city.js?v=57";
+import { buildCity, cityMap, BILLBOARD, FRONT_Y, PLAN, PLAZA_Z } from "./city.js?v=62";
 import { createLand, height, HORIZON } from "./land.js?v=47";
 
 // The panels are plain HTML, so they are filled even when WebGL is missing
@@ -236,8 +236,8 @@ function mount({ id, name, x, z }, line, onClick) {
   for (const part of [frame, picture,tower,deck]) { part.userData.pin = entry; part.userData.site = id; clickables.push(part); }
   return { id, name, group, picture, rest };
 }
-const LINES = { reasons: "One request, twice", why: "One policy, two edits", products: "CLI, editor, dashboard", trust: "Check it yourself", get: "Ready in minutes" };
-const NAMES = { home: "Central plaza", features: "Workflows" };
+const LINES = { reasons: "One request, twice", why: "Three agents, one codebase", products: "CLI, editor, dashboard", trust: "Check it yourself", get: "VS Code, DataSea and Crane" };
+const NAMES = { home: "Main menu", features: "Workflows" };
 const ORDER = ["home", "reasons", "why", "features", "products", "trust", "get"];
 const stations = {}, plinths = {};
 for (const place of PLAN) {
@@ -354,7 +354,6 @@ function tracePatrols(dt) {
 // Its picture is HTML. Each frame the four corners of the open building's screen are found on the page,
 // and the element is stretched onto them, under the canvas.
 let current = null;         // the open building, or null on the overviews
-let session = null;         // the key in SESSIONS that its monitor shows
 const SIZE = COMPACT ? [560, 350] : [1000, 625];
 const screen_ = createScreen(screenLayer, { wait, compact: COMPACT, tween, look: (x, y) => { focus = [x, y]; } });
 let focus = null;           // where the guide should be, in the screen's pixels
@@ -390,8 +389,7 @@ function stretch(w, h, [[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
 }
 /** Put a session's first picture on the open monitor. */
 function show(key, index = 0) {
-  if(hasChapters(key)) hush();
-  session = key;
+  if(hasChapters(key) || key==="why" || focusStation==="get") hush();
   focus = null;
   return SESSIONS[key].open(screen_, index);
 }
@@ -708,22 +706,29 @@ function go(station, { enter=false, quiet = false, district = null, deferFlight 
   document.body.dataset.station = station;
   for (const section of document.querySelectorAll("#feature-list section")) section.classList.toggle("on", section.dataset.chapter === district);
   if (![station, district, "commands", "feedback"].includes(location.hash.slice(1))) history.replaceState(null, "", station === "home" ? location.pathname : "#" + station);
-  if (moved) panelOf(station).scrollTop=0;
+  if (moved || station === "get") panelOf(station).scrollTop=0;
   if (district) {
     const chosen = $("#feature-list section.on");
     panelOf(station).scrollTop=chosen.offsetTop-20;
   }
   if (!moved && quiet && !deferFlight) return;
   const id = plays;
+  if (station === "why") {
+    setPlayback("▶ Play");
+    $("#magnifier [data-chapter-name]").textContent = "Shared workspace";
+  }
+  if (station === "get" && moved) {
+    for (const item of document.querySelectorAll("#get [data-preview][open]")) item.open = false;
+  }
   if (stations[station]) open(stations[station], { products: "cli", trust: "sign" }[station] || station); else open(null);
   if (deferFlight) return;
   const aerial = !current && camera.position.y>35 && !district && moved && flight>0;
   return flyTo(viewNow(),aerial ? 2.65 : (flight===0 ? 0 : undefined),aerial).then(() => {
     if (quiet || id !== plays) return;
     if (station === "features") note("Select a workflow to see it in action.", "", 0);
-    else if (station === "why") clickEdit("fee");
+    else if (station === "why") playTeam();
     else if (station === "reasons") playStory(station, 0);
-    else if (station === "get") tell("get", 0);
+    else if (station === "get") playInstall();
     else if (station === "products" || station === "trust") { const open = panelOf(station).querySelector("details[data-focus][open]"); if (open) playChoice(open.dataset.focus); else panelOf(station).querySelector("details[data-focus]").open = true; }
   });
 }
@@ -751,7 +756,7 @@ function openFeature(id, { quiet = false, exampleStep = 0 } = {}) {
   return flyTo(viewNow(),flight===0 ? 0 : undefined).then(() => { if (run !== plays) return new Promise(() => {}); return quiet ? undefined : playTry(id, exampleStep); });
 }
 function setPlayback(label){
-  for(const button of document.querySelectorAll("[data-playback]")) button.textContent=label;
+  for(const button of document.querySelectorAll("[data-playback], [data-team-play]")) button.textContent=label;
 }
 let lastTry = 0;
 /** Play one of a feature's stories. */
@@ -759,11 +764,6 @@ function selectStep(index) {
   lastTry = index;
   if(focusFeature) $("#magnifier [data-chapter-name]").textContent=byId.get(focusFeature).tries[index];
   if(hasChapters(focusFeature)) explainStep(focusFeature,index);
-  for (const button of document.querySelectorAll("[data-try]")) {
-    const n=Number(button.dataset.try);
-    button.setAttribute("aria-pressed", String(n===index));
-    button.classList.toggle("done",n<index);
-  }
 }
 function playTry(id, index, byTour = false) {
   if (!hasChapters(id) || byTour || tour || STILL) {
@@ -791,9 +791,9 @@ function clickFeature(id) {
 /** The same for the other destinations. */
 function clickStation(id) {
   if (focusStation !== id) { location.hash = id; return; }
-  if (id === "why") clickEdit(session === "why" && $('.edits button[aria-pressed="true"]')?.getAttribute("aria-controls") === "fee" ? "refund" : "fee");
+  if (id === "why") playTeam();
   else if (id === "reasons") playStory(id, $('[data-story="0"]').getAttribute("aria-pressed") === "true" ? 1 : 0);
-  else if (id === "get") tell(id, 0);
+  else if (id === "get") playInstall();
   else { const choices = [...panelOf(id).querySelectorAll("details[data-focus]")]; choices[(choices.findIndex((choice) => choice.open) + 1) % choices.length].open = true; }
 }
 // The map: the same city from above
@@ -816,12 +816,33 @@ function placeMap() {
 
 // Navigation and interactive screen controls
 function openDetails(id) { const node = document.getElementById(id); if (node && !node.open) node.open = true; node?.scrollIntoView({ block: "nearest" }); }
-function clickEdit(which) { document.querySelector(`.edits button[aria-controls="${which}"]`)?.click(); }
+function playTeam() {
+  setPlayback("Ⅱ Pause");
+  return tell("why", 0).then(() => setPlayback("↻ Replay"));
+}
+function playInstall() {
+  const choice = $("#get [data-preview][open]");
+  return tell(choice?.dataset.preview || "get", 0);
+}
+for (const option of document.querySelectorAll("#get [data-preview]")) {
+  option.addEventListener("toggle", () => {
+    if (focusStation !== "get" || (!option.open && $("#get [data-preview][open]"))) return;
+    if (!option.open && (journey || $("#screen [data-key=install]"))) return;
+    playInstall();
+    if (!panelWide() && !journey) flyTo(viewNow(), .45);
+  });
+}
 $("#get").addEventListener("workspace-change", () => {
-  if (focusStation === "get") tell("get", 0);
+  if (focusStation === "get") playInstall();
 });
 
 document.addEventListener("click", (event) => {
+  if (event.target.closest('#links a')?.hash === location.hash && arrival.hidden) {
+    event.preventDefault();
+    stopTour();
+    route_();
+    return;
+  }
   if(event.target.closest('a[href="#home"]') && !arrival.hidden){
     event.preventDefault();
     $("#enter").click();
@@ -834,11 +855,14 @@ document.addEventListener("click", (event) => {
     $("#magnifier svg").setAttribute("viewBox",pane.dataset.pane==="0"?"0 0 610 750":"610 0 590 750");
     for(const tab of document.querySelectorAll("[data-pane]")) tab.setAttribute("aria-pressed",String(pane===tab));
   }
-  if(event.target.closest("[data-enlarge]")) $("#magnifier").showModal();
+  if(event.target.closest("[data-enlarge],[data-team-enlarge]")) $("#magnifier").showModal();
   if(event.target.closest("[data-dismiss]")) $("#magnifier").close();
-  if (event.target.closest("[data-playback]") && hasChapters(focusFeature)) {
-    if(STILL) { motion(false); playTry(focusFeature,0); }
-    else if(!story.running) playTry(focusFeature,0);
+  if (event.target.closest("[data-playback],[data-team-play]") && (hasChapters(focusFeature) || focusStation === "why")) {
+    if(STILL || !story.running) {
+      if (STILL) motion(false);
+      if (focusStation === "why") playTeam();
+      else playTry(focusFeature,0);
+    }
     else {
       workflowPaused=!workflowPaused;
       setPlayback(workflowPaused?"▶ Resume":"Ⅱ Pause");
@@ -853,7 +877,6 @@ document.addEventListener("click", (event) => {
   if (tourLink) startTour(tourLink.dataset.tour);
   if (event.target.closest("a[href^='#']")) stopTour();
 });
-for (const button of document.querySelectorAll(".edits button")) button.addEventListener("click", () => tell("why", button.getAttribute("aria-controls") === "fee" ? 0 : 1));
 for (const details of document.querySelectorAll("details[data-focus]")) details.addEventListener("toggle", () => {
   if (details.open && details.closest(".station").id === focusStation) playChoice(details.dataset.focus);
 });
@@ -865,9 +888,9 @@ for (const id of ORDER.slice(1)) {
   bar.className = "station-nav";
   const previous = ORDER[index - 1], next = ORDER[index + 1];
   bar.innerHTML = `<a href="#${previous}" class="btn-ghost" aria-label="Previous: ${NAMES[previous]}">←</a><a href="#${next || "home"}" class="btn-ghost">${NAMES[next || "home"]} →</a>`;
-  (id === "features" ? $("#feature-index") : panelOf(id)).append(bar);
+  if (id !== "why" && id !== "get") (id === "features" ? $("#feature-index") : panelOf(id)).append(bar);
   const close = document.createElement("a");
-  close.href = "#home"; close.className = "icon-btn station-close"; close.setAttribute("aria-label", "Back to central plaza");
+  close.href = "#home"; close.className = "icon-btn station-close"; close.setAttribute("aria-label", "Back to main menu");
   close.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>';
   if(id==="features") panelOf(id).prepend(close);
   else panelOf(id).prepend($("#flyover-card .travel").cloneNode(true));
@@ -887,7 +910,7 @@ function leaveSky(){
 $("#start-options").addEventListener("click",()=>{
   for(const item of sheet.querySelectorAll("[data-product]")){
     const product=item.dataset.product;
-    const target=product==="cli" ? $("#download-button") : $(`[data-focus="${product}"] a[href^="https"]`);
+    const target=product==="cli" ? $("#download-button") : $(`[data-preview="${product}"] a[href^="https"]`);
     item.href=target.href;
   }
   sheet.showModal();

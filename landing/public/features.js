@@ -1,4 +1,4 @@
-import { stories } from "./stories.js?v=57";
+import { stories } from "./stories.js?v=62";
 // Shared by the city map, workflow panels and walkthroughs.
 export const CHAPTERS = [
   { id: "rules", name: "Set the rules", line: "Apply reusable rules to specific areas of code." },
@@ -8,26 +8,14 @@ export const CHAPTERS = [
 ];
 
 export const FEATURES = [
-  { id: "bricks", chapter: "rules", name: "Bricks", line: "Attach reusable instructions to the code they govern.",
-    points: ["Test a draft before activation", "Pin a signed version to a zone or flow"],
-    command: "crane brick test approve-push --target zone:payments" },
-  { id: "zones", chapter: "rules", name: "Zones", line: "Different parts of your workspace deserve different levels of trust.",
-    points: ["Create zones in VS Code or request changes from the dashboard.", "An admin applies and signs dashboard changes locally."],
-    command: "crane governance sign" },
-  { id: "network", chapter: "work", name: "Agent Networks", line: "Give editors and reviewers distinct roles and permissions.",
-    points: ["Choose which agents can exchange messages", "A message never grants extra access"],
-    command: "crane network init --preset review" },
-  { id: "sessions", chapter: "work", name: "Session Protection", line: "Limit agent access by task, file and time.",
-    points: ["Set a time limit and allowed files", "Compare the finished work with the task"],
-    command: "crane session start --agent claude --task MER-184 --scope 'src/tickets/**' --ttl 30m" },
-  { id: "flows", chapter: "knowledge", name: "Crane Flows", line: "Connect the files. Keep the context with the work.",
-    points: ["Start from a function and follow its calls", "Compare each revision with the approved flow"],
-    command: "crane flow trace --from app/pay.py:CheckoutService.submit --flow checkout" },
-  { id: "anchors", chapter: "knowledge", name: "Semantic Anchors", line: "Keep critical knowledge attached to the code.", points: ["Bind a note to one region", "Review changes to its meaning"] },
-  { id: "evaluation", chapter: "review", name: "Agent Evaluation", line: "Choose agents based on how they work.", points: ["Review task history", "Compare outcomes and unnecessary calls"] },
-  { id: "report", chapter: "review", name: "Pull Request Report", line: "See which checks failed and where to fix them.",
-    points: ["Compare the proposed change with its base", "Save the report and verify it offline"],
-    command: "crane verify --pr --base main --head HEAD --report review.json" },
+  { id: "bricks", chapter: "rules", name: "Bricks", line: "Attach reusable instructions to the code they govern." },
+  { id: "zones", chapter: "rules", name: "Zones", line: "Different parts of your workspace deserve different levels of trust." },
+  { id: "network", chapter: "work", name: "Agent Networks", line: "Give editors and reviewers distinct roles and permissions." },
+  { id: "sessions", chapter: "work", name: "Session Protection", line: "Limit agent access by task, file and time." },
+  { id: "flows", chapter: "knowledge", name: "Crane Flows", line: "Connect the files. Keep the context with the work." },
+  { id: "anchors", chapter: "knowledge", name: "Semantic Anchors", line: "Keep critical knowledge attached to the code." },
+  { id: "evaluation", chapter: "review", name: "Agent Evaluation", line: "Choose agents based on how they work." },
+  { id: "report", chapter: "review", name: "Pull Request Report", line: "See which checks failed and where to fix them." },
 ];
 
 export const byId = new Map(FEATURES.map(feature=>[feature.id,feature]));
@@ -39,36 +27,33 @@ const row = (feature) => `<li><a href="#${feature.id}"><b>${feature.name}</b><sp
 
 export const hasChapters=id=>byId.has(id);
 export function explainStep(id,index) {
-  const lesson=document.querySelector(".zone-lesson");
-  if(!lesson) return;
-  const {heading,detail}=stories[id][index];
-  lesson.querySelector("h3").textContent=heading;
-  lesson.querySelector("p").textContent=detail;
+  const panel = document.getElementById("feature-page");
+  for (const button of panel.querySelectorAll("[data-try]")) {
+    const active = Number(button.dataset.try) === index;
+    button.setAttribute("aria-pressed", String(active));
+    button.parentElement.classList.toggle("active", active);
+  }
+  const current = stories[id][index];
+  panel.querySelector("[role=status]").textContent = current.heading + ". " + current.detail;
 }
 
-/** A feature's page as HTML: one sentence, its stories, and the rest folded away. */
 function page(feature) {
   const index = FEATURES.indexOf(feature), previous = FEATURES[index - 1], next = FEATURES[index + 1];
   return `
-    <nav class="travel" aria-label="Landscape navigation">
-      <a href="#home">← Central plaza</a>
-      <button type="button" data-exit>Exit landscape ↑</button>
-    </nav>
     <h2 id="feature-name" tabindex="-1">${feature.line}</h2>
-    <div class="zone-lesson" aria-live="polite" aria-atomic="true">
-      <h3></h3><p></p>
-    </div>
+    <ol class="step-list zone-steps" aria-label="Workflow steps">
+      ${stories[feature.id].map(({heading,detail,command},order)=>`
+        <li>
+          <button type="button" data-try="${order}" aria-pressed="false">
+            ${escape(heading)}<span>${escape(detail)}</span>
+          </button>
+          ${command ? `<code aria-label="CLI example">${escape(command)}</code>` : ""}
+        </li>`).join("")}
+    </ol>
+    <div class="sr-only" role="status" aria-atomic="true"></div>
     <div class="zone-controls">
       <button type="button" data-enlarge>Enlarge</button><button type="button" data-playback>▶ Play</button>
     </div>
-    <div class="tries zone-steps" role="group" aria-label="Watch it work">
-      ${feature.tries.map((label, order) => `<button type="button" data-try="${order}" aria-pressed="false"><span>0${order+1}</span>${label}</button>`).join("")}
-    </div>
-
-    <details class="more"><summary>Details</summary>
-      <ul class="facts">${feature.points.map((point) => `<li>${point}</li>`).join("")}</ul>
-      ${feature.command ? `<code class="command">${escape(feature.command)}</code>` : ""}
-    </details>
     <div class="station-nav">
       <a href="#${previous ? previous.id : "features"}" class="btn-ghost" aria-label="Previous: ${previous ? previous.name : "Features"}">←</a>
       <a href="#${next ? next.id : "products"}" class="btn-ghost">${next ? next.name : "Platform"} →</a>
@@ -90,5 +75,6 @@ export function showFeature(id) {
   const node = document.getElementById("feature-page");
   node.hidden = !feature;
   node.innerHTML = feature ? page(feature) : "";
+  if (feature) node.prepend(document.querySelector("#flyover-card .travel").cloneNode(true));
   if(hasChapters(id)) explainStep(id,0);
 }

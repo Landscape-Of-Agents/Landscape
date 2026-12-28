@@ -21,9 +21,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=57">
-<script src="app.js?v=13" defer></script>
-<script type="module" src="world.js?v=57"></script>
+<link rel="stylesheet" href="styles.css?v=62">
+<script src="app.js?v=15" defer></script>
+<script type="module" src="world.js?v=62"></script>
 </head>
 <body class="booting">
 <a href="#home" class="skip">Skip to content</a>
@@ -51,14 +51,14 @@
 <!-- The world fills the screen; pins label the objects in it and are buttons -->
 <canvas id="world" aria-hidden="true"></canvas>
 <div id="screen" class="off" aria-hidden="true"></div>
-<nav id="billboard" aria-label="Central plaza" hidden>
+<nav id="billboard" aria-label="Main menu" hidden>
   <div class="tower-ad">
     <header><img src="logo.svg" alt="" width="33" height="33"><h2>Landscape<br>of Agents</h2></header>
     <p>We don’t give suggestions <strong>but evidence.</strong></p>
   </div>
   <div class="tower-links"></div>
   <canvas id="dispatch" width="880" height="436" role="img" aria-label="A rolling warehouse scene with workers packing, checking and loading shipments"></canvas>
-  <button type="button" data-exit>↑ &nbsp; Exit landscape</button>
+  <button type="button" data-exit>Exit<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
 </nav>
 <div id="pins" role="group" aria-label="Objects in the world"></div>
 <div id="loading" aria-hidden="true"><img src="logo.svg?v=6" alt="" width="56" height="56"><span>Delivering Landscape of Agents</span></div>
@@ -66,11 +66,8 @@
 <header class="hud header">
   <a href="#home" class="brand" data-station="home"><img src="logo.svg?v=6" alt="" width="34" height="34"><span>Landscape of Agents</span></a>
   <nav class="navigation" id="links" aria-label="Places">
-    <a href="#reasons">Why Us?</a>
-    <a href="#why">How it works</a>
-    <a href="#features">Workflows</a>
-    <a href="#products">Platform</a>
-    <a href="#trust">Trust</a>
+    <a href="#home">Why Us?</a>
+    <a href="#why">How it Works</a>
     <a href="#get">Install</a>
   </nav>
   <div class="nav-actions">
@@ -92,7 +89,10 @@
   <div class="shortcuts"><a href="#bricks">Bricks</a><a href="#flows">Crane Flows</a><a href="#zones">Zones</a><a href="#features">All eight →</a></div>
 </div>
 <aside id="flyover-card" class="station home" aria-labelledby="flyover-title" hidden>
-  <nav class="travel" aria-label="Landscape navigation"><a href="#home">← Central plaza</a><button type="button" data-exit>Exit landscape ↑</button></nav>
+  <nav class="travel" aria-label="Landscape navigation">
+    <a href="#home"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>Main menu</a>
+    <button type="button" data-exit>Exit<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+  </nav>
   <div id="flyover-details" aria-live="polite" aria-atomic="true">
     <h2 id="flyover-title"></h2>
     <p class="lede"></p>
@@ -125,18 +125,24 @@
     <p>Give your business the autonomous layer handling all operations effectively.</p>
     <button class="btn-light" id="enter">Enter the landscape <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
   </div>
-  <aside>
-    <h2>What Landscape offers</h2>
-    <ul>
-      <li>Set autonomy levels with Zones</li>
-      <li>Share context through Flows and Anchors</li>
-      <li>Enforce reusable rules with Bricks</li>
-      <li>Limit agent sessions by time and scope</li>
-      <li>Connect editors and reviewers in Agent Networks</li>
-      <li>Review pull requests and compare agents</li>
-    </ul>
-    <button id="start-options" class="btn-ghost" aria-haspopup="dialog" aria-controls="start-sheet">Get started <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
-  </aside>
+  <div class="arrival-panel">
+    <aside>
+      <h2>What Landscape offers</h2>
+      <ul>
+        <li>Set autonomy levels with Zones</li>
+        <li>Share context through Flows and Anchors</li>
+        <li>Enforce reusable rules with Bricks</li>
+        <li>Limit agent sessions by time and scope</li>
+        <li>Connect editors and reviewers in Agent Networks</li>
+        <li>Review pull requests and compare agents</li>
+      </ul>
+      <button id="start-options" class="btn-ghost" aria-haspopup="dialog" aria-controls="start-sheet">Get started <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+    </aside>
+    <div class="arrival-stats" role="group" aria-label="Landscape activity">
+      <span hidden title="GitHub release downloads"><svg class="icon" aria-hidden="true"><use href="#download"/></svg><b data-stat="downloads"></b> downloads</span>
+      <span hidden title="One view per browser session"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><b data-stat="visits"></b> views</span>
+    </div>
+  </div>
 </section>
 <dialog id="start-sheet" aria-labelledby="start-title">
   <header><h2 id="start-title">Get started</h2><form method="dialog"><button class="icon-btn" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></form></header>
@@ -172,21 +178,17 @@
   </section>
 
   <section class="station" id="why" aria-labelledby="why-title" hidden>
-    <h2 id="why-title">One policy. Two edits.</h2>
-    <p class="lede">Protect the fee while allowing a refund fix.</p>
-    <div class="example">
-      <pre><span>policy</span> payments {
-  <span>preserve</span> K7M2P9RX;  <i>// the fee</i>
-  <span>target</span>   4QZ8M2LD;  <i>// the refund</i>
-}</pre>
-      <div class="tries edits" role="group" aria-label="Choose an edit for the agent">
-        <button type="button" aria-pressed="true" aria-controls="fee">Change the fee</button>
-        <button type="button" aria-pressed="false" aria-controls="refund">Fix the refund</button>
-      </div>
-      <div aria-live="polite">
-        <p id="fee" class="decision denied"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg>Blocked before it is written</p>
-        <p id="refund" class="decision allowed" hidden><svg class="icon" aria-hidden="true"><use href="#check"/></svg>Allowed, then verified</p>
-      </div>
+    <h2 id="why-title">One codebase, three agents</h2>
+    <p class="lede">Watch an editor, tester and reviewer add retry support without risking a second charge.</p>
+    <ol class="step-list team-benefits">
+      <li>Richer operational memory</li>
+      <li>Better decisions from shared context</li>
+      <li>Independent code review</li>
+      <li>Human control over payments</li>
+    </ol>
+    <div class="zone-controls">
+      <button type="button" data-team-play>Play</button>
+      <button type="button" data-team-enlarge>Enlarge view</button>
     </div>
   </section>
 
@@ -239,58 +241,70 @@
   </section>
 
   <section class="station install" id="get" aria-labelledby="get-title" hidden>
-    <h2 id="get-title">Install Crane</h2>
-    <p class="lede">Download Crane, then run one command in your clone.</p>
-    <p id="release-meta" aria-live="polite">Binaries for Linux, macOS, and Windows</p>
-    <div class="panel">
-      <div class="install-head">
-        <div role="tablist" aria-label="Operating system" id="os-tabs">
-          <button role="tab" id="tab-linux" data-os="linux" aria-controls="installation">Linux</button>
-          <button role="tab" id="tab-macos" data-os="macos" aria-controls="installation">macOS</button>
-          <button role="tab" id="tab-windows" data-os="windows" aria-controls="installation">Windows</button>
+    <h2 id="get-title">Choose your workspace</h2>
+    <p class="lede">Select a tool to see it in action.</p>
+    <details class="install-option" name="install" data-preview="vscode">
+      <summary><svg viewBox="0 0 38 36" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 11L7 7L15 14L29 1L36 4V32L29 35L15 22L7 29L2 25L10 18ZM6 12V24L12 18ZM20 18L29 25V11Z"/></svg><span>VS Code extension<small>Mark zones in your editor</small></span></summary>
+      <a class="btn-ghost" href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">Get the extension ↗</a>
+    </details>
+    <details class="install-option" name="install" data-preview="datasea">
+      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M9 9v11"/></svg><span>DataSea dashboard<small>Monitor flows in your browser</small></span></summary>
+      <a class="btn-ghost" href="https://dashboard.agentslandscape.cloud">Open DataSea ↗</a>
+    </details>
+    <details class="install-option" name="install" data-preview="workspace">
+      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 7 7-7 7M12 19h10"/></svg><span>Crane CLI<small>Set up in your terminal</small></span></summary>
+      <p class="lede">Download Crane, then run one command in your clone.</p>
+      <p id="release-meta" aria-live="polite">Binaries for Linux, macOS, and Windows</p>
+      <div class="panel">
+        <div class="install-head">
+          <div role="tablist" aria-label="Operating system" id="os-tabs">
+            <button role="tab" id="tab-linux" data-os="linux" aria-controls="installation">Linux</button>
+            <button role="tab" id="tab-macos" data-os="macos" aria-controls="installation">macOS</button>
+            <button role="tab" id="tab-windows" data-os="windows" aria-controls="installation">Windows</button>
+          </div>
+          <a id="download-button" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest" class="btn-light">
+            <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+            <span id="download-label">Download</span>
+          </a>
         </div>
-        <a id="download-button" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest" class="btn-light">
-          <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
-          <span id="download-label">Download</span>
-        </a>
+        <details class="install-script" role="tabpanel" id="installation">
+          <summary>Install from the terminal</summary>
+          <div class="panel-head">
+            <span id="install-caption">Install</span>
+            <button type="button" class="icon-btn" data-copy="install-code" aria-label="Copy install commands"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+          </div>
+          <pre id="install-code"></pre>
+        </details>
       </div>
-      <details class="install-script" role="tabpanel" id="installation">
-        <summary>Install from the terminal</summary>
-        <div class="panel-head">
-          <span id="install-caption">Install</span>
-          <button type="button" class="icon-btn" data-copy="install-code" aria-label="Copy install commands"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+      <div class="workspace-actions">
+        <h3>Workspace</h3>
+        <div class="workspace-picker" role="group" aria-label="Workspace action">
+          <button type="button" data-action="setup" aria-pressed="true">Setup</button>
+          <button type="button" data-action="init" aria-pressed="false">Init</button>
+          <button type="button" data-action="rebind" aria-pressed="false">Rebind</button>
+          <button type="button" data-action="delete" aria-pressed="false">Delete</button>
         </div>
-        <pre id="install-code"></pre>
-      </details>
-    </div>
-    <div class="workspace-actions">
-      <h3>Workspace</h3>
-      <div class="workspace-picker" role="group" aria-label="Workspace action">
-        <button type="button" data-action="setup" aria-pressed="true">Setup</button>
-        <button type="button" data-action="init" aria-pressed="false">Init</button>
-        <button type="button" data-action="rebind" aria-pressed="false">Rebind</button>
-        <button type="button" data-action="delete" aria-pressed="false">Delete</button>
-      </div>
-    <div class="agents" role="group" aria-label="Set up Crane for your coding agent">
-          <button type="button" data-agent="claude" aria-pressed="true" aria-label="Set up Claude Code"><svg aria-hidden="true"><use href="#claude"/></svg>Claude Code</button>
-          <button type="button" data-agent="codex" aria-pressed="false" aria-label="Set up Codex"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
-        <path id="knot" d="m11.3 18.72 0-10.1a7.1 7.1 0 0 1 13.37-2.49M11.3 10.6l6.7-3.87a7.1 7.1 0 0 1 9.7 9.79"/>
-        <use href="#knot" transform="rotate(120 16 16)"/><use href="#knot" transform="rotate(240 16 16)"/>
-      </svg>Codex</button>
-          <button type="button" data-agent="copilot" aria-pressed="false" aria-label="Set up Copilot CLI"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round">
-        <path d="M4 14v9q12 9 24 0v-9M4 15l-2 2v5l2 1m24-8 2 2v5l-2 1M12 18v3m8-3v3" stroke-linecap="round"/>
-        <path d="M4 12q0-8 7-8 4 0 4 3t-2 6q-1 1-6 1-3 0-3-2Zm24 0q0-8-7-8-4 0-4 3t2 6q1 1 6 1 3 0 3-2ZM15 8h2M4 14l2-1m22 1-2-1"/>
-      </svg>Copilot CLI</button>
-          <button type="button" data-agent="gemini" aria-pressed="false" aria-label="Set up Gemini CLI"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M16 0c.6 8.8 6.7 15.1 16 16-9.3.9-15.4 7.2-16 16C15.1 23.2 8.8 16.9 0 16 8.8 15.1 15.1 8.8 16 0Z"/></svg>Gemini CLI</button>
+      <div class="agents" role="group" aria-label="Set up Crane for your coding agent">
+            <button type="button" data-agent="claude" aria-pressed="true" aria-label="Set up Claude Code"><svg aria-hidden="true"><use href="#claude"/></svg>Claude Code</button>
+            <button type="button" data-agent="codex" aria-pressed="false" aria-label="Set up Codex"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
+          <path id="knot" d="m11.3 18.72 0-10.1a7.1 7.1 0 0 1 13.37-2.49M11.3 10.6l6.7-3.87a7.1 7.1 0 0 1 9.7 9.79"/>
+          <use href="#knot" transform="rotate(120 16 16)"/><use href="#knot" transform="rotate(240 16 16)"/>
+        </svg>Codex</button>
+            <button type="button" data-agent="copilot" aria-pressed="false" aria-label="Set up Copilot CLI"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round">
+          <path d="M4 14v9q12 9 24 0v-9M4 15l-2 2v5l2 1m24-8 2 2v5l-2 1M12 18v3m8-3v3" stroke-linecap="round"/>
+          <path d="M4 12q0-8 7-8 4 0 4 3t-2 6q-1 1-6 1-3 0-3-2Zm24 0q0-8-7-8-4 0-4 3t2 6q1 1 6 1 3 0 3-2ZM15 8h2M4 14l2-1m22 1-2-1"/>
+        </svg>Copilot CLI</button>
+            <button type="button" data-agent="gemini" aria-pressed="false" aria-label="Set up Gemini CLI"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M16 0c.6 8.8 6.7 15.1 16 16-9.3.9-15.4 7.2-16 16C15.1 23.2 8.8 16.9 0 16 8.8 15.1 15.1 8.8 16 0Z"/></svg>Gemini CLI</button>
+          </div>
+        <div class="panel workspace-command">
+          <pre id="setup-code" aria-live="polite">crane workspace setup --profile claude</pre>
+          <button type="button" class="icon-btn" data-copy="setup-code" aria-label="Copy workspace command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
         </div>
-      <div class="panel workspace-command">
-        <pre id="setup-code" aria-live="polite">crane workspace setup --profile claude</pre>
-        <button type="button" class="icon-btn" data-copy="setup-code" aria-label="Copy workspace command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        <p id="workspace-note" aria-live="polite"></p>
+        <p class="install-note">Check <code>crane workspace --help</code> for support. Older releases may require a <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/surfaces/cli.md">source build</a>.</p>
       </div>
-      <p id="workspace-note" aria-live="polite"></p>
-      <p class="install-note">Check <code>crane workspace --help</code> for support. Older releases may require a <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/surfaces/cli.md">source build</a>.</p>
-    </div>
-    <p class="install-note"><a id="release-page" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest">Checksums &amp; other builds ↗</a></p>
+      <p class="install-note"><a id="release-page" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest">Checksums &amp; other builds ↗</a></p>
+    </details>
     <details id="commands" class="resource">
       <summary>Setup and workflow commands</summary>
       <div class="my-4">

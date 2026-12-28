@@ -113,16 +113,6 @@ async function copy(text, button) {
 }
 for (const button of $$("[data-copy]")) button.addEventListener("click", () => copy(document.getElementById(button.dataset.copy).textContent, button));
 
-// The two outcomes of the payments policy
-const edits = $$(".edits button");
-for (const edit of edits) {
-  edit.addEventListener("click", () => {
-    for (const choice of edits) {
-      choice.setAttribute("aria-pressed", String(choice === edit));
-      document.getElementById(choice.getAttribute("aria-controls")).hidden = choice !== edit;
-    }
-  });
-}
 // Reuse the same controls for the 3D monitor and the accessible flat page.
 const workspaceButtons = $$(".workspace-picker button");
 const agents = $$("#get [data-agent]");
@@ -202,10 +192,11 @@ showOs(os);
 
 // Only show counters when data is available.
 function setStat(name, value) {
-  if (!Number.isFinite(value)) return;
-  const node = $(`[data-stat="${name}"]`);
-  node.textContent = value.toLocaleString();
-  node.parentElement.hidden = false;
+  if (!Number.isSafeInteger(value) || value < 0) return;
+  for (const node of $$(`[data-stat="${name}"]`)) {
+    node.textContent = value.toLocaleString();
+    node.parentElement.hidden = false;
+  }
 }
 
 /** Load the GitHub releases (cached for ten minutes per tab) and fill the release list and download count. */
@@ -229,6 +220,9 @@ async function loadReleases() {
     }
   }
   if (!releases || !releases.length) { $("#release-meta").textContent = "Showing downloads for Crane v0.6.2. See GitHub for the latest build."; return; }
+  const published = releases.filter((release) => !release.draft);
+  setStat("releases", published.length);
+  setStat("downloads", published.reduce((sum, release) => sum + release.assets.filter((asset) => !isChecksum(asset.name)).reduce((total, asset) => total + asset.download_count, 0), 0));
   // The newest stable release that carries binaries (a release whose build failed has none)
   const stable = releases.filter((release) => !release.draft && !release.prerelease);
   latest = stable.find((release) => /^v?\d+\.\d+\.\d+$/.test(release.tag_name) &&
@@ -238,21 +232,18 @@ async function loadReleases() {
   $("#release-meta").textContent = "Crane " + latest.tag_name + (date ? " · released " + date : "");
   $("#release-page").href = latest.html_url;
   showOs(os);
-  const published = releases.filter((release) => !release.draft);
-  setStat("releases", published.length);
-  setStat("downloads", published.reduce((sum, release) => sum + release.assets.filter((asset) => !isChecksum(asset.name)).reduce((total, asset) => total + asset.download_count, 0), 0));
 }
 /** Count this visit once per browser session and show the total visits. */
 async function loadVisits() {
   // A visit counts once per browser session on the production domain.
-  if (!/^(www\.)?agentslandscape\.cloud$/.test(location.hostname)) return;
-  const counted = session.get("visit-counted");
+  const production = /^(www\.)?agentslandscape\.cloud$/.test(location.hostname);
+  const countVisit = production && !session.get("visit-counted");
   try {
-    const response = await fetch(VISITS + (counted ? "/get/" : "/hit/") + VISITS_KEY);
+    const response = await fetch(VISITS + (countVisit ? "/hit/" : "/get/") + VISITS_KEY);
     // The counter does not exist until the first visit is counted
     if (!response.ok) return;
     const { value } = await response.json();
-    session.set("visit-counted", true);
+    if (countVisit) session.set("visit-counted", true);
     setStat("visits", value);
   } catch { /* The visit count is optional. */ }
 }

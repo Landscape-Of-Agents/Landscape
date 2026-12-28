@@ -1,5 +1,5 @@
-import { stories } from "./stories.js?v=57";
-import { byId } from "./features.js?v=57";
+import { stories } from "./stories.js?v=62";
+import { byId } from "./features.js?v=62";
 // Guided illustrations of local Crane decisions and reported DataSea views.
 // All values are fixed examples. These screens never run commands or change a repo.
 // Coordinates use the monitor's 16:10 aspect ratio, including on phones.
@@ -304,6 +304,138 @@ function providerPanel(id,index){
       label(633,724,activity[id][index]+"   ·   "+(index+1)+" of 4",17,muted),0);
 }
 
+// The team and install previews read the same payment code and zone ranges as Zones.
+function zoneBand([first,last]) {
+  const delegated=first===9, color=delegated?tones.bad:tones.ok, y=yLine(first)-20;
+  return flat(203,y,406,(last-first+1)*26,delegated?alert:good)+
+    flat(203,y,4,(last-first+1)*26,color)+
+    label(594,y-6,delegated?"Delegated":"Autonomous",16,color,600,"end");
+}
+
+export function teamPreview(s) {
+  const roles=[
+    ["Atlas","Editor","Reading retry rules…"],
+    ["Nova","Tester","Checking test coverage…"],
+    ["Iris","Reviewer","Checking payment limits…"]
+  ];
+  const cards=roles.map(([name,role,status],i)=>{
+    const y=182+i*136;
+    return group("agent"+i,
+      rect(697,y-55,479,112,18,"#24242a")+
+      label(721,y-15,name,27,ink,650)+label(1148,y-16,role,22,muted,500,"end")+
+      group("message"+i,label(721,y+29,status,24))+
+      group("face"+i,dot(653,y,30,"#34343b")+rect(631,y-15,44,30,11,"#0d0d11",ink)+
+        dot(645,y,4)+dot(661,y,4)+path(`M653 ${y-15}v-8`,ink)+dot(653,y-23,3)));
+  }).join("");
+  const root=s.dashboard(`<svg viewBox="0 0 1200 750">
+    <g id="demo-frame">
+      ${editor({edit:"fixed"})}
+      ${group("tests",flat(165,463,445,253,"#19191f")+path("M165 463H610")+
+        label(190,526,"test_pay.py",24,ink,600)+label(190,578,"assert retry(502)",23)+
+        group("assertion",label(190,619,"+ assert retry(503)",23,tones.ok),0)+
+        group("checks",tick(204,673)+label(230,681,"2 tests passed",23,tones.ok),0),0)}
+      ${flat(610,0,590,750,"#121216")+flat(610,0,590,52,"#27272c")}
+      <image href="./logo.svg" x="625" y="4" width="44" height="44"/>
+      ${label(678,35,"Agent Network",25,ink,600)+label(1170,34,"3 connected",20,tones.ok,500,"end")}
+      ${label(637,98,"Add retries for HTTP 503",29,ink,600)}
+      ${path("M653 182V559",line,3)+cards+group("signal",dot(653,0,7,tones.ok),0)}
+      ${rect(632,550,544,171,16,"#18241f","#375844")+icon("bricks",657,570,.85,tones.ok)}
+      ${label(702,595,"Shared memory",25,tones.ok,600)}
+      ${label(657,636,"A second charge needs approval.",23)}
+      ${group("learned",tick(669,679)+label(696,688,"Tested retries for 502 and 503.",23,tones.ok),0)}
+    </g></svg>`);
+  const el=key=>root.querySelector(`[data-key="${key}"]`);
+  const benefits=document.querySelectorAll("#why .team-benefits li");
+  benefits.forEach(item=>item.classList.remove("active"));
+  const phase=i=>benefits.forEach((item,n)=>item.classList.toggle("active",n===i));
+  const [retry,payment]=stories.zones[2].saved;
+  el("ranges").innerHTML=zoneBand(retry)+zoneBand(payment);
+  const reveal=key=>s.animate(.5,t=>el(key).setAttribute("opacity",t));
+  async function exchange(from,to,message) {
+    const y=182+136*to;
+    s.aim(.55,y/750);
+    await s.animate(.65,t=>{
+      const signal=el("signal");
+      signal.setAttribute("transform",`translate(0 ${182+136*(from+(to-from)*t)})`);
+      signal.setAttribute("opacity",Math.sin(t*Math.PI));
+      el("face"+to).setAttribute("transform",`translate(0 ${-6*Math.sin(t*Math.PI)})`);
+    });
+    const line=el("message"+to);
+    line.querySelector("text").textContent=message;
+    await s.animate(.4,t=>{
+      line.setAttribute("transform",`translate(${14*(1-t)} 0)`);
+      line.setAttribute("opacity",t);
+    });
+  }
+  return async()=>{
+    phase(0);
+    s.say("We start with the same payment rules.");
+    await s.wait(1.6);
+    await exchange(3,2,"Don’t retry the charge itself.");
+    phase(1);
+    await exchange(2,0,"Agreed. I’ll only edit retry().");
+    await Promise.all([reveal("tests"),exchange(0,1,"Let’s keep 502 covered, too.")]);
+    s.say("Nova writes the test while Atlas edits.");
+    await Promise.all([reveal("edit"),reveal("assertion")]);
+    await s.wait(1.7);
+    phase(2);
+    await exchange(0,1,"Tests pass. Iris, check payments?");
+    await reveal("checks");
+    await s.wait(1.5);
+    phase(3);
+    await exchange(1,2,"Verified. No change to charge().");
+    await exchange(2,0,"Retry update ready for review.");
+    await reveal("learned");
+    s.say("Two tests passed. Payments stayed protected.","ok");
+    await s.read();
+  };
+}
+
+export function installPreview(s) {
+  const windows=
+    editor({})+group("zones",rect(246,291,330,128,14,"#202025")+
+      label(268,334,"Landscape of Agents",24,ink,600)+tick(281,377)+label(306,385,"Zone saved",24,tones.ok),0)+
+    flat(610,0,590,750,"#0f0f12")+
+    rect(625,14,560,370,18,"#19191e")+
+    dot(653,49,6)+dot(675,49,6,muted)+dot(697,49,6,line)+
+    flat(720,28,444,42,"#303036",10)+center(942,56,"dashboard.agentslandscape.cloud",21)+
+    label(653,123,"DataSea",32,ink,650)+label(1150,122,"Flows",24,muted,500,"end")+
+    ["Checkout","Sign-in","Payouts"].map((name,i)=>{
+      const y=182+73*i;
+      return path(`M654 ${y-35}H1153`,line,1)+label(655,y+8,name,25)+
+        group("flow"+i,dot(997,y,6,i===2?tones.bad:tones.ok)+label(1019,y+8,i===2?"Drifted":"Healthy",23,i===2?tones.bad:tones.ok),0);
+    }).join("")+
+    rect(625,400,560,336,18,"#141416")+
+    icon("workspace",652,428,1)+label(706,457,"Crane CLI",29,ink,600)+
+    path("M626 486H1184",line,1)+
+    group("command",label(655,544,"$ ",26))+
+    group("connected",tick(669,610)+label(698,619,"Signed rules verified",24,tones.ok),0)+
+    group("hooks",tick(669,673)+label(698,682,"Claude Code hooks installed",24,tones.ok),0);
+  const root=s.dashboard(`<svg viewBox="0 0 1200 750"><g data-key="install">${windows}</g></svg>`);
+  const el=key=>root.querySelector(`[data-key="${key}"]`);
+  const reveal=key=>s.animate(.42,t=>el(key).setAttribute("opacity",t));
+  return async()=>{
+    s.aim(.31,.34);
+    s.say("Set a zone right inside VS Code.");
+    el("ranges").innerHTML=zoneBand(stories.zones[0].select);
+    await reveal("zones");
+    await s.wait(1.75);
+    s.aim(.87,.27);
+    s.say("Check for drift in DataSea.");
+    for(let i=0;i<3;i++) await reveal("flow"+i);
+    await s.wait(1.25);
+    s.aim(.85,.85);
+    s.say("Connect your workspace with the Crane CLI.");
+    const command="crane workspace setup --profile claude";
+    await s.animate(1.35,t=>{
+      el("command").querySelector("text").textContent="$ "+command.slice(0,Math.round(t*command.length));
+    });
+    await reveal("connected");
+    await reveal("hooks");
+    await s.read();
+  };
+}
+
 function workspace(s,id,index){
   const chat=conversations[id];
   const scene=stories[id][index], {content,rowY,noteY}=panel(id,scene);
@@ -329,11 +461,11 @@ function workspace(s,id,index){
     });
   }
   function region([first,last],pending=false){
-    const color=id==="zones" && first===9?"#ffadad":tones.ok;
+    if(id==="zones" && !pending) return zoneBand([first,last]);
     const top=yLine(first)-20;
-    return flat(203,top,406,(last-first+1)*26,pending?"#40404c":color===tones.ok?good:alert)+
-      flat(203,top,4,(last-first+1)*26,pending?ink:color)+
-      (pending?"":label(594,top-6,id==="zones"?(first===9?"Delegated":"Autonomous"):id==="anchors"?"Anchor":id==="bricks"?"Brick":"Checkout",16,color,600,"end"));
+    return flat(203,top,406,(last-first+1)*26,pending?"#40404c":good)+
+      flat(203,top,4,(last-first+1)*26,pending?ink:tones.ok)+
+      (pending?"":label(594,top-6,id==="anchors"?"Anchor":id==="bricks"?"Brick":"Checkout",16,tones.ok,600,"end"));
   }
   el("ranges").innerHTML=(scene.saved||[]).map(range=>region(range)).join("");
   return async()=>{

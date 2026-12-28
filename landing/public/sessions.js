@@ -1,4 +1,4 @@
-import { WORKFLOWS, workspacePreview } from "./walkthroughs.js?v=57";
+import { WORKFLOWS, workspacePreview, teamPreview, installPreview } from "./walkthroughs.js?v=62";
 
 // The eight workflow dashboards return a playback function from open(s, step).
 // Platform and setup examples below use open(s) for a shared initial view
@@ -61,39 +61,8 @@ export const SESSIONS = {
     ],
   },
 
-  // ------------------------------------------------------------------ how it works: two edits, one policy
-  why: {
-    open(s) { fees(s); s.mark(3, 5, "ok", "protected · K7M2P9RX"); s.mark(7, 8, "target", "target · 4QZ8M2LD"); },
-    tries: [
-      async (s) => {
-        s.point(5); s.say("I can’t change this fee.");
-        await s.read();
-        await changeFee(s);
-        s.say("I try the edit in memory first.");
-        await s.crane("bad", LOCKED);
-        await s.refuse();
-        await s.read();
-        s.say("Blocked. Nothing was written.", "bad");
-        await s.read();
-      },
-      async (s) => {
-        s.point(8); s.say("I can edit the refund here.");
-        await s.read();
-        await s.ask("Refunds must leave out money we already returned");
-        await s.agent("Update(app/fees.py)");
-        await s.change(8, "    return order.total - order.refunded");
-        await s.read();
-        s.say("Allowed. Now I check the file.");
-        await s.accept();
-        await s.crane("ok", "Updated app/fees.py with 1 addition and 1 removal");
-        await s.read();
-        await s.you("crane test .");
-        await s.print(["ok", "PASS policy payments (.crane/policies/payments.crane, 2 commands)"]);
-        s.say("Written and verified.", "ok");
-        await s.read();
-      },
-    ],
-  },
+  why: { open: teamPreview },
+  get: { open: installPreview },
 
   ...WORKFLOWS,
 
@@ -175,7 +144,7 @@ export const SESSIONS = {
   },
   // Each workspace action is independent. Changing the selection cancels
   // the previous explanation and starts the new one on a clean monitor.
-  get: {
+  workspace: {
     open(s) {
       const action = document.querySelector('.workspace-picker [aria-pressed="true"]').dataset.action;
       const profile = document.querySelector('#get [data-agent][aria-pressed="true"]').textContent.trim();

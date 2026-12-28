@@ -25,25 +25,61 @@ async function run() {
     assert.match(links[1], /releases/);
     assert.match(links[2], /dashboard.agentslandscape.cloud/);
     await browser.eval("document.querySelector('#start-sheet').close()");
-    await browser.click("#enter");
+    assert.deepEqual(await browser.eval("[...document.querySelectorAll('#links a')].map(a=>[a.textContent,a.hash])"),
+      [["Why Us?","#home"],["How it Works","#why"],["Install","#get"]]);
+    await browser.click('#links a[href="#home"]');
 
     await browser.until("!document.body.classList.contains('descending')","camera arrival");
     const ready = "document.querySelector('#billboard:not([hidden]):not([inert])')";
     await browser.until("!!"+ready, "tower billboard");
+    assert.equal(await browser.eval("document.querySelector('#billboard [data-exit]').textContent"), "Exit");
+    const checkTravel = async () => {
+      const labels = await browser.eval(`[...document.querySelectorAll('#feature-page .travel > *')].map(control=>{
+        const visible = control.getBoundingClientRect().width > 0 && control.scrollWidth <= control.clientWidth;
+        return visible && getComputedStyle(control).backdropFilter.includes('blur(') && control.textContent;
+      })`);
+      assert.deepEqual(labels, ["Main menu", "Exit"]);
+    };
     assert.ok(await browser.eval("document.querySelector('#arrival-heading').innerText.includes('Intelligent')"));
     assert.ok(await browser.eval("document.querySelector('.tower-ad').innerText.includes('evidence')"));
     assert.ok(await browser.eval("document.querySelector('#dispatch').getContext('webgl2') !== null"));
+    await browser.click('#links a[href="#why"]');
+    await browser.until("document.querySelector('#demo-frame [data-key=learned]')?.getAttribute('opacity')==='1'", "team memory");
+    assert.equal(await browser.eval("document.querySelectorAll('#why .team-benefits li').length"), 4);
+    const team = await browser.eval("document.querySelector('#demo-frame').textContent");
+    for (const text of ["pay.py","Editor","Tester","Reviewer","2 tests passed","No change to charge()"]) assert.ok(team.includes(text), text);
+    await browser.click('#links a[href="#get"]');
+    await browser.until("document.querySelector('#screen [data-key=hooks]')?.getAttribute('opacity')==='1'", "install previews");
+    const preview = await browser.eval("document.querySelector('#screen [data-key=install]').textContent");
+    for (const text of ["Visual Studio Code","DataSea","Crane CLI"]) assert.ok(preview.includes(text), text);
+    for (const [id, text] of [["vscode","Choose autonomy"],["datasea","DataSea · Engineering"],["workspace","Install hooks"]]) {
+      await browser.click('[data-preview="'+id+'"] summary');
+      await browser.until("document.querySelector('#screen').textContent.includes("+JSON.stringify(text)+")", id);
+      assert.equal(await browser.eval("document.querySelector('#get [data-preview][open]').dataset.preview"),id);
+    }
+    await browser.click('#get [data-action="init"]');
+    await browser.until("document.querySelector('#screen').textContent.includes('crane workspace init')","CLI preview follows workspace picker");
+    await browser.click('#links a[href="#home"]');
+    await browser.until("!!"+ready,"plaza from Install");
     const ids = await browser.eval("[...document.querySelectorAll('.tower-links a')].map(a=>a.hash.slice(1))");
     assert.deepEqual([...ids].sort(),await browser.eval("Object.keys(__world.plinths).sort()"));
     assert.equal(ids.length, 8);
     for (const id of ids) {
       await browser.click(`.tower-links a[href="#${id}"]`);
       await browser.until(`__world.feature === "${id}"`, id);
-      assert.equal(await browser.eval("document.querySelectorAll('[data-try]').length"), 4);
-      assert.ok(await browser.eval("!!document.querySelector('#feature-page [data-exit]')"));
+      assert.equal(await browser.eval("document.querySelectorAll('#feature-page .step-list > li > [data-try]').length"), 4);
+      assert.ok(await browser.eval("!document.querySelector('#feature-page details')"));
+      assert.equal(await browser.eval("document.querySelectorAll('#feature-page .step-list li code').length"),
+        ["anchors","evaluation"].includes(id) ? 0 : 1);
+      await checkTravel();
       for (let i = 0; i < 4; i++) {
         await browser.eval(`document.querySelector('[data-try="${i}"]').click()`);
         await browser.until(`document.querySelector('#demo-frame [data-key="result"]')?.getAttribute("opacity")==="1"`, id+" result");
+        assert.ok(await browser.eval(`(() => {
+          const item = document.querySelector('#feature-page .step-list li.active');
+          return item.querySelector('button[aria-pressed="true"]').dataset.try === "${i}" &&
+            item.querySelector("span").innerText.length > 0 && getComputedStyle(item,"::before").boxShadow !== "none";
+        })()`), id+" active step "+i);
         const state = await browser.eval(`(() => {
           const frame = document.querySelector("#demo-frame");
           const text = key => frame.querySelector('[data-key="'+key+'"]')?.textContent;
@@ -66,6 +102,7 @@ async function run() {
     await browser.until("document.querySelector('#billboard').getBoundingClientRect().width < innerWidth", "mobile billboard");
     await browser.click('.tower-links a[href="#flows"]');
     await browser.until("__world.feature==='flows'", "mobile feature");
+    await checkTravel();
     await browser.click("[data-enlarge]");
     await browser.until("document.querySelector('#magnifier[open] use')?.getBBox().width > 0", "magnified workspace");
     await browser.click("[data-pane='0']");
@@ -73,7 +110,8 @@ async function run() {
     await browser.click("[data-dismiss]");
     await browser.click("#feature-page [data-exit]");
     await browser.until("document.body.classList.contains('in-clouds')","return to clouds");
-    await browser.click("#enter");
+    await browser.click("#menu");
+    await browser.click('#links a[href="#home"]');
     await browser.until("!!"+ready,"second descent");
     await browser.click("#billboard [data-exit]");
     await browser.until("document.body.classList.contains('in-clouds')","exit from tower");
@@ -84,7 +122,7 @@ async function run() {
     await browser.page("Page.reload");
     await browser.until("document.body.classList.contains('in-clouds')","clouds on reload");
     assert.deepEqual(browser.errors, []);
-    console.log("Cloud flights, warehouse billboard, tower navigation, product links, 32 workflow conversations and mobile magnifier passed.");
+    console.log("Header navigation, team and install previews, cloud flights, warehouse billboard, tower navigation, product links, 32 workflow conversations and mobile magnifier passed.");
   } finally {
     browser.close();
     fs.rmSync(profile, {recursive:true, force:true, maxRetries:5, retryDelay:250});

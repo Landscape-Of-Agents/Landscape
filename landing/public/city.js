@@ -3,7 +3,7 @@
 // always enter and leave the view together. Scenery is batched by material.
 import { PERIOD, ROAD_Z } from "./land.js?v=47";
 import * as THREE from "./vendor/three/three.module.min.js";
-import { FEATURES } from "./features.js?v=57";
+import { FEATURES } from "./features.js?v=62";
 import { landmark, instruments } from "./architecture.js?v=57";
 
 const ROW = (index) => 21 - index * 40;          // the front of each row of buildings
@@ -559,6 +559,6 @@ export function cityMap() {
     ${[-2,-1,0,1,2].map(i=>`<path d="M${i*PERIOD} -420V750 M-760 ${i*PERIOD+ROAD_Z}H760" stroke-width="22"/>`).join("")}
     <path d="M0 ${PLAZA_Z} L${points} Z" stroke-width="12" style="stroke:#78787e"/>
     ${PLAN.map(({id,name,x,z,district})=>`<circle data-go="${id}" cx="${x}" cy="${z-5}" r="${district?76:57}"><title>${name}</title></circle>`).join("")}
-    <circle data-go="home" cx="0" cy="${PLAZA_Z}" r="65"><title>Central plaza</title></circle>
+    <circle data-go="home" cx="0" cy="${PLAZA_Z}" r="65"><title>Main menu</title></circle>
     <circle class="here" r="44" style="stroke-width:12"/></svg>`;
 }

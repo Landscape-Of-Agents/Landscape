@@ -50,20 +50,64 @@ export function createArrival(city,drone){
   light.position.set(1,3,1);
   sky.add(light);
   const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{opacity:{value:1},aspect:{value:1}},
+    transparent:true,depthWrite:false,uniforms:{opacity:{value:1},aspect:{value:1},clockTime:{value:0},moon:{value:new THREE.Vector3()}},
     vertexShader:`varying vec2 coord;
       void main(){coord=uv;gl_Position=vec4(position.xy,0.999,1.);}`,
     fragmentShader:`varying vec2 coord;
-      uniform float opacity,aspect;
+      uniform float opacity,aspect,clockTime;
+      uniform vec3 moon;
+      float hash(vec2 p){
+        vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+        q+=dot(q,q.yzx+33.33);
+        return fract((q.x+q.y)*q.z);
+      }
+      float noise(vec2 p){
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                   mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+      }
+      float stars(vec2 p,float seed){
+        vec2 cell=floor(p);
+        float magnitude=hash(cell+seed);
+        if(magnitude<.84) return 0.;
+        vec2 offset=vec2(hash(cell+13.),hash(cell-51.))*.7+.15;
+        float radius=.024+.042*pow(magnitude,28.);
+        float d=length(fract(p)-offset)/radius;
+        return (.44+.22*sin(clockTime*.95+magnitude*280.))*exp(-d*d);
+      }
+      float craters(vec2 p){
+        vec2 i=floor(p);
+        float size=.05+.29*hash(i);
+        float d=length(fract(p)-.5)/size;
+        return (.07*exp(-pow(abs(d-1.)*5.,2.))-.115*(1.-smoothstep(.5,1.,d)))*hash(i+37.);
+      }
+      float lunarSurface(vec2 q){
+        vec3 n=vec3(q,sqrt(max(0.,1.-dot(q,q))));
+        vec2 rock=q*3.+n.z*.5+7.;
+        float sum=0.,amp=.5;
+        for(int j=0;j<6;j++){
+          sum+=noise(rock)*amp;
+          rock=mat2(1.7,1.2,-1.2,1.7)*rock;
+          amp*=.53;
+        }
+        float sea=smoothstep(.45,.64,sum);
+        float albedo=1.04-.32*sea+.15*(noise(q*77.)-.5)+craters(q*4.)+craters(q*13.);
+        float light=dot(n,normalize(vec3(-.52,.34,1.)));
+        return albedo*(.24+.76*pow(max(light,0.),.44));
+      }
       void main(){
         vec2 p=(coord-vec2(.57,.50))*vec2(aspect,1.);
         float glow=exp(-length(p*vec2(1.,2.3))*3.5);
         float edge=exp(-abs(p.y+.09)*11.);
-        float v=.033+glow*.45+edge*.12;
-        vec2 cell=floor(gl_FragCoord.xy/1.4);
-        float star=fract(sin(dot(cell,vec2(45.17,71.33)))*8347.216);
-        v+=smoothstep(.998,1.,star)*.42*smoothstep(.48,.96,coord.y);
-        gl_FragColor=vec4(v,v,v*1.04,opacity);
+        float v=.026+glow*.45+edge*.12;
+        vec2 pixels=gl_FragCoord.xy;
+        v+=(stars(pixels/19.,4.)+stars(pixels/33.,83.))*smoothstep(.32,.8,coord.y);
+        vec2 q=(coord-moon.xy)*vec2(aspect,1.)/moon.z;
+        float d=length(q), aa=fwidth(d);
+        v+=.23*exp(-max(d-1.,0.)*1.85)+.085*exp(-d*.43);
+        if(d<1.+aa) v=mix(lunarSurface(q),v,smoothstep(1.-aa,1.+aa,d));
+        gl_FragColor=vec4(v,v,v*1.035,opacity);
       }`
   }));
   backdrop.frustumCulled=false;
@@ -95,6 +139,15 @@ export function createArrival(city,drone){
       sky.add(sprite);
     }
   });
+  const wisps=[0,1,2].map(i=>{
+    const cloud=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:maps[i%2],transparent:true,depthWrite:false,toneMapped:false,opacity:.35
+    }));
+    cloud.renderOrder=-15;
+    cloud.material.rotation=.08-.07*i;
+    sky.add(cloud);
+    return cloud;
+  });
   const flyers=["scout","bee","watch","orbit"].map(kind=>{
     const bot=drone(kind);
     sky.add(bot.group);
@@ -105,7 +158,12 @@ export function createArrival(city,drone){
     eye.aspect=aspect;
     eye.updateProjectionMatrix();
     eye.position.set(0,-progress*24,-progress*24);
-    backdrop.material.uniforms.aspect.value=aspect;
+    const {uniforms}=backdrop.material;
+    uniforms.aspect.value=aspect;
+    uniforms.clockTime.value=time;
+    // The moon stays behind the wisps and rises out of view on descent.
+    const radius=mobile?Math.min(.054,.096*aspect):Math.min(.08,.057*aspect);
+    uniforms.moon.value.set(mobile ? .77:.523,Math.min(mobile ? .797:.752,1-80/innerHeight-radius)+progress*.58,radius);
     backdrop.material.uniforms.opacity.value=1-THREE.MathUtils.smoothstep(progress,.13,.44);
     for(const {sprite,deck,phase,y,offset} of banks){
       const {depth,wind,fade}=deck;
@@ -115,17 +173,25 @@ export function createArrival(city,drone){
         y+.18*Math.sin(phase+time*.33),-depth);
       sprite.material.opacity=.87*(1-THREE.MathUtils.smoothstep(progress,...fade));
     }
+    wisps.forEach((cloud,i)=>{
+      const depth=40-i*4;
+      const center=uniforms.moon.value;
+      const x=(center.x-.5)*aspect+radius*((i-1)*2.3+.6*Math.sin(time*.11+i));
+      cloud.position.set(x*depth,(center.y-.5-radius*(.48+i*.26))*depth,-depth);
+      cloud.scale.set(radius*depth*6,radius*depth*1.18,1);
+      cloud.material.opacity=.42*(1-THREE.MathUtils.smoothstep(progress,0,.25));
+    });
     const places=mobile?
-      [[0,.322,.55,.087],[-.32,.32,.8,.044],[.31,.305,.75,.051],[.24,.372,1,.024]]:
-      [[-.235,.221,.55,.139],[-.405,.156,.84,.055],[-.045,.176,.93,.065],[.08,.316,1,.039]];
+      [[-.099,.322,.55,.081],[-.36,.32,.8,.037],[.29,.205,.75,.04],[.24,.372,1,.024]]:
+      [[-.235,.221,.55,.139],[-.405,.156,.84,.055],[-.079,.161,.93,.046],[.198,.322,1,.039]];
     flyers.forEach((bot,i)=>{
       const [x,y,d,size]=places[i], z=d*10;
-      const u=x+.024*Math.sin(time*.45+i*2), v=y+(mobile ? .011 : .026)*Math.cos(time*.61+i);
+      const u=x+(i===2 ? .008 : .024)*Math.sin(time*.45+i*2), v=y+(mobile ? .011 : .026)*Math.cos(time*.61+i);
       bot.target.set(u*aspect*z,v*z,-z);
       bot.group.scale.setScalar(size*z*(mobile ? Math.min(1,aspect*2.25) : Math.min(1,aspect*.79)));
       bot.group.rotation.set(.08,-u*.8+.18*Math.sin(time*.54+i),.08*Math.cos(time*.72+i));
       if(!time || !bot.group.visible || bot.target.distanceTo(bot.group.position)>z*.3) bot.group.position.copy(bot.target);
-      bot.group.visible=progress<.55 && !(mobile && i===3);
+      bot.group.visible=progress<.55 && !(mobile && i>=2);
     });
   }
   return {

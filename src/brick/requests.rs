@@ -144,6 +144,7 @@ pub(crate) const OPERATIONS: &[(&str, Role, &str)] = &[
         Role::Admin,
         "Set a flow's priority and model routing",
     ),
+    ("flow-review", Role::Admin, "Review agent guidance"),
     ("flow-zone-add", Role::Admin, "Create a governed zone"),
     ("flow-zone-edit", Role::Admin, "Update a zone baseline"),
     ("flow-context-add", Role::Admin, "Add context to a flow"),
@@ -702,6 +703,25 @@ fn flow_check(op: &str, params: &Value) -> Result<Value, String> {
     };
     // Each operation keeps exactly the fields its crane flow command takes
     Ok(match op {
+        "flow-review" => {
+            let session = handle("session")?;
+            let decision = short(params, "decision", 10, true)?;
+            if session.is_empty() || !matches!(decision.as_str(), "approve" | "reject") {
+                return Err("choose a session and approve or reject".into());
+            }
+            let lesson = if decision == "approve" {
+                short(params, "lesson", 1000, true)?
+            } else {
+                String::new()
+            };
+            if lesson.len() > 1000
+                || lesson.starts_with('-')
+                || lesson.chars().any(char::is_control)
+            {
+                return Err("use a single short line of guidance".into());
+            }
+            json!({"session":session,"decision":decision,"lesson":lesson})
+        }
         "flow-zone-add" | "flow-zone-edit" => {
             let zone = name("zone", params["zone"].as_str().unwrap_or_default())?;
             let parent = short(params, "parent", 120, false)?;
@@ -812,7 +832,16 @@ fn flow_check(op: &str, params: &Value) -> Result<Value, String> {
             if !lines.is_empty() && !lines.chars().all(|c| c.is_ascii_digit() || c == '-') {
                 return Err("lines is A-B".into());
             }
-            json!({"flow": flow()?, "kind": kind.name(), "title": short(params, "title", 200, true)?, "value": value, "unit": short(params, "unit", 20, false)?, "threshold": threshold, "file": file, "lines": lines})
+            let required = params["required"].as_bool().unwrap_or(false);
+            let excerpt = short(params, "excerpt", TEXT_LIMIT, false)?;
+            crate::flow::context::validate_attachment(
+                kind,
+                required,
+                &value,
+                Some(&file),
+                (!excerpt.is_empty()).then_some(excerpt.as_str()),
+            )?;
+            json!({"required":required,"excerpt":excerpt,"flow": flow()?, "kind": kind.name(), "title": short(params, "title", 200, true)?, "value": value, "unit": short(params, "unit", 20, false)?, "threshold": threshold, "file": file, "lines": lines})
         }
         "flow-context-remove" => {
             json!({"flow": flow()?, "item": name("item", params["item"].as_str().unwrap_or_default())?})
@@ -998,6 +1027,10 @@ fn flow_command(op: &str, params: &Value, why: &str) -> Vec<String> {
     };
     // The command and its positional arguments
     let mut args = match op {
+        "flow-review" if text("decision") == "reject" => {
+            words(&["review", "reject", &text("session")])
+        }
+        "flow-review" => words(&["review", "approve", &text("session"), &text("lesson")]),
         "flow-zone-add" | "flow-zone-edit" => words(&["governance", op, &params.to_string(), why]),
         "flow-trace" => words(&["flow", "trace", "--from", &text("from")]),
         "flow-retrace" => words(&["flow", "retrace", &text("flow"), "--reason", why]),
@@ -1111,6 +1144,7 @@ fn flow_command(op: &str, params: &Value, why: &str) -> Vec<String> {
             option("threshold", "--threshold");
             option("file", "--file");
             option("lines", "--lines");
+            option("excerpt", "--excerpt");
         }
         "flow-person-add" => {
             option("github", "--github");
@@ -1162,7 +1196,9 @@ fn flow_command(op: &str, params: &Value, why: &str) -> Vec<String> {
     if op == "flow-test-require" && params["required"].as_bool() == Some(false) {
         args.push("--off".into());
     }
-    if op == "flow-proposal-approve" && params["required"].as_bool() == Some(true) {
+    if matches!(op, "flow-proposal-approve" | "flow-context-add")
+        && params["required"].as_bool() == Some(true)
+    {
         args.push("--required".into());
     }
     args

@@ -79,6 +79,7 @@ export function landmark(id, origin, scale, palette) {
       }
       break;
     }
+    case "evaluation":
     case "report": {
       // Offset report pages and a three-row inspection surface.
       for(let layer=0;layer<3;layer++) {
@@ -108,6 +109,7 @@ export function landmark(id, origin, scale, palette) {
       hub([0,12,3.6]);
       break;
     }
+    case "anchors":
     case "bricks":
       for(let i=0;i<5;i++) {
         const offset=i%2?1.15:-1.15;
@@ -206,7 +208,7 @@ export function instruments(buildings, labs) {
       ring.rotation.x=PI/2;
       return ring;
     };
-    if(id==="bricks"){
+    if(id==="bricks" || id==="anchors"){
       // Lock two modules into the stack, then lift for the next assembly.
       for(const side of [-1,1]){
         const module=part(mount,new RoundedBoxGeometry(6.25,2.95,7,2,.42),ceramic);
@@ -246,7 +248,7 @@ export function instruments(buildings, labs) {
         frames.push(time=>{relay.rotation.z=time*.37+side*PI/2; relay.position.y=12+side*3*Math.sin(time*.37)});
       }
     }
-    if(id==="report"){
+    if(id==="report" || id==="evaluation"){
       const reader=bar(mount,14,.54,.9,light,1,19,3.5);
       for(const x of [-6.1,6.1]) bar(reader,1.1,1.37,1.5,black,x);
       const marks=[17,12.1,7.2].map(h=>part(mount,dot,green,-2.6,h,3.05));

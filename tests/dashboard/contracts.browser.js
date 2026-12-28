@@ -44,7 +44,9 @@ function flowsView(report, contracts) {
   view.reported_at = report.collected_at;
   view.requests = [];
   view.operations = [];
-  view.zones.push({id:"payments",key:"zone:payments",status:"active",parent:"app",ceiling:"assisted",criticality:"critical",files:1,anchors:["A-22"],recent:[{at:1700000000000,agent:"agent-a",operation:"write",verdict:"concern",grievances:2}]});
+  const checkout = view.flows.find(f=>f.id==="TicketEscalation");
+  checkout.activity = [{actor:"Maya",action:"context.add",at:1700000000000,item:"guide"}];
+  view.zones.push({id:"payments",key:"zone:payments",status:"active",parent:"app",ceiling:"assisted",criticality:"critical",files:1,anchors:["A-22"],reviews:[{session:"s1",agent:"agent-a",at:1700000000000,review:{verdict:"concern",calls:2,changes:0,grievances:2,failures:0,coverage_gaps:0,suggestion:"Ask before retrying",targets:["zone:payments"]}}],recent:[{at:1700000000000,agent:"agent-a",operation:"write",verdict:"concern",grievances:2}]});
   return view;
 }
 
@@ -123,6 +125,12 @@ async function step(name, body) {
       await browser.key("Enter", 13);
       await browser.until("document.querySelector('.fx-pane')?.textContent.includes('2 grievances')", "last changes");
       check(await browser.eval("document.querySelector('.fx-pane').textContent.includes('A-22')"),"anchor ID");
+      await press("Review guidance");
+      check(await browser.eval("document.querySelector('#fx-lesson').value === 'Ask before retrying'"),"editable suggestion");
+      await press("Cancel");
+      await press("Reject guidance");
+      check(await browser.eval("!document.querySelector('#fx-lesson')"),"reject without guidance");
+      await press("Cancel");
       await press("Edit zone");
       check(await browser.eval("document.querySelector('#fx-parent').value === 'app' && document.querySelector('#fx-ceiling').value === 'assisted'"), "zone baseline");
       await press("Cancel");
@@ -135,6 +143,14 @@ async function step(name, body) {
       const chips = await text(".fx-inspect .fx-chip");
       check(chips.includes("Contracts1"), "Contracts chip with 1 contract: " + chips.join(" | "));
       check(chips.includes("Runs" + REPORT.contracts.runs.length), "Runs chip with " + REPORT.contracts.runs.length + " runs: " + chips.join(" | "));
+    });
+
+    await step("Flow activity and required document controls",async()=>{
+      await chip("Context");
+      await browser.until("document.querySelector('.fx-pane')?.textContent.includes('Maya')","audit actor");
+      await browser.eval("[...document.querySelectorAll('.fx-pane button')].find(b=>b.textContent.startsWith('Add context')).click()");
+      check(await browser.eval("!!document.querySelector('#fx-excerpt') && document.querySelector('#fx-required').checked"),"required passage");
+      await browser.eval("[...document.querySelectorAll('button')].find(b=>b.textContent==='Cancel').click()");
     });
 
     await step("Contracts shows the signed contract with version, owner, gate and every rule's severity", async () => {

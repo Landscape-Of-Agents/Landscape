@@ -31,10 +31,11 @@ pub(crate) fn sign_with(
 ) -> Result<(State, zones::Governance, Vec<String>), String> {
     // Refuse a file the hooks could not enforce, so broken rules are never approved
     let governance = zones::load(workspace)?;
+    let baseline = State::load(workspace)?;
     let resolution = zones::resolve(
         workspace,
         &governance,
-        &State::load(workspace)?,
+        &baseline,
         &PolicySet::load(workspace)?,
     )?;
     // Signing is what approves added, moved, or removed zone and flow markers
@@ -68,6 +69,26 @@ pub(crate) fn sign_with(
                 "context_packs": governance.context_packs.len(),
                 "source_markers": markers,
             });
+            // Record only changed flow definitions, without copying code or context into the log.
+            let mut changes = serde_json::Map::new();
+            for flow in &governance.flows {
+                let fingerprint =
+                    crate::trust::crypto::digest_json("flow.definition", &json!(flow));
+                let previous = baseline
+                    .audit
+                    .iter()
+                    .rev()
+                    .find_map(|entry| entry.detail["definitions"].get(&flow.id));
+                if previous.and_then(|v| v["digest"].as_str()) != Some(fingerprint.as_str()) {
+                    changes.insert(
+                        flow.id.clone(),
+                        json!({"digest":fingerprint,"files":flow.include.len()}),
+                    );
+                }
+            }
+            if !changes.is_empty() {
+                signed["definitions"] = changes.into();
+            }
             if !detail.is_null() {
                 signed["change"] = detail;
             }

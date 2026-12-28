@@ -1,3 +1,5 @@
+import { createDispatch } from "./dispatch.js?v=57";
+import { createArrival } from "./arrival.js?v=57";
 // The Landscape of Agents world: a small city in one three.js scene that fills the page.
 //   city.js     the plan: buildings, streets, and traffic; every feature is a building with a screen
 //   land.js     the land around the city, which goes on in every direction
@@ -16,12 +18,12 @@ import * as THREE from "./vendor/three/three.module.min.js";
 import { OrbitControls } from "./vendor/three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "./vendor/three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "./vendor/three/addons/geometries/RoundedBoxGeometry.js";
-import { CHAPTERS, FEATURES, examples, byId, renderPanels, showFeature } from "./features.js?v=50";
-import { SESSIONS } from "./sessions.js?v=50";
-import { preview } from "./walkthroughs.js?v=50";
+import { CHAPTERS, FEATURES, examples, byId, renderPanels, showFeature, explainStep, hasChapters } from "./features.js?v=57";
+import { SESSIONS } from "./sessions.js?v=57";
+import { preview } from "./walkthroughs.js?v=57";
 import { createScreen } from "./screen.js?v=47";
 import { createDrones } from "./drones.js?v=47";
-import { buildCity, cityMap, DISTRICTS, FRONT_Y, PLAN, PORTS, PLAZA_Z } from "./city.js?v=50";
+import { buildCity, cityMap, BILLBOARD, FRONT_Y, PLAN, PLAZA_Z } from "./city.js?v=57";
 import { createLand, height, HORIZON } from "./land.js?v=47";
 
 // The panels are plain HTML, so they are filled even when WebGL is missing
@@ -113,13 +115,14 @@ document.fonts?.ready.then(() => surfaces.forEach((redraw) => redraw()));
 
 // ------------------------------------------------------------------ time: tweens, sessions, and the story
 const tweens = new Set();
-const DEMO_DURATION_FACTOR = 1.22;
+// Keep speech and screen motion on the same clock, including guided visits.
+const demoDurationFactor = () => hasChapters(focusFeature) ? 1 : 1.22;
 /** Animate over secs seconds, calling update(k) with k eased from 0 to 1. Resolves at the end.
     A "demo" tween is dropped when another session starts, which ends the older one where it stands. */
 function tween(secs, update, curve = ease, tag = "demo") {
   return new Promise((resolve) => {
     if (STILL || secs <= 0) { update(1); resolve(); return; }
-    tweens.add({ t: 0, secs: tag==="demo" ? secs * DEMO_DURATION_FACTOR : secs, update, curve, resolve, tag });
+    tweens.add({ started:performance.now(), t: 0, secs: tag==="demo" ? secs * demoDurationFactor() : secs, update, curve, resolve, tag });
   });
 }
 const wait = (secs) => tween(secs, () => {});
@@ -136,7 +139,7 @@ function note(text, tone = "", secs = 13) {
   story.shown = 0;
   story.words = text.split(" ").length;
   bubble.stale = true;
-  if (secs && !(focusFeature==="zones" && story.running)) storyTimer = setTimeout(hush, secs * 1000);
+  if (secs && !(hasChapters(focusFeature) && story.running)) storyTimer = setTimeout(hush, secs * 1000);
 }
 /** Wait as long as the sentence in the bubble still needs. */
 const read = () => wait(Math.max(0.3, THREE.MathUtils.clamp(1.4 + story.words * 0.32, 2.65, 6) - story.shown));
@@ -166,17 +169,12 @@ function settle() {
 // ------------------------------------------------------------------ pins: names in the world
 const pins = [];
 const projected = new THREE.Vector3();
-/** An HTML label that follows a point. shown() says when. kind: "district" (a button) or "object" (the
-    name of the building under the pointer). */
+/** A hover label projected onto a building. */
 function pin({ at, label, sub, kind, onClick, shown }) {
-  const button = kind === "district";
-  const node = document.createElement(button ? "button" : "div");
+  const node = document.createElement("div");
   node.className = `pin pin-${kind} off`;
   node.innerHTML = `<span><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span>`;
-  if (button) {
-    node.type = "button";
-    node.addEventListener("click", (event) => { event.stopPropagation(); stopTour(); onClick(); });
-  } else node.setAttribute("aria-hidden", "true");
+  node.setAttribute("aria-hidden", "true");
   pinLayer.append(node);
   const entry = { node, at: v3(...at), kind, onClick, label, shown: shown || (() => entry === hovered) };
   pins.push(entry);
@@ -185,30 +183,16 @@ function pin({ at, label, sub, kind, onClick, shown }) {
 let hovered = null;
 function placePins() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
-  const boxes=[];
   for (const entry of pins) {
     projected.copy(entry.at).project(camera);
     const behind = projected.z > 1 || Math.abs(projected.x) > 1.15 || Math.abs(projected.y) > 1.15;
     const hidden = behind || inIntro() || !entry.shown();
-    if(entry.kind==="district") entry.node.tabIndex=hidden?-1:0;
     entry.node.classList.toggle("off", hidden);
     if (hidden) continue;
     let x = (projected.x * 0.5 + 0.5) * width;
     let y = (-projected.y * 0.5 + 0.5) * height;
     const half = entry.node.offsetWidth / 2 + 8;
     x = THREE.MathUtils.clamp(x, half, width - half);
-    if(entry.kind==="district") {
-      const minY = panelWide() ? 109 : innerHeight <= 710 ? 98 : 136, h=entry.node.offsetHeight;
-      const close = other => Math.abs(x-other.x)<half+other.half && Math.abs(y-other.y)<h+4;
-      if(y<minY-50 || y>height-5) {
-        entry.node.classList.add("off");
-        entry.node.tabIndex=-1;
-        continue;
-      }
-      y=Math.max(minY,y);
-      while(boxes.some(close)) y+=h+4;
-      boxes.push({x,y,half});
-    }
     entry.node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
   }
 }
@@ -253,7 +237,7 @@ function mount({ id, name, x, z }, line, onClick) {
   return { id, name, group, picture, rest };
 }
 const LINES = { reasons: "One request, twice", why: "One policy, two edits", products: "CLI, editor, dashboard", trust: "Check it yourself", get: "Ready in minutes" };
-const NAMES = { home: "Overview", features: "Workflows" };
+const NAMES = { home: "Central plaza", features: "Workflows" };
 const ORDER = ["home", "reasons", "why", "features", "products", "trust", "get"];
 const stations = {}, plinths = {};
 for (const place of PLAN) {
@@ -261,40 +245,35 @@ for (const place of PLAN) {
   else plinths[place.id] = mount(place, byId.get(place.id).line, () => clickFeature(place.id));
 }
 
-// The plaza sculpture uses the exact outline and folds of the site mark.
-const logo = new THREE.Group();
-logo.position.set(0, 0, PLAZA_Z);
-scene.add(logo);
-const mark = new THREE.Group();
-mark.position.y = 15;
-mark.scale.setScalar(1.22);
-logo.add(mark);
-logo.add(mesh(new THREE.CylinderGeometry(3,3.8,1,48),MAT.plinth,0,.5,0));
-for (let i=0;i<3;i++) {
-  const rim=mesh(new THREE.TorusGeometry(3.2+i*.4,.06,8,64),glow(0xececee),0,1+i*.6,0);
-  rim.rotation.x=Math.PI/2;
-  logo.add(rim);
+// Match the directory to the four corners of the tower's display.
+const billboard=$("#billboard");
+let renderDispatch, stripTime=0;
+billboard.querySelector(".tower-links").innerHTML=FEATURES.map(({id,name},i)=>
+  `<a href="#${id}"><span aria-hidden="true">0${i+1}</span>${name}<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>`
+).join("");
+const atPlaza=()=>focusStation==="home" && !inIntro();
+function placeBillboard(dt=0){
+  const {width,height,y,z}=BILLBOARD;
+  const front=camera.position.z-z;
+  const show=atPlaza() && front>2 && Math.abs(camera.position.x)<front && front<210 && (!sky || descent>.3);
+  billboard.hidden=!show;
+  billboard.inert=!!journey || !!sky;
+  if(!show) return;
+  renderDispatch ??= createDispatch($("#dispatch"));
+  if(!STILL) stripTime+=dt;
+  renderDispatch(stripTime);
+  billboard.style.opacity=sky ? THREE.MathUtils.smoothstep(descent,.64,.82) : 1;
+  const corners=CORNERS.map(([dx,dy])=>{
+    projected.set(dx*width/2,y+dy*height/2,z).project(camera);
+    return [(1+projected.x)*innerWidth/2,(1-projected.y)*innerHeight/2];
+  });
+  billboard.style.transform=stretch(440,540,corners);
 }
-fetch("./logo.svg").then(response=>response.text()).then(source=>{
-  const polygons = new DOMParser().parseFromString(source,"image/svg+xml").querySelectorAll("polygon");
-  for (const [index, polygon] of [...polygons].entries()) {
-    const points = polygon.getAttribute("points").split(" ").map(point=>{
-      const [x,y]=point.split(",").map(Number);
-      return new THREE.Vector2((x-50)*.165,(50-y)*.165);
-    });
-    const shape=new THREE.ExtrudeGeometry(new THREE.Shape(points),{depth:.25,bevelEnabled:false});
-    const material=new THREE.MeshStandardMaterial({color:polygon.getAttribute("fill"),emissive:polygon.getAttribute("fill"),fog:false,emissiveIntensity:.7,metalness:.5,roughness:.28,side:THREE.DoubleSide});
-    const facet=mesh(shape,material,0,0,index*.06);
-    facet.userData.pin={onClick:()=>startTour("intro")};
-    clickables.push(facet);
-    mark.add(facet);
-  }
-});
 
 // ------------------------------------------------------------------ the agents
 const { drone, tick: tickDrones } = createDrones({ glow, mesh, rbox });
 const GUIDES = Object.fromEntries(["scout", "bee", "watch", "orbit"].map((kind) => { const agent = drone(kind, 0.62); agent.speed = 3.6; agent.group.visible = false; scene.add(agent.group); return [kind, agent]; }));
-const KIND_OF = { rules:"scout", work:"watch", review:"orbit", flows:"bee", network:"bee" };
+const KIND_OF = { rules:"scout", knowledge:"bee", work:"watch", review:"orbit", flows:"bee", network:"bee" };
 let guide = GUIDES.scout;
 guide.group.visible = true;
 /** Choose the agent for a place: the tour's own, or the one of the feature's district. */
@@ -307,30 +286,26 @@ function pickGuide(id = focusFeature) {
   guide = next;
   guide.group.visible = true;
 }
-// A guide at each departure pad, with smaller couriers circling the
-// outlying sites. Only the patrols in the current neighbourhood are drawn.
-const patrols = [];
-function addPatrol(at, index, pad) {
-  const kind = pad ? KIND_OF[at.id] || KIND_OF[at.district] : ["watch","bee","orbit"][index];
-  const agent = drone(kind,pad ? 8.2 : 2.45);
-  Object.assign(agent,{at,index,pad,patrol:!pad,speed:3});
-  agent.group.rotation.x=pad ? -.48 : -.14;
+// Couriers orbit only the outlying sites.
+const patrols=[];
+function addPatrol(at,index){
+  const agent=drone(["watch","bee","orbit"][index],2.45);
+  Object.assign(agent,{at,index,patrol:true,speed:3});
+  agent.group.rotation.x=-.14;
   agent.group.visible=false;
   patrols.push(agent);
   scene.add(agent.group);
 }
-PORTS.forEach((at,i)=>addPatrol(at,i,true));
-for(const at of PLAN) for(let i=0;i<3;i++) addPatrol(at,i,false);
+for(const at of PLAN) for(let i=0;i<3;i++) addPatrol(at,i);
 
 function patrol(time) {
   for(const d of patrols) {
-    const {at,index:i,pad}=d;
+    const {at,index:i}=d;
     const near = Math.hypot(at.x-controls.target.x,at.z-controls.target.z)<118;
-    const show = near && (!current || journey) && (pad || city.buildings.get(at.id).visible);
+    const show = near && (!current || journey) && city.buildings.get(at.id).visible;
     if (show) {
-      const t=time*(pad ? .36 : .17)+i*2.1;
-      if(pad) d.target.set(at.x+Math.sin(t)*3.7,11+Math.sin(t*1.8),at.z+Math.cos(t)*2.8);
-      else d.target.set(at.x+Math.cos(t)*(24+i*3),13+i*3+Math.sin(t*2)*1.8,at.z-5+Math.sin(t)*(18+i*3));
+      const t=time*.17+i*2.1;
+      d.target.set(at.x+Math.cos(t)*(24+i*3),13+i*3+Math.sin(t*2)*1.8,at.z-5+Math.sin(t)*(18+i*3));
       if(!d.group.visible) d.group.position.copy(d.target);
     }
     d.group.visible=!!show;
@@ -352,7 +327,7 @@ const trails=patrols.map(agent=>{
   const line=new THREE.Line(shape,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
   line.frustumCulled=false;
   scene.add(line);
-  const target=mesh(new THREE.SphereGeometry(agent.pad?6:2.35,8,6),MAT.shell);
+  const target=mesh(new THREE.SphereGeometry(2.35,8,6),MAT.shell);
   target.visible=false;
   target.userData.pin={onClick:()=>{stopTour();location.hash=agent.at.id;}};
   clickables.push(target);
@@ -366,7 +341,7 @@ function tracePatrols(dt) {
     target.position.copy(agent.group.position);
     target.visible=agent.group.visible;
     target.updateMatrixWorld();
-    line.visible=agent.group.visible && !agent.pad;
+    line.visible=agent.group.visible;
     if(!line.visible || sampleTime<.06) continue;
     path.unshift(path.pop().copy(agent.group.position));
     path.forEach((p,i)=>vertices.setXYZ(i,p.x,p.y,p.z));
@@ -415,6 +390,7 @@ function stretch(w, h, [[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
 }
 /** Put a session's first picture on the open monitor. */
 function show(key, index = 0) {
+  if(hasChapters(key)) hush();
   session = key;
   focus = null;
   return SESSIONS[key].open(screen_, index);
@@ -484,9 +460,11 @@ function placeGuide(dt) {
   } else if (current) {
     const next = focus ? clamp(focus[0]/SIZE[0],0,1) : .25;
     guideOffset += (next-guideOffset)*(STILL ? 1 : 1-Math.exp(-dt*1.45));
-    const room = wide ? panelOf(focusStation).getBoundingClientRect().left : innerWidth;
+    const panel=panelOf(focusStation).getBoundingClientRect();
+    const offset=leftPanel() ? panel.right+8 : 0;
+    const room = wide && !offset ? panel.left : innerWidth-offset;
     const rail = wide ? clamp(room-450,80,380) : 36;
-    const left = (wide?66:38) + guideOffset*rail + drift*(wide?18:7);
+    const left = offset + (wide?66:38) + guideOffset*rail + drift*(wide?18:7);
     x = 2 * left / innerWidth - 1;
     const bottom = wide ? innerHeight - (tour ? (innerHeight <= 480 ? 94 : 125) : 53) : top - 45;
     y = 1 - 2 * (bottom + hover*(wide?9:6)) / innerHeight;
@@ -517,7 +495,7 @@ function placeBubble(dt) {
   const mobile = !panelWide();
   const top = mobile ? (tour ? 129 : 69) : 80;
   const sheet = panelOf(focusStation).getBoundingClientRect();
-  const right = mobile || focusStation==="home" ? innerWidth-9 : sheet.left-8;
+  const right = mobile || leftPanel() || focusStation==="home" ? innerWidth-9 : sheet.left-8;
   const bottom = mobile ? sheet.top-8 : innerHeight-(tour?76:10);
   const hidden = projected.z > 1 || x<5 || x>right || y<top || y>bottom;
   askGuide.hidden=hidden;
@@ -587,6 +565,7 @@ let focusDistrict = null; // the district in view, on the Features panel
 let flight = 0;
 const panelOf = (station) => document.getElementById(station);
 const panelWide = () => innerWidth > 820 || (innerWidth >= 640 && innerHeight <= 480);
+const leftPanel = () => hasChapters(focusFeature) && panelWide();
 /** The part of the page the world is visible in, in normalised device coordinates. */
 function visibleRegion(station) {
   const header = 1 - (2 * 74) / innerHeight;
@@ -596,9 +575,9 @@ function visibleRegion(station) {
       const inset = clamp((1350 - innerWidth) * .6, 0, 260);
       return { x0: -1 + 2 * inset / innerWidth, x1: 1, y0: -header, y1: header };
     }
-    const left = box && box.width ? innerWidth - box.width - 14 : innerWidth - 340;
+    const inset = 2*((box?.width || 326)+22)/innerWidth;
     const reserve = tour ? (innerHeight <= 480 ? 126 : 157) : 90;
-    return { x0: -1, x1: (2 * (left - 8)) / innerWidth - 1, y0: !current ? -0.92 : (2 * reserve) / innerHeight - 1, y1: header };
+    return { x0: leftPanel() ? -1+inset : -1, x1: leftPanel() ? 1 : 1-inset, y0: !current ? -0.92 : (2 * reserve) / innerHeight - 1, y1: header };
   }
   // On phones the panel is a sheet at the bottom (its height, not its top: the sheet slides in)
   const top = box && box.height ? innerHeight - 8 - box.height : innerHeight * 0.5;
@@ -620,20 +599,22 @@ function boxView(center, across, up, dir, station) {
   const target = v3(...center);
   return { position: target.clone().addScaledVector(dir, distance + 0.8), target, shift: [(region.x0 + region.x1) / 2, (region.y0 + region.y1) / 2] };
 }
-const LEVEL = v3(0, 0, 1), ABOVE = v3(.068, .94, 1).normalize(), HIGH = v3(0, 0.8, 1).normalize(); // a screen is seen straight on, so its text stays square
+const LEVEL = v3(0, 0, 1), HIGH = v3(0, 0.8, 1).normalize(); // a screen is seen straight on, so its text stays square
 /** The view of one building: its screen and its sign; on a phone, the screen alone. */
 function stationView({ group: { position: { x, y, z } } }, panel) {
   return panelWide() && innerHeight > 480 ? boxView([x, y + 5.85, z], 6.5, 4.75, LEVEL, panel) : boxView([x, y + SCREEN_Y, z], W / 2 + 0.1, H / 2 + 0.15, LEVEL, panel);
 }
+function plazaView(){
+  const {width,height,y,z}=BILLBOARD;
+  const tangent=Math.tan(THREE.MathUtils.degToRad(camera.fov)/2);
+  const distance=Math.max(height/(1.42*tangent),width/(1.74*tangent*camera.aspect));
+  return {target:v3(0,y,z),position:v3(0,y-5,z+distance),shift:[0,-Math.min(.14,70/innerHeight)]};
+}
 function viewNow() {
   if (focusFeature) return stationView(plinths[focusFeature], "features");
   if (stations[focusStation]) return stationView(stations[focusStation], focusStation);
-  const district = DISTRICTS.find(({ id }) => id === focusDistrict);
-  if (district) {
-    return boxView([0, 10, district.z], 49, 29, HIGH, "features");
-  }
-  if (focusStation==="features") return boxView([0,10,PLAZA_Z],65,54,HIGH,"features");
-  return boxView([0, 10, PLAZA_Z], panelWide() ? 93 : 59, 54, ABOVE, "home");
+  if(focusStation==="features") return boxView([0,18,PLAZA_Z],36,31,HIGH,"features");
+  return plazaView();
 }
 // In a long flight the camera pulls out of the current street, banks over
 // the terrain, then settles at the destination before a demo starts.
@@ -651,8 +632,6 @@ function frameLandmarks() {
   // Only the departure and arrival sites can appear on a long direct flight.
   const active = (!journey || journey.from === at || journey.to === at) ? at : null;
   for (const place of PLAN) city.buildings.get(place.id).visible = place === active;
-  // The logo is a landmark too. Keep the concourse and transit lines below it.
-  logo.visible = !active && Math.hypot(controls.target.x,controls.target.z-PLAZA_Z)<110;
 }
 
 async function flyTo({position,target,shift},secs,aerial=false) {
@@ -671,7 +650,7 @@ async function flyTo({position,target,shift},secs,aerial=false) {
     journey={from:closestSite(t0),to:closestSite(target)};
     held.clear();
   }
-  const duration=travel ? clamp(4.8+span/148,5.8,10) : secs ?? clamp(p0.distanceTo(position)/21,.6,2.7);
+  const duration=travel ? clamp(3.6+span/335,4.3,6) : secs ?? clamp(p0.distanceTo(position)/21,.6,2.7);
   const smooth=THREE.MathUtils.smoothstep;
   const mix=THREE.MathUtils.lerp;
   const start=p0.clone().sub(t0), finish=position.clone().sub(target);
@@ -711,8 +690,9 @@ function open(station, key) {
   if (station) show(key);
 }
 /** Show one place: its panel, the nav state, and the camera. quiet: nothing plays on arrival. */
-function go(station, { quiet = false, district = null, deferFlight = false } = {}) {
+function go(station, { enter=false, quiet = false, district = null, deferFlight = false } = {}) {
   if (!panelOf(station)?.classList.contains("station")) return;
+  if(sky && !enter) leaveSky();
   const moved = station !== focusStation || Boolean(focusFeature) || district !== focusDistrict;
   closeQuestions();
   hovered=null;
@@ -721,6 +701,8 @@ function go(station, { quiet = false, district = null, deferFlight = false } = {
   focusDistrict = district;
   if (focusFeature || station === "features") { focusFeature = null; showFeature(null); }
   document.body.classList.remove("on-feature");
+  $("#magnifier").close();
+  document.body.classList.remove("on-zones");
   for (const id of ORDER) { const panel = panelOf(id); panel.hidden = id !== station; panel.classList.toggle("on", id === station); }
   for (const link of document.querySelectorAll("#links a[href^='#']")) link.toggleAttribute("aria-current", link.hash === "#" + station);
   document.body.dataset.station = station;
@@ -738,8 +720,7 @@ function go(station, { quiet = false, district = null, deferFlight = false } = {
   const aerial = !current && camera.position.y>35 && !district && moved && flight>0;
   return flyTo(viewNow(),aerial ? 2.65 : (flight===0 ? 0 : undefined),aerial).then(() => {
     if (quiet || id !== plays) return;
-    if (station === "home") greet();
-    else if (station === "features") note("Choose a drone to visit its workflow.", "", 0);
+    if (station === "features") note("Select a workflow to see it in action.", "", 0);
     else if (station === "why") clickEdit("fee");
     else if (station === "reasons") playStory(station, 0);
     else if (station === "get") tell("get", 0);
@@ -760,17 +741,24 @@ function openFeature(id, { quiet = false, exampleStep = 0 } = {}) {
   hush();
   focusFeature = id;
   showFeature(id);
+  setPlayback("▶ Play");
   document.body.classList.add("on-feature");
+  document.body.classList.toggle("on-zones",hasChapters(id));
   panelOf("features").scrollTop = 0;
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
   open(plinths[id], id);
   const run = plays;
   return flyTo(viewNow(),flight===0 ? 0 : undefined).then(() => { if (run !== plays) return new Promise(() => {}); return quiet ? undefined : playTry(id, exampleStep); });
 }
+function setPlayback(label){
+  for(const button of document.querySelectorAll("[data-playback]")) button.textContent=label;
+}
 let lastTry = 0;
 /** Play one of a feature's stories. */
 function selectStep(index) {
   lastTry = index;
+  if(focusFeature) $("#magnifier [data-chapter-name]").textContent=byId.get(focusFeature).tries[index];
+  if(hasChapters(focusFeature)) explainStep(focusFeature,index);
   for (const button of document.querySelectorAll("[data-try]")) {
     const n=Number(button.dataset.try);
     button.setAttribute("aria-pressed", String(n===index));
@@ -778,25 +766,22 @@ function selectStep(index) {
   }
 }
 function playTry(id, index, byTour = false) {
-  if (id!=="zones" || byTour || tour || STILL) {
+  if (!hasChapters(id) || byTour || tour || STILL) {
     selectStep(index);
     return tell(id,index,byTour);
   }
-  // A direct visit plays the whole payment task. A chapter click seeks
+  // A direct visit plays the whole workflow. A chapter click seeks
   // within it. Guided city visits already advance on the tour clock.
   return play(async()=>{
-    const run=plays, button=$("[data-playback]");
-    button.textContent="Ⅱ Pause";
+    const run=plays;
+    setPlayback("Ⅱ Pause");
     for(let i=index;i<byId.get(id).tries.length;i++){
       selectStep(i);
       const start=show(id,i);
-      if(i!==index) {
-        screenLayer.animate([{opacity:.35},{opacity:1}],{duration:390});
-      }
       await start();
       if(run!==plays || STILL) break;
     }
-    if(run===plays) button.textContent="↻ Replay";
+    if(run===plays) setPlayback("↻ Replay");
   });
 }
 /** Clicking a feature's screen opens it; clicking it again plays its next story. */
@@ -811,13 +796,6 @@ function clickStation(id) {
   else if (id === "get") tell(id, 0);
   else { const choices = [...panelOf(id).querySelectorAll("details[data-focus]")]; choices[(choices.findIndex((choice) => choice.open) + 1) % choices.length].open = true; }
 }
-const greet = () => { note("Where to first?", "", 0); storyLine.classList.add("greeting"); };
-// Each workflow is reachable directly from a departure pad.
-for(const {id,name,x,z,district} of PORTS){
-  pin({at:[x,22,z],label:name,kind:"district",onClick:()=>{location.hash=id;},
-    shown:()=>logo.visible && !journey && (focusStation==="home" || (focusStation==="features" && !focusFeature && (!focusDistrict || focusDistrict===district)))});
-}
-
 // The map: the same city from above
 const mapNode = $("#city-map");
 mapNode.innerHTML = cityMap();
@@ -844,13 +822,26 @@ $("#get").addEventListener("workspace-change", () => {
 });
 
 document.addEventListener("click", (event) => {
+  if(event.target.closest('a[href="#home"]') && !arrival.hidden){
+    event.preventDefault();
+    $("#enter").click();
+    return;
+  }
+  if(event.target.closest("[data-exit]")) { exitLandscape(); return; }
   const tryButton = event.target.closest("[data-try]"), storyButton = event.target.closest("[data-story]"), tourLink = event.target.closest("[data-tour]");
-  if (event.target.closest("[data-playback]") && focusFeature==="zones") {
-    if(STILL) { motion(false); playTry("zones",0); }
-    else if(!story.running) playTry("zones",0);
+  const pane=event.target.closest("[data-pane]");
+  if(pane){
+    $("#magnifier svg").setAttribute("viewBox",pane.dataset.pane==="0"?"0 0 610 750":"610 0 590 750");
+    for(const tab of document.querySelectorAll("[data-pane]")) tab.setAttribute("aria-pressed",String(pane===tab));
+  }
+  if(event.target.closest("[data-enlarge]")) $("#magnifier").showModal();
+  if(event.target.closest("[data-dismiss]")) $("#magnifier").close();
+  if (event.target.closest("[data-playback]") && hasChapters(focusFeature)) {
+    if(STILL) { motion(false); playTry(focusFeature,0); }
+    else if(!story.running) playTry(focusFeature,0);
     else {
       workflowPaused=!workflowPaused;
-      $("[data-playback]").textContent=workflowPaused?"▶ Resume":"Ⅱ Pause";
+      setPlayback(workflowPaused?"▶ Resume":"Ⅱ Pause");
     }
   }
   if (tryButton && focusFeature) {
@@ -876,10 +867,86 @@ for (const id of ORDER.slice(1)) {
   bar.innerHTML = `<a href="#${previous}" class="btn-ghost" aria-label="Previous: ${NAMES[previous]}">←</a><a href="#${next || "home"}" class="btn-ghost">${NAMES[next || "home"]} →</a>`;
   (id === "features" ? $("#feature-index") : panelOf(id)).append(bar);
   const close = document.createElement("a");
-  close.href = "#home"; close.className = "icon-btn station-close"; close.setAttribute("aria-label", "Back to the overview");
+  close.href = "#home"; close.className = "icon-btn station-close"; close.setAttribute("aria-label", "Back to central plaza");
   close.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>';
-  panelOf(id).prepend(close);
+  if(id==="features") panelOf(id).prepend(close);
+  else panelOf(id).prepend($("#flyover-card .travel").cloneNode(true));
 }
+
+// Start at altitude on the root URL. Shared links still open the requested stop.
+const arrival=$("#arrival"), sheet=$("#start-sheet");
+let sky=null, clouds=null, descent=0;
+const cloudScene=()=>clouds ??= createArrival(scene,drone);
+function leaveSky(){
+  sky?.hide();
+  sky=null;
+  arrival.hidden=true;
+  sheet.close();
+  document.body.classList.remove("in-clouds","descending");
+}
+$("#start-options").addEventListener("click",()=>{
+  for(const item of sheet.querySelectorAll("[data-product]")){
+    const product=item.dataset.product;
+    const target=product==="cli" ? $("#download-button") : $(`[data-focus="${product}"] a[href^="https"]`);
+    item.href=target.href;
+  }
+  sheet.showModal();
+});
+sheet.addEventListener("click",event=>{
+  const r=sheet.getBoundingClientRect();
+  if(event.target.closest("a") || event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) sheet.close();
+});
+$("#enter").addEventListener("click",()=>{
+  arrival.hidden=true;
+  document.body.classList.replace("in-clouds","descending");
+  go("home",{enter:true,quiet:true,deferFlight:true});
+  cloudFlight(false);
+});
+
+// Reverse the descent from the current viewpoint, including mid-workflow.
+function exitLandscape(){
+  stopTour(false);
+  settle();
+  hush();
+  closeQuestions();
+  toggleMenu(false);
+  held.clear();
+  $("#magnifier").close();
+  sky=cloudScene();
+  descent=1;
+  document.body.classList.add("descending");
+  cloudFlight(true);
+}
+async function cloudFlight(outbound){
+  const id=++flight;
+  const start={position:camera.position.clone(),target:controls.target.clone(),shift:[...lens]};
+  journey={from:closestSite(start.target),to:null};
+  await tween(outbound ? 4.3 : 10,t=>{
+    if(id!==flight) return;
+    descent=outbound?1-t:t;
+    const ground=outbound?start:plazaView(), altitude=1-descent;
+    camera.position.copy(ground.position).add(v3(24*altitude,201*altitude**1.65,119*altitude));
+    controls.target.copy(ground.target).add(v3(0,26*altitude,0));
+    const framing=THREE.MathUtils.smoothstep(descent,.65,1);
+    setLens(ground.shift[0]*framing,ground.shift[1]*framing);
+  },t=>t*t*(3-2*t),"cloud-flight");
+  if(id!==flight) return;
+  journey=null;
+  if(outbound){
+    go("home",{enter:true,quiet:true,deferFlight:true});
+    history.replaceState(null,"",location.pathname+location.search);
+    document.body.classList.replace("descending","in-clouds");
+    arrival.hidden=false;
+    arrival.scrollTop=0;
+    billboard.hidden=true;
+    $("#enter").focus({preventScroll:true});
+  }else{
+    leaveSky();
+    placeBillboard();
+    billboard.querySelector("a").focus({preventScroll:true});
+  }
+}
+
 function route_() {
   const hash = location.hash.slice(1);
   if (hash === "new") { go("reasons"); return; }
@@ -945,11 +1012,11 @@ function glimpse(place) {
     pickGuide(id);
     guide.light.color.setHex(C.white);
     flyoverCard.classList.remove("arrived");
-    $("#watch-example").textContent = id==="zones" ? "Watch VS Code to action report →" : "Watch this example →";
+    $("#watch-example").textContent = id==="zones" ? "Watch trust levels in VS Code →" : "Watch this example →";
     $("#flyover-title").textContent = name;
     $("#flyover-details .lede").textContent = byId.get(id).line;
     $("#flyover-details .example-request").textContent = example.request;
-    const sample = preview($("#flyover-details .example-graphic"),id,example.trace);
+    const sample = preview($("#flyover-details .example-graphic"),id);
     $("#flyover-details .outcome").textContent = example.result;
     flyoverCard.dataset.tone = example.tone;
     flyoverCard.scrollTop = 0;
@@ -966,7 +1033,7 @@ function glimpse(place) {
 }
 // Fly between adjacent junctions in road order.
 const circuit = PLAN.filter(place => place.district);
-const INTRO = {name:"Meet Landscape",line:"Fly over all six workflows.",stops:circuit.map(glimpse)};
+const INTRO = {name:"Meet Landscape",line:"Fly over all eight workflows.",stops:circuit.map(glimpse)};
 $("#watch-example").addEventListener("click", () => {
   const {id} = tour.stops[tour.index];
   stopTour(false);
@@ -985,7 +1052,7 @@ const workflows=Object.fromEntries(FEATURES.map(feature=>[feature.id,{
 }]));
 const TOURS = {
   intro:INTRO,
-  all:{name:"All workflows",line:"Watch all six workflows in detail.",stops:FEATURES.map(stopFeature)},
+  all:{name:"All workflows",line:"Watch all eight workflows in detail.",stops:FEATURES.map(stopFeature)},
   ...workflows,
   ...Object.fromEntries(CHAPTERS.map(chapter=>[chapter.id,{
     name:chapter.name,line:chapter.line,stops:FEATURES.filter(f=>f.chapter===chapter.id).map(stopFeature)
@@ -1070,7 +1137,7 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let down = null;
 function hit(event) {
-  if (inIntro() || journey) return null;
+  if (sky || atPlaza() || inIntro() || journey) return null;
   const box = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
@@ -1098,13 +1165,16 @@ controls.addEventListener("start", () => { flight++; journey=null; });
 const STEPS = { w:[0,1], s:[0,-1], a:[-1,0], d:[1,0], arrowup:[0,1], arrowdown:[0,-1], arrowleft:[-1,0], arrowright:[1,0] };
 const held = new Set();
 addEventListener("keydown", (event) => {
+  if ($("#magnifier").open || sheet.open) return;
+  if(sky && event.key!=="Escape") return;
   if (event.key === "Escape") {
+    if(sky && tourMenu.hidden) return;
     if (!questions.hidden) { closeQuestions(); askGuide.focus(); return; }
-    if (!tourMenu.hidden) { toggleMenu(false); tourButton.focus(); } else if (tour) stopTour(); else if (focusFeature) location.hash = $("#feature-page .back").hash; else if (focusStation !== "home" && !event.target.closest("input, textarea, select")) location.hash = "";
+    if (!tourMenu.hidden) { toggleMenu(false); tourButton.focus(); } else if (tour) stopTour(); else if (focusFeature) location.hash = "home"; else if (focusStation !== "home" && !event.target.closest("input, textarea, select")) location.hash = "";
     return;
   }
   const name = event.key.toLowerCase();
-  if (inIntro() || journey || !STEPS[name] || event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.("input, textarea, select")) return;
+  if (atPlaza() || inIntro() || journey || !STEPS[name] || event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.("input, textarea, select")) return;
   if (name.startsWith("arrow") && event.target !== document.body) return;
   event.preventDefault();
   held.add(name);
@@ -1137,7 +1207,7 @@ function resize() {
   setLens(...lens); // also updates the projection
 }
 let resizeTimer;
-addEventListener("resize", () => { resize(); clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (!inIntro()) flyTo(viewNow(), 0.8); }, 250); });
+addEventListener("resize", () => { resize(); clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (!sky && !inIntro()) flyTo(viewNow(), 0.8); }, 250); });
 resize();
 
 // In still mode navigation stays available and each demo shows its outcome.
@@ -1156,7 +1226,7 @@ function motion(still) {
 motion(STILL);
 motionButton.addEventListener("click",()=>{
   motion(!STILL);
-  if(!STILL && current && !tour) route_();
+  if(!STILL && current && !tour && !sky) route_();
 });
 reducedMotion.addEventListener("change",e=>motion(e.matches));
 
@@ -1167,16 +1237,27 @@ function frame() {
   if (!STILL) time += dt;
   for (const t of tweens) {
     if ((!questions.hidden || workflowPaused) && t.tag==="demo") continue;
-    t.t += dt;
+    t.t = t.tag==="cloud-flight" ? (performance.now()-t.started)/1000 : t.t+dt;
     const k = Math.min(1, t.t / t.secs);
     t.update(t.curve(k));
     if (k >= 1) { tweens.delete(t); t.resolve(); }
   }
-  if(questions.hidden && !workflowPaused) story.shown += dt / DEMO_DURATION_FACTOR;
+  if(sky){
+    sky.update(time,descent);
+    if(!arrival.hidden){
+      controls.enabled=false;
+      tickDrones(dt,time,STILL);
+      renderer.clear();
+      sky.render(renderer);
+      requestAnimationFrame(frame);
+      return;
+    }
+  }
+  if(questions.hidden && !workflowPaused) story.shown += dt / demoDurationFactor();
   walk(dt);
-  controls.maxPolarAngle = focusStation==="home" ? Math.PI*.38 : Math.PI*.5;
+  controls.maxPolarAngle = Math.PI*.57;
   glide(dt);
-  controls.enabled = !journey && !inIntro();
+  controls.enabled = !journey && !inIntro() && !atPlaza();
   controls.dampingFactor=1-Math.exp(-dt*5.6);
   controls.update();
   camera.position.y = Math.max(camera.position.y, height(camera.position.x, camera.position.z) + 1.4);
@@ -1184,26 +1265,33 @@ function frame() {
   frameLandmarks();
   patrol(time);
   city.tick(STILL ? 0 : dt, hoverView);
-  if (!STILL) {
-    mark.position.y=15+Math.sin(time*1.5)*.55;
-  }
-  mark.rotation.set(-.38,.3+.14*Math.sin(time*.8),0);
   camera.updateMatrixWorld();
-  guide.group.visible=true;
-  placeGuide(dt);
+  placeBillboard(dt);
+  guide.group.visible=!sky && !atPlaza();
+  if(guide.group.visible) placeGuide(dt);
   tickDrones(dt, time, STILL);
   tracePatrols(dt);
   placeScreen();
   renderer.render(scene, camera);
+  if(sky) sky.render(renderer);
   placePins();
-  if (!inIntro() && !journey) placeBubble(dt);
+  if (guide.group.visible && !inIntro() && !journey) placeBubble(dt);
   else askGuide.hidden = storyLine.hidden = true;
   placeMap();
   requestAnimationFrame(frame);
 }
 
-route_();
-flyTo(viewNow(), 0);
+// A fresh visit to a shared feature URL goes straight to the demo.
+const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
+if(location.hash && location.hash!=="#home" && !reload){
+  route_();
+  flyTo(viewNow(),0);
+}else{
+  if(location.hash) history.replaceState(null,"",location.pathname+location.search);
+  sky=cloudScene();
+  arrival.hidden=false;
+  document.body.classList.add("in-clouds");
+}
 document.body.classList.remove("booting", "flat"); // a slow start may already have shown the plain page
 frame();
 // For the browser checks in development

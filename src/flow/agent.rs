@@ -318,13 +318,14 @@ pub(crate) fn answer(
         "flow" => {
             let id = rest.first().ok_or("name the flow: crane-request flow ID")?;
             flow_exists(id)?;
-            Ok(super::context::text(
-                runtime,
-                &book,
-                &governance,
-                id,
-                asker.model.as_deref(),
-            ))
+            let text =
+                super::context::text(runtime, &book, &governance, id, asker.model.as_deref());
+            if let Some((path, version)) =
+                super::context::receipt(runtime, &book, id, &asker.session, &asker.agent_id)
+            {
+                crate::platform::files::write_atomic(&path, version.as_bytes())?;
+            }
+            Ok(text)
         }
         "route" => {
             let (_, values) = options(rest, &["flow"])?;

@@ -306,6 +306,25 @@ impl Hook {
             .map(str::to_string)
             .chain(touched_flows.iter().cloned())
             .collect::<std::collections::BTreeSet<_>>();
+        if matches!(action.operation, Operation::Write | Operation::Execute) {
+            for id in &flow_ids {
+                if let Some((path, version)) = crate::flow::context::receipt(
+                    &self.stores.directory,
+                    &flow_book,
+                    id,
+                    &session.foxx_session_id,
+                    &session.agent_id,
+                ) {
+                    if std::fs::read_to_string(path).ok().as_ref() != Some(&version) {
+                        if decided.verdict.decision != Decision::Quarantine {
+                            decided.verdict.decision = Decision::Deny;
+                        }
+                        decided.rules.push("FLOW_REQUIRED_READING");
+                        decided.verdict.reasons.push(format!("Read the signed flow context first: crane-request flow {id}. Then retry the operation."));
+                    }
+                }
+            }
+        }
         let flow_guidance = crate::flow::context::guidance(&flow_book, &flow_ids, model.as_deref());
         let notices =
             crate::flow::watch::take_notices(&self.stores.directory, &session.foxx_session_id);
@@ -319,14 +338,12 @@ impl Hook {
         let contract_guidance = (action.operation == Operation::Write)
             .then(|| crate::contract::hooks::pre_edit(&self.state, &touched))
             .flatten();
+        let lessons =
+            crate::telemetry::review::lessons(&self.stores.directory, &session.agent_id, &entities);
         let guidance = [
             flow_guidance,
             zone_guidance,
-            crate::telemetry::review::feedback(
-                &self.stores.directory,
-                &session.agent_id,
-                &entities,
-            ),
+            crate::telemetry::review::feedback(&lessons),
             contract_guidance,
             incident_notice,
             bricks.map(|bricks| bricks.text),
@@ -552,6 +569,36 @@ impl Hook {
         event.payload["tool"] = json!(action.tool);
         event.payload["operation"] = json!(action.operation.name());
         event.payload["input_digest"] = json!(action.digest);
+        if !lessons.is_empty() && decided.verdict.decision == Decision::Allow {
+            event.payload["lesson_versions"] =
+                json!(lessons.iter().map(|v| &v["version"]).collect::<Vec<_>>());
+        }
+        if action.operation == Operation::Read && !touched.is_empty() && touched.len() <= 16 {
+            let stamps = touched
+                .iter()
+                .map(|path| {
+                    let meta = std::fs::metadata(self.workspace.root.join(path)).ok()?;
+                    if !meta.is_file() {
+                        return None;
+                    }
+                    Some((
+                        path,
+                        meta.len(),
+                        meta.modified()
+                            .ok()?
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .ok()?
+                            .as_nanos(),
+                    ))
+                })
+                .collect::<Option<Vec<_>>>();
+            if let Some(stamps) = stamps {
+                event.payload["read_revision"] = json!(crate::trust::crypto::digest(
+                    "review.read",
+                    &[format!("{stamps:?}").as_bytes()]
+                ));
+            }
+        }
         event.payload["network"] = json!(decided.network);
         event.payload["tool_call_id_provenance"] =
             json!(if provided { "provider" } else { "generated" });

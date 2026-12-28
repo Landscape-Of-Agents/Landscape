@@ -889,6 +889,60 @@ fn changes_are_bounded_and_only_approved_feedback_returns() {
     f.hook("claude", "SessionStart", &json!({"session_id":"follow"}));
     let result = text(&write(&f, "follow", "again", "docs/guide.md", "edit"));
     assert!(result.contains("Always check glossary"), "{result}");
+    let id = report["session"].as_str().unwrap();
+    let inbox: Value = serde_json::from_str(&f.ok(&[
+        "review",
+        "approve",
+        id,
+        "Use the revised glossary",
+        "--format",
+        "json",
+    ]))
+    .unwrap();
+    assert_eq!(inbox["status"], "ok");
+    let updated = text(&write(&f, "follow", "second", "docs/guide.md", "edit"));
+    assert!(
+        updated.contains("Use the revised glossary") && !updated.contains("Always check glossary"),
+        "{updated}"
+    );
+    f.hook("claude", "SessionEnd", &json!({"session_id":"follow"}));
+    let follow: Value = serde_json::from_str(&f.ok(&["review", "show"])).unwrap();
+    assert!(
+        follow["comparisons"]
+            .as_array()
+            .is_some_and(|v| !v.is_empty()),
+        "{follow}"
+    );
+    f.ok(&["review", "reject", id]);
+    f.hook("claude", "SessionStart", &json!({"session_id":"after"}));
+    assert!(
+        !text(&write(&f, "after", "third", "docs/guide.md", "edit")).contains("revised glossary")
+    );
+    let versions: Value = serde_json::from_str(&f.ok(&["review", "lessons"])).unwrap();
+    assert_eq!(versions.as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn repeated_reads_are_advisory_and_reset_when_file_changes() {
+    let f = Fixture::ready();
+    let session = json!({"session_id":"reads"});
+    f.hook("claude", "SessionStart", &session);
+    for id in ["first", "again", "updated"] {
+        if id == "updated" {
+            f.write(
+                "docs/guide.md",
+                "changed outside the hook with a new length",
+            );
+        }
+        let p = json!({"session_id":"reads","tool_use_id":id,"cwd":f.work.to_string_lossy(),"tool_name":"Read","tool_input":{"file_path":f.work.join("docs/guide.md")},"tool_response":{"success":true}});
+        for hook in ["pre-tool-use", "post-tool-use"] {
+            assert!(f.hook("claude", hook, &p).status.success());
+        }
+    }
+    f.hook("claude", "SessionEnd", &session);
+    let r: Value = serde_json::from_str(&f.ok(&["review", "show"])).unwrap();
+    assert_eq!(r["review"]["signals"]["repeated_read"], 1, "{r}");
+    assert_eq!(r["review"]["grievances"], 0);
 }
 
 #[test]
@@ -904,6 +958,14 @@ fn review_flags_retries_and_never_sends_in_dry_run() {
     f.hook("claude", "SessionEnd", &session);
     let report: Value = serde_json::from_str(&f.ok(&["review", "show"])).unwrap();
     assert_eq!(report["review"]["denied"], 2, "{report}");
+    assert_eq!(report["review"]["potentially_unnecessary"], 1, "{report}");
+    assert_eq!(
+        report["review"]["findings"][1]["previous"],
+        report["review"]["findings"][0]["event"]
+    );
+    f.fails(&["review", "retry", report["session"].as_str().unwrap()]);
+    let attempts: Value = serde_json::from_str(&f.ok(&["review", "deliveries"])).unwrap();
+    assert_eq!(attempts.as_array().unwrap().len(), 2);
     assert_eq!(report["review"]["repeated_denied_inputs"], 1, "{report}");
     assert_eq!(report["review"]["verdict"], "concern");
     assert_eq!(report["last_delivery"]["delivered"], false);

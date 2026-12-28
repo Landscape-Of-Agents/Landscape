@@ -13,6 +13,50 @@ through. The flow knowledge base adds what engineers and agents need to work on 
 The knowledge is signed in `.crane/flows.json`, which the manifest covers like `bricks.json`.
 Agents and the dashboard read it. Only a person on a machine with an admin key changes it.
 
+## Connect files and require reading
+
+Zones set autonomy for an area of code. A Flow carries shared context across
+the files and zones involved in a task. Connecting a file to a Flow never
+relaxes its Zone rules.
+
+In VS Code, run **Landscape: Connect Files or Attach Required Flow Context**.
+Choose an existing flow. Select **Connect files** to add several project files
+to its include list in one signed change. Run the same command again and choose
+**Text**, **Verified link**, **PDF document** or **Other file**. Review the
+material before signing. Only include content suitable for repository history.
+
+For a flow named `checkout`, the equivalent reading commands are
+
+```sh
+crane flow context add checkout --kind note --title "Retry rule" --value "Keep the original order key." --required
+crane flow context add checkout --kind link --title "Billing guide" --value https://example.org/billing --excerpt "Use the same key on retries." --required
+crane flow context add checkout --kind file --title "Payment policy" --file docs/payments.pdf --required --extract
+```
+
+The signer verifies a link's content. Crane validates the HTTPS address and
+stores the reviewed passage. It never retrieves a changing page in the hook.
+For a file, choose a reviewed passage with `--excerpt` or extract all text from
+a local UTF-8 document or text-based PDF with `--extract`. Extraction accepts
+non-hidden repository files up to 8 MiB and 8 KiB of text. Use an excerpt for
+scans, larger readings and other formats. PDF extraction uses Poppler's
+`pdftotext`. Set `CRANE_PDFTOTEXT` to its absolute path if the default
+installation is unavailable.
+
+Before a hooked write or execution identified as touching this Flow, the
+agent must request `crane-request flow checkout`. Crane returns the signed
+passages and records retrieval for this session, agent and revision of the
+reading list. Retrieval does not prove comprehension or authorize a write.
+A new session or changed reading list requires retrieval again. Update the
+signed passage when a source changes. Existing optional context stays optional.
+
+In DataSea, open **Engineering → Flows → Context** to request a reviewed
+attachment or inspect **Flow activity**. A dashboard request needs local
+admin application. The next configured workspace upload carries signed-change
+metadata including actor, time, flow definition changes and attachment IDs.
+File and link excerpts are omitted from the activity feed. The dashboard
+can receive note and URL values, and any passage entered in a dashboard request.
+The original binary stays local.
+
 ## Tracing a flow
 
 Give Crane a starting point: a function, a method, an RPC handler, or any symbol written as

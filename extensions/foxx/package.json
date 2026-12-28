@@ -83,6 +83,16 @@
         "category": "Landscape"
       },
       {
+        "command": "foxx.flowReading",
+        "title": "Connect Files or Attach Required Flow Context",
+        "category": "Landscape"
+      },
+      {
+        "command": "foxx.agentReviews",
+        "title": "Review Agent Actions",
+        "category": "Landscape"
+      },
+      {
         "command": "foxx.openGraph",
         "title": "Show Governance Graph",
         "category": "Landscape",
@@ -545,6 +555,11 @@
           "command": "foxx.connectZonesFlow",
           "when": "isWorkspaceTrusted && foxx.ready",
           "group": "5_graph@2"
+        },
+        {
+          "command": "foxx.flowReading",
+          "when": "isWorkspaceTrusted && foxx.ready",
+          "group": "5_graph@3"
         },
         {
           "command": "foxx.network.requestInspection",

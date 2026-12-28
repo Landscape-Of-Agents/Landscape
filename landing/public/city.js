@@ -1,14 +1,15 @@
-// A central interchange and eleven destinations on the same road network.
+// A central interchange and thirteen destinations on the same road network.
 // Each landmark has its own group so its screens, facade and moving parts
 // always enter and leave the view together. Scenery is batched by material.
 import { PERIOD, ROAD_Z } from "./land.js?v=47";
 import * as THREE from "./vendor/three/three.module.min.js";
-import { CHAPTERS, FEATURES } from "./features.js?v=50";
-import { landmark, instruments } from "./architecture.js?v=47";
+import { FEATURES } from "./features.js?v=57";
+import { landmark, instruments } from "./architecture.js?v=57";
 
 const ROW = (index) => 21 - index * 40;          // the front of each row of buildings
 const NEAR = [20, 42], FAR = [76, 98, 132, 154]; // building centres left and right of the avenue
 export const PLAZA_Z = -64;
+export const BILLBOARD = {width:22,height:27,y:17,z:PLAZA_Z+1};
 export const FRONT_Y = 0.25;                     // the pavement
 
 // Shuffle districts and sides once per visit. Jitter stays within each lot
@@ -21,15 +22,8 @@ function shuffled(items) {
   }
   return copy;
 }
-// The central plaza is a departure board. Each destination occupies a
-// different road junction, with room for a district between landmarks.
-export const DISTRICTS = shuffled(CHAPTERS).map(({id,name},i)=>({id,name,z:ROW(1+i)-5}));
-export const PORTS = DISTRICTS.flatMap(({id:district,z}) =>
-  shuffled(FEATURES.filter(f=>f.chapter===district)).map(({id,name},i) => ({
-    id, name, district, x: i ? 32 : -32, z,
-  })));
 const destinations = shuffled(FEATURES);
-const junctions = [[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[0,1]];
+const junctions = [[1,0],[2,-1],[1,-1],[0,-1],[-1,-1],[-2,-1],[-1,0],[0,1]];
 function site(id, name, [col,row], district) {
   const roadX = col * PERIOD, roadZ = row * PERIOD + ROAD_Z;
   const x = roadX + (Math.random() < .5 ? -1 : 1) * (26 + 8 * Math.random());
@@ -197,7 +191,7 @@ export function buildCity(scene, { compact, glow }) {
   // Each laboratory fills a double lot. Its stepped galleries support a pair
   // of glazed observation towers and a maintenance bridge to the main deck.
   function galleries(id,x,z,seed) {
-    const height={bricks:13,network:17,zones:12,flows:14,sessions:18,report:15}[id];
+    const height={bricks:13,network:17,zones:12,flows:14,sessions:18,report:15,anchors:16,evaluation:14}[id];
     for(const side of [-1,1]) {
       const wing=x+side*12.2;
       const h=height+(side<0?1:-1);
@@ -273,8 +267,8 @@ export function buildCity(scene, { compact, glow }) {
   const skylineSeed = Math.random() * 100;
   for (let row = 0; row < 7; row++) for (const side of [-1, 1]) for (const column of [...NEAR, ...FAR]) {
     const x = side * column, z = ROW(row);
-    // Leave the six inner lots clear for the departure pads.
-    if (column<=42 && row>=1 && row<=3) continue;
+    // Leave the inner lots clear for the central tower.
+    if (column<=42 && row>=1 && row<=4) continue;
     if (compact && column > 110) continue;
     const seed = hash(x, z, skylineSeed), w = 11 + hash(x, z, 6) * 4, d = 9 + hash(x, z, 7) * 3, h = 4 + hash(x, z, skylineSeed+1) * (row > 4 ? 15 : 9);
     const dz=z-.6-d/2;
@@ -369,22 +363,6 @@ export function buildCity(scene, { compact, glow }) {
       warm.add(box(w*.74,.11,.07),bx,1.5,bz+d/2+.04);
     }
   }
-  // Six landing pads link the plaza to the outlying workflows.
-  for (const {x,z} of PORTS) {
-    const side=Math.sign(x);
-    for (const [r,h,y] of [[12,1.15,.78],[10.5,.68,1.63],[8,.5,2.2]]) {
-      steel.add(new THREE.CylinderGeometry(r,r+.55,h,48),x,y,z);
-      trim.add(new THREE.TorusGeometry(r,.09,6,56).rotateX(Math.PI/2),x,y+h/2,z);
-    }
-    for (let i=0;i<14;i++){
-      const a=2*Math.PI*i/14;
-      solid.add(box(1.1,.55,2.3).rotateY(a),x+Math.sin(a)*9.4,2.1,z+Math.cos(a)*9.4);
-    }
-    const lane = new THREE.CatmullRomCurve3([[x,2.45,z],[side*18,2.7,z],[side*12,5,z+(PLAZA_Z-z)*.45],[side*10.8,9.7,PLAZA_Z]].map(p=>new THREE.Vector3(...p)));
-    steel.add(new THREE.TubeGeometry(lane,32,.55,8,false));
-    trim.add(new THREE.TubeGeometry(lane,32,.085,6,false),0,.52,0);
-    for(let i=0;i<9;i++) grove(x+side*(14+5*hash(x,z,i)),z-10+2.4*i,3+hash(z,x,i)*5);
-  }
   // ---- roads: the surface, dashes between crossings, and crosswalks at the avenue
   for (const road of ROADS) {
     const long = road.axis === "x" ? EDGE * 2 : 36 - BACK, centre = road.axis === "x" ? 0 : (36 + BACK) / 2;
@@ -401,7 +379,7 @@ export function buildCity(scene, { compact, glow }) {
   // The platforms leave the street clear in front of every demo.
   const length = 278;
   for(const side of [-1,1]) {
-    const x=side*4.7;
+    const x=side*23;
     rail.add(box(2.8,.48,length),x,6.7,-97);
     for (const shift of [-1.32,1.32]) trim.add(box(.085,.085,length),x+shift,6.98,-97);
     for (let z=21;z>-234;z-=20) {
@@ -416,7 +394,7 @@ export function buildCity(scene, { compact, glow }) {
     }
   }
   // Bowstring footbridges join opposite districts above the trains.
-  for(const z of [-34,-114,-194]){
+  for(const z of [-114,-194]){
     rail.add(box(26,.56,4),0,11.2,z);
     for(const side of [-1,1]){
       const edge=z+side*1.95;
@@ -433,27 +411,52 @@ export function buildCity(scene, { compact, glow }) {
       walls.add(tower(3,12.4,3.4,.2),side*13,6.2,z);
     }
   }
-  // A lit, circular concourse under the crane at the interchange.
-  solid.add(new THREE.CylinderGeometry(9.4,9.6,.54,64),0,.41,PLAZA_Z);
-  for (const radius of [7.1,8.7,9.25]) trim.add(new THREE.TorusGeometry(radius,.065,6,80).rotateX(Math.PI/2),0,.74,PLAZA_Z);
-  for (let n=0;n<32;n++){
-    const angle=n*Math.PI/16;
-    steel.add(box(.48,.14,1.05).rotateY(angle),Math.sin(angle)*7.88,.71,PLAZA_Z+Math.cos(angle)*7.88);
+  // The plaza tower faces the avenue. Keep its front clear for the HTML
+  // directory, whose four corners are projected by world.js every frame.
+  const {width:w,height:h,y,z}=BILLBOARD;
+  const base=z-10;
+  for(let level=0;level<4;level++){
+    const span=45-level*3;
+    solid.add(box(span,.44,31-2*level),0,.24+.44*level,base+2);
+    trim.add(box(span,.06,.09),0,.39+.44*level,base+17.5-level);
   }
-  // Circular interchange around the crane, with guide lights on the rim.
-  for(const radius of [10.2,11.4]){
-    edge.add(new THREE.TorusGeometry(radius,.28,6,96).rotateX(Math.PI/2),0,9.6,PLAZA_Z);
-    trim.add(new THREE.TorusGeometry(radius,.055,5,96).rotateX(Math.PI/2),0,9.9,PLAZA_Z);
+  walls.add(tower(24,35,16,.5),0,17.5,base);
+  for(let i=0;i<4;i++){
+    const span=20-i*4;
+    walls.add(tower(span,3,span*.7,.12*i),0,36+i*3,base);
+    edge.add(box(span+.6,.32,span*.7+.6),0,37.4+i*3,base);
+    trim.add(box(span+.4,.09,.12),0,37.1+i*3,base+span*.35);
   }
-  for(let i=0;i<48;i++){
-    const a=i*Math.PI/24;
-    steel.add(box(.25,.35,1.2).rotateY(a),10.8*Math.sin(a),9.6,PLAZA_Z+10.8*Math.cos(a));
-  }
-  for(const side of [-1,1]) {
-    for(const offset of [-.46,.46]) {
-      const x=side*10.8*Math.cos(offset);
-      steel.add(new THREE.CylinderGeometry(.28,.6,9.5,12),x,4.75,PLAZA_Z+10.8*Math.sin(offset));
+  steel.add(new THREE.CylinderGeometry(.09,.42,7,12),0,50,base);
+  beacons.add(new THREE.SphereGeometry(.2,12,8),0,53.5,base);
+  for(const side of [-1,1]){
+    // Recessed glass galleries and polished vertical fins frame the display.
+    for(let i=0;i<3;i++){
+      const x=side*(12.6+i*2.15), top=33-i*6, front=z-1-i*1.35;
+      walls.add(tower(2.15,top,13,.23*i),x,top/2,front-6.5);
+      shell.add(box(.33,top,.52),x+side*.94,top/2,front);
+      trim.add(box(.09,top-2,.1),x+side*.67,top/2,front+.1);
+      edge.add(box(2.45,.6,13.7),x,top,front-6.5);
+      for(let floor=3;floor<top;floor+=3) steel.add(box(2.16,.18,1),x,floor,front);
     }
+    for(let i=0;i<6;i++){
+      const x=side*(20+i*3.6);
+      grove(x,z+7,4+hash(x,z)*4);
+      grove(x+side,z-16,6+hash(x,base)*4);
+    }
+    for(let i=0;i<6;i++){
+      const x=side*(14+i*.55), dz=z+6+i*4.4;
+      steel.add(box(.18,2,.18),x,1,dz);
+      trim.add(box(.24,.5,.24),x,2,dz);
+      lamps.push([x,2.2,dz]);
+    }
+  }
+  solid.add(box(w+1.6,h+2,2.4),0,y,z-1.32);
+  edge.add(box(w+.64,h+.64,.28),0,y,z-.16);
+  glass.add(box(w+.24,h+.24,.08),0,y,z-.05);
+  for(const sign of [-1,1]){
+    trim.add(box(.07,h-1,.05),sign*(w/2+.58),y,z-.08);
+    trim.add(box(w-1,.08,.05),0,y+sign*(h/2+.71),z-.08);
   }
   for(const {at} of ROADS.filter(r=>r.axis==="x")){
     for(const edge of [-1,1]){
@@ -504,7 +507,7 @@ export function buildCity(scene, { compact, glow }) {
       light.position.set(0,7.9,7.6*i);
       train.add(car,light);
     }
-    train.position.x=side*4.7;
+    train.position.x=side*23;
     scene.add(train);
     return train;
   });
@@ -556,6 +559,6 @@ export function cityMap() {
     ${[-2,-1,0,1,2].map(i=>`<path d="M${i*PERIOD} -420V750 M-760 ${i*PERIOD+ROAD_Z}H760" stroke-width="22"/>`).join("")}
     <path d="M0 ${PLAZA_Z} L${points} Z" stroke-width="12" style="stroke:#78787e"/>
     ${PLAN.map(({id,name,x,z,district})=>`<circle data-go="${id}" cx="${x}" cy="${z-5}" r="${district?76:57}"><title>${name}</title></circle>`).join("")}
-    <circle data-go="home" cx="0" cy="${PLAZA_Z}" r="65"><title>Overview</title></circle>
+    <circle data-go="home" cx="0" cy="${PLAZA_Z}" r="65"><title>Central plaza</title></circle>
     <circle class="here" r="44" style="stroke-width:12"/></svg>`;
 }

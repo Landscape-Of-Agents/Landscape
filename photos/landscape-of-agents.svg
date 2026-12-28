@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" role="img" aria-label="Landscape of Agents">
+  <title>Landscape of Agents</title>
+  <!-- The same facets form the silver crane above the central station. -->
+  <polygon fill="#b5b5bd" points="34,55 65,6 58,54 48,70"/>
+  <polygon fill="#707078" points="48,70 65,6 58,54"/>
+  <polygon fill="#dddde1" points="1,49 41,59 55,78"/>
+  <polygon fill="#fafafa" points="8,13 51,42 63,68 42,66"/>
+  <polygon fill="#bcbcc4" points="8,13 63,68 42,66"/>
+  <polygon fill="#f2f2f4" points="55,78 79,30 83,40 65,73"/>
+  <polygon fill="#9c9ca6" points="79,30 99,45 83,40"/>
+  <polygon fill="#85858e" points="34,63 63,68 55,78"/>
+  <polygon fill="#fdfdff" points="34,63 55,78 43,94"/>
+</svg>

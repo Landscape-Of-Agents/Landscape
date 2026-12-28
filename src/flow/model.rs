@@ -321,6 +321,10 @@ impl ContextKind {
 */
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct ContextItem {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) required: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) excerpt: Option<String>,
     pub(crate) id: String,
     pub(crate) kind: ContextKind,
     pub(crate) title: String,

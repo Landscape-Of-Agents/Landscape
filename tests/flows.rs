@@ -47,6 +47,129 @@ fn ask(fixture: &Fixture, call: &str, command: &str) -> (Option<i32>, String) {
     (output.status.code(), text(&output))
 }
 
+#[test]
+fn signed_pdf_reading_reaches_the_agent() {
+    let converter = std::env::var_os("CRANE_PDFTOTEXT")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            if cfg!(windows) {
+                r"C:\Program Files\Git\mingw64\bin\pdftotext.exe".into()
+            } else {
+                "/usr/bin/pdftotext".into()
+            }
+        });
+    if !converter.is_file() {
+        return;
+    }
+    let f = Fixture::ready();
+    f.write(".crane/governance.yaml","version: 1\nflows:\n  - id: checkout\n    entry_points: ['app/payments.py:charge']\n    context_packs: [notes]\ncontext_packs:\n  - id: notes\n    content: ['Keep fees stable.']\n");
+    f.ok(&["governance", "sign"]);
+    let content = "BT /F1 12 Tf 50 700 Td (Reuse the order key.) Tj ET";
+    let mut pdf = String::from("%PDF-1.4\n");
+    let mut offsets = String::from("0000000000 65535 f \n");
+    for (index,obj) in [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        &format!("<< /Length {} >>\nstream\n{content}\nendstream",content.len())
+    ].iter().enumerate(){
+        offsets.push_str(&format!("{:010} 00000 n \n",pdf.len()));
+        pdf.push_str(&format!("{} 0 obj\n{obj}\nendobj\n",index+1));
+    }
+    pdf.push_str(&format!(
+        "xref\n0 6\n{offsets}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n",
+        pdf.len()
+    ));
+    f.write("payments.pdf", &pdf);
+    f.ok(&[
+        "flow",
+        "context",
+        "add",
+        "checkout",
+        "--kind",
+        "file",
+        "--file",
+        "payments.pdf",
+        "--title",
+        "Retry policy",
+        "--required",
+        "--extract",
+    ]);
+    let (_, body) = ask(&f, "reader", "crane-request flow checkout");
+    assert!(body.contains("Reuse the order key."), "{body}");
+}
+
+#[test]
+fn required_context_is_session_bound_and_audited() {
+    let f = Fixture::ready();
+    f.write(".crane/governance.yaml","version: 1\nflows:\n  - id: checkout\n    entry_points: ['app/payments.py:charge']\n    include: ['docs/**']\n    context_packs: [notes]\ncontext_packs:\n  - id: notes\n    content: ['Keep fees stable.']\n");
+    f.write("policy.md", "Never charge twice.");
+    f.ok(&["governance", "sign"]);
+    f.ok(&[
+        "flow",
+        "context",
+        "add",
+        "checkout",
+        "--kind",
+        "file",
+        "--file",
+        "policy.md",
+        "--title",
+        "Policy",
+        "--required",
+        "--extract",
+    ]);
+    f.fails(&[
+        "flow",
+        "context",
+        "add",
+        "checkout",
+        "--kind",
+        "link",
+        "--value",
+        "http://example.org",
+        "--title",
+        "Rule",
+        "--required",
+        "--excerpt",
+        "Bad",
+    ]);
+    let edit = |session: &str, id: &str| {
+        text(&f.hook("claude","pre-tool-use",&json!({"session_id":session,"tool_use_id":id,"cwd":f.work.to_string_lossy(),"tool_name":"Write","tool_input":{"file_path":f.work.join("docs/guide.md"),"content":"update"}})))
+    };
+    let start = edit("f1", "first");
+    assert!(
+        start.contains("Read the signed flow context first"),
+        "{start}"
+    );
+    let (_, body) = ask(&f, "get", "crane-request flow checkout");
+    assert!(body.contains("Never charge twice."), "{body}");
+    assert!(!edit("f1", "next").contains("Read the signed flow context first"));
+    assert!(edit("f2", "another").contains("Read the signed flow context first"));
+    f.ok(&[
+        "flow",
+        "context",
+        "add",
+        "checkout",
+        "--kind",
+        "link",
+        "--value",
+        "https://example.org",
+        "--title",
+        "Rule",
+        "--required",
+        "--excerpt",
+        "Keep the order key",
+    ]);
+    assert!(edit("f1", "changed").contains("Read the signed flow context first"));
+    let (_, body) = ask(&f, "again", "crane-request flow checkout");
+    assert!(body.contains("Keep the order key"), "{body}");
+    f.ok(&["flow", "context", "remove", "checkout", "policy"]);
+    let (_, report) = envelope(&f, &["flow", "report"]);
+    assert!(report.to_string().contains("context.remove"), "{report}");
+}
+
 /** A flow goes from a traced draft to signed knowledge, and agents work with it only through drafts,
  * proposals, and read-only watchers
  * Input

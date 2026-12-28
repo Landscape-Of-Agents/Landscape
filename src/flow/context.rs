@@ -1,10 +1,77 @@
-// What agents receive about a flow: its knowledge as text (for 'crane-request flow ID' and, in a
-// shorter form, with each tool call that touches the flow), and the one rule the knowledge adds to
-// decisions: a flow whose priority routes to model tags, with enforce_model on, holds a call from
-// a model outside those tags for a person. That rule only tightens; everything else here is
-// guidance and never authorizes anything.
+// Reviewed context is guidance, never permission. Required items add a retrieval
+// prerequisite for edits. Model routing and zone enforcement remain independent.
 
+use super::model::ContextKind;
 use std::collections::BTreeSet;
+use std::path::Path;
+
+// A signed passage is the authoritative reading. Never fetch mutable URLs from hooks.
+pub(crate) fn validate_attachment(
+    kind: ContextKind,
+    required: bool,
+    value: &str,
+    file: Option<&str>,
+    excerpt: Option<&str>,
+) -> Result<(), String> {
+    if !required {
+        return if excerpt.is_some() {
+            Err("--excerpt needs --required".into())
+        } else {
+            Ok(())
+        };
+    }
+    if kind == ContextKind::Link {
+        let url = url::Url::parse(value.trim()).map_err(|_| "expected a reviewed HTTPS link")?;
+        if url.scheme() != "https"
+            || url.host_str().is_none()
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || value.chars().any(char::is_whitespace)
+        {
+            return Err("provide a reviewed HTTPS link without embedded credentials".into());
+        }
+    }
+    if kind == ContextKind::File && file.is_none_or(|v| v.is_empty()) {
+        return Err("choose a repository file".into());
+    }
+    if matches!(kind, ContextKind::File | ContextKind::Link) {
+        if excerpt.is_none_or(|v| v.trim().is_empty()) {
+            return Err(
+                "provide the reviewed passage with --excerpt, or --extract for local files".into(),
+            );
+        }
+    } else if value.trim().is_empty() || excerpt.is_some() {
+        return Err("provide required text using --value".into());
+    }
+    Ok(())
+}
+
+// A receipt is scoped to one session, agent, flow and exact set of signed readings.
+pub(crate) fn receipt(
+    runtime: &Path,
+    book: &FlowBook,
+    id: &str,
+    session: &str,
+    agent: &str,
+) -> Option<(std::path::PathBuf, String)> {
+    let required = book
+        .flows
+        .get(id)?
+        .context
+        .iter()
+        .filter(|item| item.required)
+        .collect::<Vec<_>>();
+    if required.is_empty() {
+        return None;
+    }
+    let key =
+        crate::trust::crypto::digest_json("flow.reader", &serde_json::json!([session, agent, id]));
+    let version = crate::trust::crypto::digest_json("flow.reading", &serde_json::json!(required));
+    Some((
+        runtime.join(format!("flow-read-{}.txt", &key[..32])),
+        version,
+    ))
+}
 
 use super::model::{route, tag_of, FlowBook, Priority};
 use crate::governance::zones::Governance;
@@ -156,7 +223,19 @@ pub(crate) fn text(
                 .join("; ")
         ));
     }
-    for item in &knowledge.context {
+    for item in knowledge.context.iter().filter(|item| item.required) {
+        lines.push(format!(
+            "Required reading [{}] {} — {}\n{}",
+            item.kind.name(),
+            item.title,
+            item.file.as_deref().unwrap_or(""),
+            match &item.excerpt {
+                Some(text) => format!("{}\n{}", item.value, text),
+                None => item.value.clone(),
+            }
+        ));
+    }
+    for item in knowledge.context.iter().filter(|item| !item.required) {
         lines.push(format!(
             "Context [{}] {}: {}{}{}{}",
             item.kind.name(),
@@ -267,7 +346,17 @@ pub(crate) fn guidance(
                     .join(", ")
             ));
         }
-        for item in knowledge.context.iter().take(8) {
+        if knowledge.context.iter().any(|item| item.required) {
+            lines.push(format!(
+                "Required reading before changes: crane-request flow {id}"
+            ));
+        }
+        for item in knowledge
+            .context
+            .iter()
+            .filter(|item| !item.required)
+            .take(8)
+        {
             lines.push(format!(
                 "[{}] {}: {}",
                 item.kind.name(),

@@ -12,7 +12,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 
 import { CommandResult, CraneStatus, craneStatus, Finding, parseJson, RELEASES_URL, runCrane, selectionArgs, streamCrane, selectionIdFrom, Span, TestReport, ValidateReport } from "./core/crane";
-import { activate as activateEntity, addContext, addFlow, addZone, attachToZone, entities, linkZones, removeFlow, removeZone, sourcePaths, unlinkZones, ZoneInput } from "./core/governance";
+import { activate as activateEntity, addContext, addFlow, addZone, attachToFlow, attachToZone, entities, linkZones, removeFlow, removeZone, sourcePaths, unlinkZones, ZoneInput } from "./core/governance";
 import { busiest, GraphData } from "./core/graph";
 import { parsePolicies, Policy } from "./core/policies";
 import { checkName, confirmation, ownerKey, repoArgs } from "./core/setup";
@@ -941,12 +941,108 @@ async function craneIn(directory: string, args: string[], input = "") {
   return result;
 }
 
-/**
- * Run Crane in the repository.
- * @param args arguments
- * @returns result (code 126 when the configured Crane cannot be used), or undefined when there is
- *   no repository
- */
+async function flowReading() {
+  const dir = root();
+  if (!dir) return;
+  const ids = entities(readGovernance()).filter(e => e.kind === "flow").map(e => e.id);
+  if (!ids.length) return void vscode.window.showInformationMessage("Create a Flow in Landscape first.");
+  const flow = await vscode.window.showQuickPick(ids, {title:"Crane Flows · Choose a flow"});
+  if (!flow) return;
+  const choice = await vscode.window.showQuickPick(["Connect files","Text","Verified link","PDF document","Other file"],{title:flow+" · Add to flow"});
+  if (!choice) return;
+  const args = ["flow","context","add",flow,"--required"];
+  if (choice==="Text" || choice==="Verified link") {
+    const link = choice==="Verified link";
+    const value = await vscode.window.showInputBox({title:link?"HTTPS link you have verified":"Required reading",ignoreFocusOut:true});
+    if (!value?.trim()) return;
+    args.push("--kind",link?"link":"note","--value",value.trim());
+    if (link) {
+      const passage = await vscode.window.showInputBox({title:"Paste the passage you verified at this link"});
+      if (!passage?.trim()) return;
+      args.push("--excerpt",passage.trim());
+    }
+  } else {
+    const connect = choice==="Connect files";
+    const files = await vscode.window.showOpenDialog({defaultUri:vscode.Uri.file(dir),canSelectMany:connect,filters:choice==="PDF document"?{PDF:["pdf"]}:undefined});
+    if (!files?.length) return;
+    const paths = files.map(uri=>path.relative(dir,uri.fsPath).replace(/\\/g,"/"));
+    if (paths.some(p=>p.startsWith("../") || p.startsWith(".crane/") || p.startsWith(".git/") || /[:*?\[\]{}]/.test(p))) {
+      return void vscode.window.showErrorMessage("Choose ordinary project files inside this repository.");
+    }
+    if (connect) {
+      if (await vscode.window.showWarningMessage("Connect to "+flow+"?",{modal:true,detail:paths.join("\n")},"Sign")!=="Sign") return;
+      const result=await writeGovernance(text=>paths.reduce((yaml,file)=>attachToFlow(yaml,flow,"include",file),text),"Connected files to "+flow);
+      if (!result.ok) void vscode.window.showErrorMessage(result.message);
+      else void vscode.window.showInformationMessage(result.message);
+      return;
+    }
+    args.push("--kind","file","--file",paths[0]);
+    const source=await vscode.window.showQuickPick(["Use a reviewed passage","Extract all text locally"],{title:paths[0]});
+    if (!source) return;
+    if (source.startsWith("Extract")) args.push("--extract");
+    else {
+      const body=await vscode.window.showInputBox({title:"Required passage from the document"});
+      if (!body?.trim()) return;
+      args.push("--excerpt",body.trim());
+    }
+  }
+  const title=await vscode.window.showInputBox({title:"Name this reading"});
+  if (!title?.trim()) return;
+  const confirm=await vscode.window.showWarningMessage("Require "+title+" for "+flow+"?",{modal:true,detail:"The text will be saved in signed repository metadata. Agents must retrieve it before editing. Only include material safe to share."},"Sign");
+  if (!confirm) return;
+  const result=await crane([...args,"--title",title.trim()]);
+  if (!result) return;
+  if (result.code!==0) return void vscode.window.showErrorMessage(result.stderr || result.stdout);
+  void vscode.window.showInformationMessage("Saved required reading for "+flow);
+  await refreshGraph();
+}
+
+interface AgentReview {
+  session: string;
+  agent: string;
+  decision?: string;
+  review: {
+    targets: string[]; verdict: string; calls: number; changes: number; grievances: number;
+    suggestion?: string; potentially_unnecessary?: number;
+    findings?: {kind:string; event:string; previous?:string}[];
+  };
+}
+
+async function reviewAgentActions() {
+  const result = await crane(["review", "list"]);
+  if (!result) return;
+  if (result.code !== 0) return void vscode.window.showErrorMessage(result.stderr || "Cannot load reviews.");
+  const rows: AgentReview[] = JSON.parse(result.stdout);
+  if (!rows.length) return void vscode.window.showInformationMessage("No completed agent sessions.");
+  const pick = await vscode.window.showQuickPick(rows.map(row => ({
+    label: row.agent + " · " + row.review.verdict,
+    description: row.session + " · " + (row.decision || "pending"),
+    detail: row.review.targets.join(", "), row
+  })), {title:"Agent evaluations",matchOnDetail:true});
+  if (!pick) return;
+  const {review:r,session} = pick.row;
+  const content = [
+    session, r.targets.join(", "),
+    r.calls+" calls · "+r.changes+" changes · "+r.grievances+" grievances",
+    (r.potentially_unnecessary || 0)+" possibly unnecessary calls",
+    ...(r.findings || []).map(f=>f.kind+" · "+[f.previous,f.event].filter(Boolean).join(" → ")),
+    "", r.suggestion || "", "", "Full report", JSON.stringify(pick.row,null,2)
+  ].join("\n");
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({content, language:"plaintext"}),{preview:true});
+  if (!r.targets.length) return;
+  const action = await vscode.window.showQuickPick(["Review lesson","Reject guidance"],{title:"Guidance for "+pick.row.agent});
+  if (!action) return;
+  const approve=action==="Review lesson";
+  const lesson=approve ? await vscode.window.showInputBox({title:"Edit before approval",value:r.suggestion}) : undefined;
+  if (approve && !lesson?.trim()) return;
+  const confirm=approve?"Approve":"Reject";
+  if (await vscode.window.showWarningMessage(confirm+" guidance for "+r.targets.join(", ")+"?",{modal:true},confirm)!==confirm) return;
+  const saved=await crane(["review",approve?"approve":"reject",session,...(lesson?[lesson]:[])]);
+  if (saved?.code===0) void vscode.window.showInformationMessage("Agent review recorded.");
+  else if (saved) void vscode.window.showErrorMessage(saved.stderr || "Could not record the decision.");
+}
+
+/** Run Crane in this repository after checking the configured executable. */
 async function crane(args: string[], input = "") {
   const directory = root();
   if (!directory) {
@@ -1676,6 +1772,8 @@ export function activate(context: vscode.ExtensionContext): void {
     if ((kind === "zone" || kind === "flow") && typeof id === "string") return openGovernanceEntity(kind, id);
     return undefined;
   });
+  register("foxx.flowReading", flowReading);
+  register("foxx.agentReviews", reviewAgentActions);
   register("foxx.openGraph", (mode) => FoxxGraph.show(extensionUri, graphHost, mode === "connect"));
   register("foxx.createCheckpoint", () => createCheckpoint());
   register("foxx.moveToPolicy", () => moveToPolicy());

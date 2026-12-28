@@ -217,7 +217,9 @@ Repository
   crane review show [SESSION] | history zone:ID|flow:ID
   crane review notify slack|whatsapp|gmail ADDRESS|off
   crane review send SESSION slack|whatsapp|gmail ADDRESS|pr NUMBER
-  crane review approve SESSION "amended feedback"
+  crane review approve SESSION ["amended feedback"] | reject SESSION
+  crane review list | lessons | deliveries | retry SESSION
+  crane review assess SESSION ABSOLUTE_PROGRAM "acceptance criteria"
   crane repo status
   crane repo --view
   crane repo del

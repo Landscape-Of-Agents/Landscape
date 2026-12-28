@@ -17,6 +17,7 @@ server = ["dep:mongodb", "dep:tiny_http"]
 github-app = ["dep:tiny_http"]
 
 [dependencies]
+url = "2.5"
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip: parsed floats must equal the written ones, or chained digests would not verify
 serde_json = { version = "1", features = ["float_roundtrip"] }

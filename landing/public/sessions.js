@@ -1,6 +1,6 @@
-import { WORKFLOWS, workspacePreview } from "./walkthroughs.js?v=50";
+import { WORKFLOWS, workspacePreview } from "./walkthroughs.js?v=57";
 
-// The six workflow dashboards return a playback function from open(s, step).
+// The eight workflow dashboards return a playback function from open(s, step).
 // Platform and setup examples below use open(s) for a shared initial view
 // and a separate tries array for their playback functions.
 // s is the screen (screen.js) plus s.say(sentence, tone), which the flying agent says in its bubble, and s.read(),

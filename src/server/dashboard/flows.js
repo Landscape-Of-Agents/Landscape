@@ -430,11 +430,37 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
     });
   }
 
+  function agentReview(row) {
+    const r = row.review;
+    const decide = decision => request("flow-review", decision === "approve" ? "Approve guidance" : "Reject guidance", {
+      params:{session:row.session,decision},
+      fields:decision === "approve" ? [{key:"lesson",label:"Edit before approval",value:r.suggestion || "",max:1000,required:true}] : [],
+      effect:"Applies to this agent across " + r.targets.join(", ") + ". A rejection withdraws earlier guidance from this session.",
+      steps:["Confirm the request with GitHub.","An admin applies it through the inbox on the reporting machine."]
+    });
+    return h("details", {}, h("summary", {}, dt(row.at) + " · " + row.agent + " · " + r.verdict),
+      field("Session",row.session),
+      field("Applies to",r.targets.join(", ")),
+      r.findings_truncated || r.targets_truncated ? h("p",{class:"fx-note"},"Large report. Check the local event log for omitted details.") : null,
+      field("Actions",r.calls+" calls · "+r.changes+" changes · "+r.grievances+" grievances"),
+      field("Review", (r.potentially_unnecessary || 0)+" possibly unnecessary calls · "+r.failures+" failures · "+r.coverage_gaps+" gaps"),
+      ...(r.findings || []).map(f=>field(f.kind.replaceAll("_"," "), [f.previous,f.event].filter(Boolean).join(" → "))),
+      ...(row.comparisons || []).map(c=>field("Lesson "+c.version, "Previous grievances "+c.previous_grievances+" · Repeated signals "+(c.recurring_signals.join(", ") || "none observed"))),
+      field("Delivery", row.last_delivery ? row.last_delivery.channel + (row.last_delivery.delivered ? " accepted" : " failed") : "No attempt"),
+      field("Decision",row.decision ? row.decision+" · v"+row.version : "Pending"),
+      h("p",{class:"fx-note"},r.suggestion || "Write a lesson for this agent."),
+      h("div",{class:"fx-acts"},
+        h("button",{class:"fx-btn small",type:"button",onclick:()=>decide("approve")},"Review guidance"),
+        h("button",{class:"fx-btn small",type:"button",onclick:()=>decide("reject")},"Reject guidance")));
+  }
+
   function recentChanges(entity) {
     return h("div", {class:"fx-section"}, h("h3", {}, "Last five observed changes"),
       field("Semantic anchors", (entity.anchors || []).join(", ") || "None linked"),
       ...(entity.recent || []).map(row => field(dt(row.at), [row.agent,row.operation,row.result,row.verdict && ("Session " + row.verdict + " · " + row.grievances + " grievances")].filter(Boolean).join(" · "))),
-      !entity.recent?.length ? h("p",{class:"fx-note"},"No changes reported by this machine.") : null);
+      !entity.recent?.length ? h("p",{class:"fx-note"},"No changes reported by this machine.") : null,
+      h("h3",{},"Agent evaluation"), ...(entity.reviews || []).map(agentReview),
+      !entity.reviews?.length ? h("p",{class:"fx-note"},"No completed reviews on this machine.") : null);
   }
 
   function request(op, title, options) {
@@ -1112,7 +1138,9 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
       const nav = chips([["overview", "Overview"], ["zones", "Zones", (flow.stages || []).length], ["context", "Context", (flow.context || []).length], ["tests", "Tests", (flow.tests || []).length], ["contracts", "Contracts", flowContracts.length], ["runs", "Runs", flowRuns.length], ["impact", "Impact", flowImpact.length], ["agents", "Agents", watchers.length + agents.length], ["people", "People", (flow.people || []).length], ["proposals", "Proposals", proposals.length], ["bricks", "Bricks", (flow.bricks || []).length]]);
       let pane;
       if (state.filter === "zones") pane = list((flow.stages || []).map((stage) => { const zone = data.zones.find((row) => row.id === stage); return itemRow({ type: "zone", id: stage }, stage, zone ? zone.description || "" : "not declared", zone ? pill(zone.criticality) : null); }), "The flow lists no zones among its stages.");
-      else if (state.filter === "context") pane = [h("div", { class: "fx-acts" }, contextAdd(flow)), list((flow.context || []).map((entry) => itemRow({ type: "context", id: entry.id, flow: flow.id }, entry.title, plain(entry.value).slice(0, 90), pill(entry.kind, "accent"))), "No context yet: queries, metrics, latency budgets, files, notes, and links agents should know.")];
+      else if (state.filter === "context") pane = [h("div", { class: "fx-acts" }, contextAdd(flow)), list((flow.context || []).map((entry) => itemRow({ type: "context", id: entry.id, flow: flow.id }, entry.title, plain(entry.value || entry.file).slice(0, 90), pill((entry.required?"Required · ":"")+entry.kind, "accent"))), "Attach reading for this flow. Zones control autonomy."),
+        h("h3",{},"Flow activity"),
+        list((flow.activity || []).map(e=>field(dt(e.at),[e.actor, e.action==="flow.definition.signed" ? "Signed flow ("+e.included+" included paths)" : e.action,e.kind,e.item].filter(Boolean).join(" · "))),"No activity in the latest report.")];
       else if (state.filter === "tests") {
         const tests = flow.tests || [];
         pane = [note(tests.filter((test) => test.required).length + " of " + tests.length + " required in every release. Agents propose tests with their assumptions and mock data; a person approves each one."),
@@ -1260,8 +1288,8 @@ window.FOXX_PAGES = window.FOXX_PAGES || {};
     }
 
     function contextAdd(flow) {
-      const kinds = [["query", "Query"], ["metric", "Metric"], ["latency", "Latency"], ["file", "File"], ["note", "Note"], ["link", "Link"]];
-      return h("button", { class: "fx-btn small primary", type: "button", onclick: () => request("flow-context-add", "Add context to " + flow.id, { params: { flow: flow.id }, effect: "Guidance agents receive when they work in this flow. It never authorizes anything; secrets are refused.", fields: [{ key: "kind", label: "Kind", kind: "select", value: "note", options: kinds }, { key: "title", label: "Title", required: true, max: 200 }, { key: "value", label: "Value (the query, number, note, or address)", kind: "textarea" }, { key: "unit", label: "Unit (ms for latency)", max: 20 }, { key: "threshold", label: "Keep within (a budget or limit)", kind: "number" }, { key: "file", label: "Repository file (optional)", hint: "app/pay.py" }, { key: "lines", label: "Lines (A-B)", max: 20 }] }) }, "Add context…");
+      const kinds = [["query", "Query"], ["metric", "Metric"], ["latency", "Latency"], ["file", "File or PDF"], ["note", "Text"], ["link", "Link"]];
+      return h("button", { class: "fx-btn small primary", type: "button", onclick: () => request("flow-context-add", "Add context to " + flow.id, { params: { flow: flow.id }, effect: "Flows explain the work. Zones control autonomy. Required reading must be retrieved before changes. For documents or links, verify the source and paste the passage to save.", fields: [{ key: "kind", label: "Kind", kind: "select", value: "note", options: kinds }, { key: "title", label: "Title", required: true, max: 200 }, { key:"required",label:"Require before edits",kind:"check",value:true }, { key: "value", label: "Text, HTTPS link or metric", kind: "textarea" }, {key:"excerpt",label:"Reviewed passage for a required file or verified link",kind:"textarea"}, { key: "unit", label: "Unit (ms for latency)", max: 20 }, { key: "threshold", label: "Keep within (a budget or limit)", kind: "number" }, { key: "file", label: "Repository file (optional)", hint: "app/pay.py" }, { key: "lines", label: "Lines (A-B)", max: 20 }] }) }, "Add context…");
     }
 
     /** Which services incidents can reach people through, as the reporting machine has them */

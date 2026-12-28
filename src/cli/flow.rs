@@ -35,7 +35,8 @@ pub(crate) const USAGE: &str = "usage:
   crane flow approve ID --reason TEXT [--proposed] | discard ID --reason TEXT
   crane flow priority ID P0|P1|P2|P3|none [--enforce-model on|off]
   crane flow context add ID --kind query|metric|latency|file|note|link --title TEXT [--value TEXT]
-        [--unit U] [--threshold N] [--file PATH] [--lines A-B] [--id ITEM] | context remove ID ITEM
+        [--unit U] [--threshold N] [--file PATH] [--lines A-B] [--id ITEM]
+        [--required] [--excerpt TEXT | --extract] | context remove ID ITEM
   crane flow person add ID --name NAME --role author|owner|reviewer|oncall [--id HANDLE]
         [--github LOGIN] [--jira KEY] [--slack ID] [--source manual|git|jira|slack] | person remove ID PERSON
   crane flow people suggest ID                (the Git authors of the flow's files)
@@ -774,6 +775,56 @@ fn priority(args: &[String]) -> Result<(), String> {
     )
 }
 
+// Extraction is local and explicit. Remote requests cannot opt into reading file contents.
+fn extract_document(workspace: &Workspace, file: &str) -> Result<String, String> {
+    let root = workspace.root.canonicalize().map_err(|e| e.to_string())?;
+    let path = root.join(file).canonicalize().map_err(|e| e.to_string())?;
+    let relative = path
+        .strip_prefix(&root)
+        .map_err(|_| "document outside repository")?;
+    if relative
+        .components()
+        .any(|c| c.as_os_str().to_string_lossy().starts_with('.'))
+        || path.metadata().map_err(|e| e.to_string())?.len() > 8 * 1024 * 1024
+    {
+        return Err("choose a non-hidden document up to 8 MiB".into());
+    }
+    let body = if file.to_ascii_lowercase().ends_with(".pdf") {
+        let binary = std::env::var_os("CRANE_PDFTOTEXT")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                if cfg!(windows) {
+                    std::path::PathBuf::from(r"C:\Program Files\Git\mingw64\bin\pdftotext.exe")
+                } else {
+                    std::path::PathBuf::from("/usr/bin/pdftotext")
+                }
+            });
+        if !binary.is_absolute() {
+            return Err("set CRANE_PDFTOTEXT to an absolute path".into());
+        }
+        let output = crate::platform::process::run(
+            &mut std::process::Command::new(binary)
+                // Windows PDF readers may reject canonical paths with a verbatim prefix.
+                .current_dir(&workspace.root)
+                .args(["-enc", "UTF-8", "-nopgbrk"])
+                .arg(std::path::Path::new(".").join(relative))
+                .arg("-"),
+            std::time::Duration::from_secs(12),
+        )
+        .map_err(|_| "install pdftotext or supply a reviewed --excerpt")?;
+        if !output.success {
+            return Err("PDF extraction failed. Supply a reviewed --excerpt".into());
+        }
+        output.stdout
+    } else {
+        std::fs::read_to_string(path).map_err(|_| "use --excerpt for binary documents")?
+    };
+    if body.contains('\0') || body.trim().is_empty() || body.len() > MAX_TEXT {
+        return Err("provide a readable --excerpt up to 8192 bytes".into());
+    }
+    Ok(body.trim().to_owned())
+}
+
 /** Run 'crane flow context add ID'
  * Input
     - args: &[String] - arguments
@@ -792,8 +843,9 @@ fn context_add(args: &[String]) -> Result<(), String> {
             "file",
             "lines",
             "id",
+            "excerpt",
         ],
-        &[],
+        &["required", "extract"],
     )?;
     args.expect_positional(
         1,
@@ -846,7 +898,30 @@ fn context_add(args: &[String]) -> Result<(), String> {
                 .collect()
         })
         .unwrap_or_default();
+    let required = args.flag("required");
+    let mut excerpt = args.value("excerpt");
+    if args.flag("extract") {
+        if kind != ContextKind::File || excerpt.is_some() || !required {
+            return Err("--extract requires a required file without --excerpt".into());
+        }
+        excerpt = Some(extract_document(
+            &workspace,
+            file.as_deref().ok_or("--file is required")?,
+        )?);
+    }
+    if let Some(body) = &excerpt {
+        checked("reviewed passage", body)?;
+    }
+    crate::flow::context::validate_attachment(
+        kind,
+        required,
+        &value,
+        file.as_deref(),
+        excerpt.as_deref(),
+    )?;
     let item = ContextItem {
+        required,
+        excerpt,
         id: item_id(args.value("id"), &title, &taken)?,
         kind,
         title,
@@ -871,7 +946,7 @@ fn context_add(args: &[String]) -> Result<(), String> {
         &workspace,
         "crane flow context add",
         "flow.context.add",
-        json!({"flow": flow, "item": item.id, "kind": kind.name()}),
+        json!({"flow": flow, "item": item.id, "kind": kind.name(), "required":required,"operation":"context.add"}),
         summary,
         |book| {
             let knowledge = book.flows.entry(flow.clone()).or_default();
@@ -903,7 +978,7 @@ fn context_remove(args: &[String]) -> Result<(), String> {
         &workspace,
         "crane flow context remove",
         "flow.context.remove",
-        json!({"flow": flow, "item": item}),
+        json!({"flow": flow, "item": item,"operation":"context.remove"}),
         summary,
         |book| {
             let knowledge = book
@@ -1553,6 +1628,8 @@ fn proposal_decide(args: &[String], approving: bool) -> Result<(), String> {
             .map(|item| item.id.clone())
             .collect();
         let item = ContextItem {
+            required: false,
+            excerpt: None,
             id: item_id(None, &title, &taken)?,
             kind: ContextKind::parse(payload["kind"].as_str().unwrap_or("note"))?,
             title,

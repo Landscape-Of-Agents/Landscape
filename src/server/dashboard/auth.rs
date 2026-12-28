@@ -88,7 +88,9 @@ pub(crate) const BRICKS_PATH: &str = ".crane/bricks.json";
 */
 pub(crate) fn signed_path(op: &str) -> &'static str {
     match op {
-        "flow-approve" | "flow-zone-add" | "flow-zone-edit" => ".crane/governance.yaml",
+        "flow-review" | "flow-approve" | "flow-zone-add" | "flow-zone-edit" => {
+            ".crane/governance.yaml"
+        }
         // A flow's subagents and the connections they use belong to the flow knowledge's owners
         flow if flow.starts_with("flow-") || flow == "integration-set" => ".crane/flows.json",
         _ => BRICKS_PATH,

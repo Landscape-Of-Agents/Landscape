@@ -8,22 +8,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Landscape of Agents — Smarter agents. Safer changes.</title>
+<title>Landscape of Agents — Making Agents Intelligent, Secure and Operable</title>
 <meta name="description" content="Explore how Crane checks agent edits against signed rules and verifies what changed on disk.">
 <meta name="theme-color" content="#050506">
 <link rel="canonical" href="https://agentslandscape.cloud/">
 <meta property="og:url" content="https://agentslandscape.cloud/">
 <meta property="og:title" content="Landscape of Agents">
-<meta property="og:description" content="Give agents faster access to context, clearer reasoning and stronger security from task to pull request.">
+<meta property="og:description" content="Give your business the autonomous layer handling all operations effectively.">
 <link rel="icon" href="logo.svg?v=6" type="image/svg+xml">
 <link rel="icon" href="favicon.png?v=6" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=50">
+<link rel="stylesheet" href="styles.css?v=57">
 <script src="app.js?v=13" defer></script>
-<script type="module" src="world.js?v=50"></script>
+<script type="module" src="world.js?v=57"></script>
 </head>
 <body class="booting">
 <a href="#home" class="skip">Skip to content</a>
@@ -39,9 +39,27 @@
   <symbol id="github" viewBox="0 0 16 16" fill="currentColor" stroke="none"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.22.82 1.22.82.72 1.22 1.88.87 2.33.66.07-.52.28-.87.51-1.18-1.78-.2-3.65-.89-3.65-3.65 0-.92.31-1.59.82-2.12-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.2.82 2.12 0 2.77-1.87 3.44-3.65 3.64.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></symbol>
 </svg>
 
+<dialog id="magnifier" aria-label="Enlarged workflow">
+  <div class="zone-controls">
+    <button data-pane="0" aria-pressed="false">VS Code</button>
+    <button data-pane="610" aria-pressed="true">Landscape</button>
+    <button data-dismiss>Close</button>
+  </div>
+  <svg viewBox="610 0 590 750" aria-hidden="true"><use href="#demo-frame"/></svg>
+  <div class="zone-controls"><span data-chapter-name></span><button data-playback>Pause</button></div>
+</dialog>
 <!-- The world fills the screen; pins label the objects in it and are buttons -->
 <canvas id="world" aria-hidden="true"></canvas>
 <div id="screen" class="off" aria-hidden="true"></div>
+<nav id="billboard" aria-label="Central plaza" hidden>
+  <div class="tower-ad">
+    <header><img src="logo.svg" alt="" width="33" height="33"><h2>Landscape<br>of Agents</h2></header>
+    <p>We don’t give suggestions <strong>but evidence.</strong></p>
+  </div>
+  <div class="tower-links"></div>
+  <canvas id="dispatch" width="880" height="436" role="img" aria-label="A rolling warehouse scene with workers packing, checking and loading shipments"></canvas>
+  <button type="button" data-exit>↑ &nbsp; Exit landscape</button>
+</nav>
 <div id="pins" role="group" aria-label="Objects in the world"></div>
 <div id="loading" aria-hidden="true"><img src="logo.svg?v=6" alt="" width="56" height="56"><span>Delivering Landscape of Agents</span></div>
 
@@ -71,9 +89,10 @@
 
 <!-- What the flying agent says; world.js keeps the bubble beside it -->
 <div id="caption"><p class="line" role="status" aria-live="polite"></p>
-  <div class="shortcuts"><a href="#bricks">Bricks</a><a href="#flows">Crane Flows</a><a href="#zones">Zones</a><a href="#features">All six →</a></div>
+  <div class="shortcuts"><a href="#bricks">Bricks</a><a href="#flows">Crane Flows</a><a href="#zones">Zones</a><a href="#features">All eight →</a></div>
 </div>
 <aside id="flyover-card" class="station home" aria-labelledby="flyover-title" hidden>
+  <nav class="travel" aria-label="Landscape navigation"><a href="#home">← Central plaza</a><button type="button" data-exit>Exit landscape ↑</button></nav>
   <div id="flyover-details" aria-live="polite" aria-atomic="true">
     <h2 id="flyover-title"></h2>
     <p class="lede"></p>
@@ -100,16 +119,44 @@
 </div>
 <div class="hud" id="tour-menu" role="group" aria-label="Walkthroughs" hidden></div>
 
+<section id="arrival" aria-labelledby="arrival-heading" hidden>
+  <div class="arrival-copy">
+    <h1 id="arrival-heading">Making Agents<br>Intelligent, Secure<br><span>and Operable</span></h1>
+    <p>Give your business the autonomous layer handling all operations effectively.</p>
+    <button class="btn-light" id="enter">Enter the landscape <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+  </div>
+  <aside>
+    <h2>What Landscape offers</h2>
+    <ul>
+      <li>Set autonomy levels with Zones</li>
+      <li>Share context through Flows and Anchors</li>
+      <li>Enforce reusable rules with Bricks</li>
+      <li>Limit agent sessions by time and scope</li>
+      <li>Connect editors and reviewers in Agent Networks</li>
+      <li>Review pull requests and compare agents</li>
+    </ul>
+    <button id="start-options" class="btn-ghost" aria-haspopup="dialog" aria-controls="start-sheet">Get started <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+  </aside>
+</section>
+<dialog id="start-sheet" aria-labelledby="start-title">
+  <header><h2 id="start-title">Get started</h2><form method="dialog"><button class="icon-btn" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></form></header>
+  <ul>
+    <li><a data-product="vscode"><b>Landscape</b><span>VS Code Marketplace</span></a></li>
+    <li><a data-product="cli"><b>Crane</b><span>Download package</span></a></li>
+    <li><a data-product="datasea"><b>DataSea</b><span>Open dashboard</span></a></li>
+  </ul>
+</dialog>
+
 <main id="main">
   <!-- Home: the overview of the whole landscape -->
   <section class="station home" id="home" aria-labelledby="home-title">
-    <h1 id="home-title">Smarter agents. <em>Safer changes.</em></h1>
-    <p class="lede">Agents get code context faster, reason through changes, and follow your security rules.</p>
+    <h1 id="home-title">Making Agents Intelligent, <em>Secure and Operable</em></h1>
+    <p class="lede">Give your business the autonomous layer handling all operations effectively.</p>
     <div class="hero-actions">
       <button type="button" data-tour="intro" class="btn-light" aria-label="Meet Landscape of Agents on a city flyover"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/></svg>Meet Landscape</button>
       <a href="#reasons" class="btn-ghost">Why Us?</a>
     </div>
-    <a class="text-link" href="#zones">Watch the workflow from VS Code to report →</a>
+    <a class="text-link" href="#zones">Watch trust levels in VS Code →</a>
   </section>
 
   <section class="station" id="reasons" aria-labelledby="reasons-title" hidden>
@@ -146,7 +193,7 @@
   <section class="station" id="features" aria-labelledby="features-title" hidden>
     <div id="feature-index">
       <h2 id="features-title">Agent workflows</h2>
-      <p class="lede">Follow six workflows from setup to review.</p>
+      <p class="lede">Follow eight workflows from setup to review.</p>
       <div id="feature-list"></div>
     </div>
     <div id="feature-page" hidden></div>

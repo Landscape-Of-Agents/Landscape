@@ -74,7 +74,13 @@ Run these commands from a human terminal in the repository.
 | `crane review notify off` | Stop automatic delivery on this machine. Delivery is off by default. |
 | `crane review send SESSION pr 42` | Post the selected summary to GitHub PR 42 through authenticated `gh`. Choose the PR explicitly. |
 | `crane review send SESSION slack` | Deliver one review. WhatsApp and Gmail also work with the syntax above. |
-| `crane review approve SESSION "Check owner approval before retrying"` | Approve your edited lesson and aggregate counts for the same agent on matching scopes. Replaces the previous local lesson. |
+| `crane review list` | Inspect the latest 50 completed reviews on this machine. |
+| `crane review approve SESSION` | Approve the suggested guidance after reading it. |
+| `crane review approve SESSION "Check owner approval before retrying"` | Approve an edited lesson for the same agent on the session's matching zones or flows. |
+| `crane review reject SESSION` | Reject the proposal or withdraw the previous approval for this session. |
+| `crane review lessons` | Inspect the local decision history, including superseded versions. |
+| `crane review deliveries` | Inspect recorded delivery attempts and destinations locally. |
+| `crane review retry SESSION` | Retry a failed last attempt. Check the channel first as a timeout can leave delivery uncertain. |
 
 History comes from the reporting machine's hook log. It counts calls with an observed
 file change, excludes denied attempts without changes, and keeps the underlying audit
@@ -86,6 +92,51 @@ failures and coverage gaps. Grievances count blocked decisions and verified viol
 An identical rejected input repeated within the session is a retry signal. Reviewers
 decide whether it was unnecessary. Missing evidence can produce an incomplete verdict.
 Only the approved lesson and counts become guidance. They never authorize actions.
+
+### Review a session
+
+In VS Code run **Landscape: Review Agent Actions** from the command palette. Select
+a session to inspect the event references and decision history for that report.
+Review or edit the suggested lesson before confirming it. You can also reject it.
+In DataSea, open a zone or flow under **Engineering → Flows** and expand **Agent
+evaluation**. Each scope shows up to five reported sessions, including blocked
+attempts with no changes. GitHub confirms dashboard requests. Apply the request
+through the admin inbox on the reporting machine and refresh the uploaded report.
+Dashboard amendments travel through the request system, so keep guidance free of
+private code and secrets.
+
+Crane supplies up to three recent approved lessons from different sessions to the
+same agent on matching scopes. A new decision supersedes the previous decision
+for that session. Later reports compare the previous grievance count and identify
+recurring signals for lesson versions supplied to allowed calls. These comparisons
+cannot establish that a model read a lesson or that a lesson caused an improvement.
+
+### Interpret a finding
+
+The evaluator pairs decisions and outcomes by tool call ID. It flags identical reads
+with unchanged file size and modification time, repeated failures, repeated denials,
+successful writes with zero attributed files, and explicit scope violations. An
+observed change resets the repeat checks. A tool failure counts separately from a
+violation. A repeat may be appropriate, for example when polling. Inspect the event
+IDs before coaching the agent. Reports keep totals and up to twelve example
+findings within the session event size limit. A clear verdict describes observed
+actions and does not establish task completion.
+
+### Optional second opinion
+
+Run `crane review assess SESSION ABSOLUTE_PROGRAM "acceptance criteria"` with a
+trusted local evaluator executable of your choice. This runs the program under
+your account with a 60-second timeout. The program receives JSON on standard input
+containing the criteria, review, instructions and up to 300 decision and verification
+events with selected fields. It returns advisory text on standard output. This is
+an integration point for a separately installed evaluator. It has no authority to
+approve lessons. Keep private data out of the criteria and check the program's
+data handling before using it.
+
+Configure Slack or WhatsApp with `crane integrate slack` or
+`crane integrate whatsapp` before enabling delivery. Use
+`CRANE_ALERTS_DRY_RUN=1` for a no-send test. A successful send means the
+integration accepted the request. Confirm receipt separately with a test recipient.
 
 ## Example
 

@@ -539,14 +539,25 @@ impl Ledger {
             enqueued_at: now,
         };
         let text = serde_json::to_string_pretty(&job).map_err(|error| error.to_string())?;
-        write_atomic(
-            &self.root.join("jobs/queue").join(format!(
-                "{:020}-{}.json",
-                crate::platform::now_millis(),
-                job.id
-            )),
-            text.as_bytes(),
-        )?;
+        // claim() sorts filenames. Serialize publication across PRs and advance
+        // the prefix even when the clock repeats or moves backwards.
+        let _queue = self.lock("queue-order")?;
+        let counter = self.root.join("jobs/last-order");
+        let now = crate::platform::now_millis();
+        let order = match fs::read_to_string(&counter) {
+            Ok(value) => now.max(
+                value
+                    .parse::<u64>()
+                    .ok()
+                    .and_then(|last| last.checked_add(1))
+                    .ok_or("invalid queue order")?,
+            ),
+            Err(error) if error.kind() == ErrorKind::NotFound => now,
+            Err(error) => return Err(io_error(error)),
+        };
+        write_atomic(&counter, order.to_string().as_bytes())?;
+        let name = format!("{order:020}-{}.json", job.id);
+        write_atomic(&self.root.join("jobs/queue").join(name), text.as_bytes())?;
         Ok(Scheduled::Queued(Box::new(job)))
     }
 
@@ -635,6 +646,8 @@ impl Ledger {
             .map_err(io_error)?
             .flatten()
             .map(|entry| entry.path())
+            // Atomic writes stage a temporary file before publishing the job.
+            .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
             .collect::<Vec<_>>();
         queued.sort();
         for path in queued {

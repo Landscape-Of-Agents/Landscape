@@ -537,6 +537,9 @@ fn trigger(kind: &str, number: u64, base_ref: &str, base: &str, head: &str) -> T
 fn scheduling_is_idempotent_and_supersedes() {
     let dir = tempfile::tempdir().unwrap();
     let ledger = Ledger::open(dir.path()).unwrap();
+    // Simulate a clock behind the last enqueue so every job needs a tie-breaker.
+    let last = crate::platform::now_millis() + 60_000;
+    std::fs::write(dir.path().join("jobs/last-order"), last.to_string()).unwrap();
     let Scheduled::Queued(first) = ledger
         .schedule(&trigger("open", 1, "main", BASE, HEAD1))
         .unwrap()
@@ -606,10 +609,14 @@ fn scheduling_is_idempotent_and_supersedes() {
         Scheduled::Queued(_)
     ));
     // The durable queue: claimed in order; an abandoned claim comes back
+    let staging = dir.path().join("jobs/queue/.job.json.crane-tmp-1");
+    std::fs::write(&staging, b"{").unwrap();
     let (claimed, job) = ledger.claim().unwrap().unwrap();
+    assert!(staging.exists());
     assert_eq!(job.id, first.id);
+    assert!(claimed.ends_with(format!("{:020}-{}.json", last + 1, first.id)));
     ledger.done(&claimed);
-    assert!(ledger.claim().unwrap().is_some());
+    assert_eq!(ledger.claim().unwrap().unwrap().1.id, rerun.id);
 }
 
 /** The fake GitHub: check runs by ID with their annotations, scripted failures, and every request

@@ -70,11 +70,13 @@ export function createArrival(city,drone){
       float stars(vec2 p,float seed){
         vec2 cell=floor(p);
         float magnitude=hash(cell+seed);
-        if(magnitude<.84) return 0.;
+        if(magnitude<.76) return 0.;
         vec2 offset=vec2(hash(cell+13.),hash(cell-51.))*.7+.15;
-        float radius=.024+.042*pow(magnitude,28.);
-        float d=length(fract(p)-offset)/radius;
-        return (.44+.22*sin(clockTime*.95+magnitude*280.))*exp(-d*d);
+        float bright=pow(magnitude,16.);
+        float d=length(fract(p)-offset);
+        float core=1.-smoothstep(.008,.042+.028*bright,d);
+        return (.48+.33*bright+.09*sin(clockTime*.95+magnitude*280.))*core
+             + .12*bright*exp(-240.*d*d);
       }
       float craters(vec2 p){
         vec2 i=floor(p);
@@ -84,15 +86,23 @@ export function createArrival(city,drone){
       }
       float lunarSurface(vec2 q){
         vec3 n=vec3(q,sqrt(max(0.,1.-dot(q,q))));
-        vec2 rock=q*3.+n.z*.5+7.;
+        // Rotate the surface beneath a fixed light, one turn every two minutes.
+        float angle=clockTime*.05236;
+        vec3 surface=n;
+        surface.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*n.xz;
+        vec2 rock=surface.xy*3.+surface.z*.5+7.;
         float sum=0.,amp=.5;
         for(int j=0;j<6;j++){
-          sum+=noise(rock)*amp;
+          sum+=(noise(rock)+noise(surface.zy*3.+surface.x*.5+rock.yx))*.5*amp;
           rock=mat2(1.7,1.2,-1.2,1.7)*rock;
           amp*=.53;
         }
         float sea=smoothstep(.45,.64,sum);
-        float albedo=1.04-.32*sea+.15*(noise(q*77.)-.5)+craters(q*4.)+craters(q*13.);
+        // Crossfade projections so craters don't pop as they round the limb.
+        float pits=mix(craters(surface.zy*4.)+craters(surface.zy*13.),
+                       craters(surface.xy*4.)+craters(surface.xy*13.),
+                       smoothstep(-.3,.3,abs(surface.z)-abs(surface.x)));
+        float albedo=1.04-.32*sea+.15*(noise(rock)-.5)+pits;
         float light=dot(n,normalize(vec3(-.52,.34,1.)));
         return albedo*(.24+.76*pow(max(light,0.),.44));
       }
@@ -101,8 +111,8 @@ export function createArrival(city,drone){
         float glow=exp(-length(p*vec2(1.,2.3))*3.5);
         float edge=exp(-abs(p.y+.09)*11.);
         float v=.026+glow*.45+edge*.12;
-        vec2 pixels=gl_FragCoord.xy;
-        v+=(stars(pixels/19.,4.)+stars(pixels/33.,83.))*smoothstep(.32,.8,coord.y);
+        vec2 field=p*840.;
+        v+=(stars(field/24.,4.)+stars(field/39.,83.))*smoothstep(.23,.65,coord.y);
         vec2 q=(coord-moon.xy)*vec2(aspect,1.)/moon.z;
         float d=length(q), aa=fwidth(d);
         v+=.23*exp(-max(d-1.,0.)*1.85)+.085*exp(-d*.43);
@@ -148,8 +158,8 @@ export function createArrival(city,drone){
     sky.add(cloud);
     return cloud;
   });
-  const flyers=["scout","bee","watch","orbit"].map(kind=>{
-    const bot=drone(kind);
+  const flyers=Array.from({length:4},()=>{
+    const bot=drone("assistant");
     sky.add(bot.group);
     return bot;
   });
@@ -182,16 +192,20 @@ export function createArrival(city,drone){
       cloud.material.opacity=.42*(1-THREE.MathUtils.smoothstep(progress,0,.25));
     });
     const places=mobile?
-      [[-.099,.322,.55,.081],[-.36,.32,.8,.037],[.29,.205,.75,.04],[.24,.372,1,.024]]:
-      [[-.235,.221,.55,.139],[-.405,.156,.84,.055],[-.079,.161,.93,.046],[.198,.322,1,.039]];
+      [[-.083,.308,.55,.095],[-.356,.277,.8,.048]]:
+      [[-.235,.221,.55,.135],[-.405,.156,.84,.064],[-.079,.161,.93,.054],[.198,.322,1,.048]];
     flyers.forEach((bot,i)=>{
+      if(!places[i] || progress>=.55){
+        bot.group.visible=false;
+        return;
+      }
       const [x,y,d,size]=places[i], z=d*10;
       const u=x+(i===2 ? .008 : .024)*Math.sin(time*.45+i*2), v=y+(mobile ? .011 : .026)*Math.cos(time*.61+i);
       bot.target.set(u*aspect*z,v*z,-z);
       bot.group.scale.setScalar(size*z*(mobile ? Math.min(1,aspect*2.25) : Math.min(1,aspect*.79)));
-      bot.group.rotation.set(.08,-u*.8+.18*Math.sin(time*.54+i),.08*Math.cos(time*.72+i));
+      bot.group.rotation.set(v+.04,-u*aspect+.1*Math.sin(time*.54+i),.05*Math.cos(time*.72+i));
       if(!time || !bot.group.visible || bot.target.distanceTo(bot.group.position)>z*.3) bot.group.position.copy(bot.target);
-      bot.group.visible=progress<.55 && !(mobile && i>=2);
+      bot.group.visible=true;
     });
   }
   return {

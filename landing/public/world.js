@@ -1,5 +1,5 @@
 import { createDispatch } from "./dispatch.js?v=57";
-import { createArrival } from "./arrival.js?v=59";
+import { createArrival } from "./arrival.js?v=61";
 // The Landscape of Agents world: a small city in one three.js scene that fills the page.
 //   city.js     the plan: buildings, streets, and traffic; every feature is a building with a screen
 //   land.js     the land around the city, which goes on in every direction
@@ -22,7 +22,7 @@ import { CHAPTERS, FEATURES, examples, byId, renderPanels, showFeature, explainS
 import { SESSIONS } from "./sessions.js?v=62";
 import { preview } from "./walkthroughs.js?v=62";
 import { createScreen } from "./screen.js?v=47";
-import { createDrones } from "./drones.js?v=47";
+import { createDrones } from "./drones.js?v=49";
 import { buildCity, cityMap, BILLBOARD, FRONT_Y, PLAN, PLAZA_Z } from "./city.js?v=62";
 import { createLand, height, HORIZON } from "./land.js?v=47";
 

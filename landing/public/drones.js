@@ -26,6 +26,58 @@ export function createDrones({ glow, mesh, rbox }) {
     return eyes;
   }
   const BUILD = {
+    // Floating assistants on the homepage. The tour keeps its own characters.
+    assistant(body, light) {
+      light.toneMapped = false;
+      light.color.set(0xbff5ff);
+      const head = new THREE.Group();
+      head.position.y = .33;
+      body.add(head);
+      head.add(
+        mesh(rbox(1.09,.76,.76,.29,5), shell),
+        mesh(rbox(.99,.6,.4,.195,5), dark, 0,-.014,.207),
+        mesh(rbox(.94,.55,.38,.185,5), visor, 0,-.014,.235)
+      );
+      const eyes = [], arms = [];
+      for (const side of [-1,1]) {
+        const eye = mesh(rbox(.096,.188,.05,.025), light, side*.187,0,.428);
+        eye.rotation.z = -side*.13;
+        eyes.push(eye);
+        head.add(eye, ball(.145,dark,side*.53,0,0,.44,1,1),
+          ball(.105,shell,side*.562,0,0,.43,1,1));
+
+        const arm = new THREE.Group();
+        arm.position.set(side*.38,-.225,0);
+        arm.add(ball(.115,dark,0,0,0),
+          mesh(rbox(.2,.355,.245,.098),shell,0,-.176,0),
+          ball(.09,dark,0,-.367,0,1,1.18,1));
+        body.add(arm);
+        arms.push(arm);
+      }
+      body.add(
+        mesh(rbox(.33,.2,.33,.09), dark, 0,-.1,0),
+        mesh(rbox(.69,.49,.49,.195,5), shell, 0,-.364,0),
+        mesh(rbox(.43,.135,.34,.067), dark, 0,-.602,0),
+        mesh(rbox(.26,.03,.21,.015), light, 0,-.674,0),
+        ball(.137,visor,0,-.34,.226,1,1,.34)
+      );
+      // A four-point light inset in the chest.
+      for (const angle of [0,Math.PI/2]) {
+        const ray = mesh(new THREE.OctahedronGeometry(.1), light, 0,-.34,.276);
+        ray.scale.set(.32,1,.15);
+        ray.rotation.z = angle;
+        body.add(ray);
+      }
+      function move(time) {
+        head.rotation.set(.035*Math.cos(time*1.4),.19*Math.sin(time*.83),.055*Math.sin(time));
+        arms.forEach((arm,i)=>{
+          arm.rotation.z = (i ? 1 : -1)*(.33+.13*Math.sin(time*1.65+i));
+          arm.rotation.x = -.32+.26*Math.cos(time*1.65+i*Math.PI);
+        });
+      }
+      move(0);
+      return { eyes, move };
+    },
     scout(body, light) {
       body.add(mesh(rbox(1.15, 0.92, 0.86, 0.36, 4), shell));
       const eyes = face(body, light, 0.02, 0.4, .89, .52);

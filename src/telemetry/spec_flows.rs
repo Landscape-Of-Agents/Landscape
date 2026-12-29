@@ -211,7 +211,8 @@ mod tests {
                     && word.len() > 5
                     && word.chars().all(|c| c.is_ascii_uppercase() || c == '_')
             })
-            .filter(|word| *word != "FLOW_MODEL_ROUTING")
+            // These are guard decisions in tools.rs, not F39 event notes.
+            .filter(|word| !matches!(*word, "FLOW_MODEL_ROUTING" | "FLOW_REQUIRED_READING"))
             .collect::<Vec<_>>();
         used.sort_unstable();
         used.dedup();

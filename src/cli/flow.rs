@@ -803,7 +803,7 @@ fn extract_document(workspace: &Workspace, file: &str) -> Result<String, String>
             return Err("set CRANE_PDFTOTEXT to an absolute path".into());
         }
         let output = crate::platform::process::run(
-            &mut std::process::Command::new(binary)
+            std::process::Command::new(binary)
                 // Windows PDF readers may reject canonical paths with a verbatim prefix.
                 .current_dir(&workspace.root)
                 .args(["-enc", "UTF-8", "-nopgbrk"])

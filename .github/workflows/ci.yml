@@ -464,7 +464,7 @@ jobs:
           key: ${{ runner.os }}-cargo-feature-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-feature-
       - name: Run the CLI, integrations, and operator tests
-        run: cargo test --locked --test cli_basics --test repo_and_integrations --test operator
+        run: cargo test --locked --test cli_basics --test repo_and_integrations --test operator --test workspace
 
   anchors:
     name: "Feature: Semantic anchors"

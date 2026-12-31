@@ -194,7 +194,7 @@ jobs:
           python ../desktop/build.py "${binary[0]}" ../downloads
       - name: Scan Windows desktop package
         if: runner.os == 'Windows'
-        shell: pwsh
+        shell: powershell
         run: |
           ./scripts/prepare-defender.ps1
           $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'

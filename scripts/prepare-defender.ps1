@@ -1,4 +1,4 @@
-﻿# The disposable Windows Actions image can start Defender in passive mode with drive exclusions.
+# The disposable Windows Actions image can start Defender in passive mode with drive exclusions.
 $ErrorActionPreference = 'Stop'
 $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Advanced Threat Protection'
 if (Test-Path $policy) {
@@ -13,12 +13,21 @@ Set-MpPreference -DisableArchiveScanning $false
 foreach ($excluded in (Get-MpPreference).ExclusionPath) {
     if ($excluded -in @('C:\', 'D:\')) { Remove-MpPreference -ExclusionPath $excluded }
 }
-try {
-    Update-MpSignature -UpdateSource MMPC
-} catch {
-    Update-MpSignature
+# On fresh runner VMs the Defender WMI provider can take a few seconds to initialize.
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+    try {
+        Update-MpSignature -UpdateSource MMPC
+        $status = Get-MpComputerStatus
+        break
+    } catch {
+        if ($attempt -eq 3) {
+            Update-MpSignature
+            $status = Get-MpComputerStatus
+        } else {
+            Start-Sleep -Seconds 10
+        }
+    }
 }
-$status = Get-MpComputerStatus
 if (!$status.AntivirusEnabled -or $status.DefenderSignaturesOutOfDate) {
     throw 'Microsoft Defender must be active and up to date before packaging.'
 }

@@ -313,7 +313,7 @@ dependencies = [
 
 [[package]]
 name = "crane"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "argon2",
  "base64",

@@ -22,8 +22,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=62">
-<script src="app.js?v=15" defer></script>
-<script type="module" src="world.js?v=64"></script>
+<script src="app.js?v=16" defer></script>
+<script type="module" src="world.js?v=65"></script>
 </head>
 <body class="booting">
 <a href="#home" class="skip">Skip to content</a>
@@ -262,11 +262,12 @@
             <button role="tab" id="tab-macos" data-os="macos" aria-controls="installation">macOS</button>
             <button role="tab" id="tab-windows" data-os="windows" aria-controls="installation">Windows</button>
           </div>
-          <a id="download-button" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest" class="btn-light">
+          <a id="download-button" class="btn-light">
             <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
             <span id="download-label">Download</span>
           </a>
         </div>
+        <p id="download-status" role="status" hidden></p>
         <details class="install-script" role="tabpanel" id="installation">
           <summary>Install from the terminal</summary>
           <div class="panel-head">

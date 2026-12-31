@@ -147,14 +147,20 @@ curl -LO ${RELEASES}/download/${tag}/crane-${plain(tag)}-macos-apple-silicon.tar
 tar -xzf crane-${plain(tag)}-macos-apple-silicon.tar.gz
 sudo mv crane-${plain(tag)}-macos-apple-silicon/crane /usr/local/bin/
 crane --version`,
-  windows: (tag) => `# PowerShell
-Invoke-WebRequest ${RELEASES}/download/${tag}/crane-${plain(tag)}-windows.zip -OutFile crane.zip
-Expand-Archive crane.zip -DestinationPath "$env:LOCALAPPDATA\\Crane"
+  windows: (tag, hash) => `& {
+$ErrorActionPreference = "Stop"
+$zip = Join-Path $env:TEMP "crane-$(New-Guid).zip"
+Invoke-WebRequest ${RELEASES}/download/${tag}/crane-${plain(tag)}-windows.zip -OutFile $zip
+if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne "${hash}") { throw "Crane checksum mismatch" }
+Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\\Crane"
+Remove-Item -LiteralPath $zip
 $bin = "$env:LOCALAPPDATA\\Crane\\crane-${plain(tag)}-windows"
+& "$bin\\crane.exe" --version
+if ($LASTEXITCODE -ne 0) { throw "Crane version check failed" }
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 [Environment]::SetEnvironmentVariable("Path", "$userPath;$bin", "User")
 $env:Path += ";$bin"
-crane --version`,
+}`,
 };
 // Checksums are not downloads
 const isChecksum = (name) => name.endsWith(".sha256") || name === "checksums.txt";
@@ -171,10 +177,25 @@ function showOs(next) {
   for (const tab of $$("#os-tabs [role=tab]")) { const on = tab.dataset.os === os; tab.setAttribute("aria-selected", String(on)); tab.tabIndex = on ? 0 : -1; }
   const tag = latest ? latest.tag_name : "v0.6.2";
   $("#installation").setAttribute("aria-labelledby", "tab-" + os);
-  $("#install-code").textContent = INSTALL[os](tag);
   $("#install-caption").textContent = os === "macos" ? "Install on macOS · Apple silicon" : "Install on " + NAMES[os];
   const asset = latest && latest.assets.find((item) => item.name.startsWith("crane-") && TARGETS[os].some((part) => item.name.includes(part)) && !isChecksum(item.name));
   const button = $("#download-button");
+  const status = $("#download-status");
+  const hash = asset?.digest?.match(/^sha256:([a-f0-9]{64})$/i)?.[1];
+  const paused = os === "windows" && plain(tag) === "0.6.3";
+  const unavailable = os === "windows" && (paused || !hash || asset.name !== `crane-${plain(tag)}-windows.zip`);
+  status.hidden = !unavailable;
+  $("#installation").hidden = unavailable;
+  $("#install-code").textContent = unavailable ? "" : INSTALL[os](tag, hash);
+  button.setAttribute("aria-disabled", String(unavailable));
+  if (unavailable) {
+    button.removeAttribute("href");
+    $("#download-label").textContent = "Windows download unavailable";
+    status.textContent = paused
+      ? "Microsoft Defender flagged Crane 0.6.3 for Windows as Trojan:Win32/Cloxer. Do not run this version."
+      : "Windows installation requires a release with a published SHA-256 checksum.";
+    return;
+  }
   button.href = asset ? asset.browser_download_url : RELEASES + "/latest";
   $("#download-label").textContent = "Download for " + NAMES[os] + (asset ? " · " + formatSize(asset.size) : "");
 }
@@ -202,7 +223,7 @@ function setStat(name, value) {
 /** Load the GitHub releases (cached for ten minutes per tab) and fill the release list and download count. */
 async function loadReleases() {
   // The cache is per repository, so a move to another repository never shows the old releases
-  const CACHE_KEY = "releases:" + REPO;
+  const CACHE_KEY = "releases-with-digests:" + REPO;
   const cached = session.get(CACHE_KEY);
   let releases = cached && Date.now() - cached.at < 10 * 60 * 1000 ? cached.releases : null;
   if (!releases) {
@@ -212,7 +233,7 @@ async function loadReleases() {
       // Keep only what the page uses, so the cache stays small
       releases = (await response.json()).map((release) => ({
         tag_name: release.tag_name, html_url: release.html_url, published_at: release.published_at, draft: release.draft, prerelease: release.prerelease,
-        assets: release.assets.map((asset) => ({ name: asset.name, size: asset.size, download_count: asset.download_count, browser_download_url: asset.browser_download_url })),
+        assets: release.assets.map((asset) => ({ name: asset.name, digest: asset.digest, size: asset.size, download_count: asset.download_count, browser_download_url: asset.browser_download_url })),
       }));
       session.set(CACHE_KEY, { at: Date.now(), releases });
     } catch {

@@ -22,6 +22,8 @@ concurrency:
 jobs:
   build:
     name: Build ${{ matrix.target }}
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -51,6 +53,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -93,15 +96,40 @@ jobs:
           tar -czf "$name.tar.gz" "$name"
           shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
 
-      - name: Package Windows binary
+      - name: Update Windows Defender signatures
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Update-MpSignature -ErrorAction Stop
+          $status = Get-MpComputerStatus -ErrorAction Stop
+          if (!$status.AntivirusEnabled -or $status.DefenderSignaturesOutOfDate) {
+            throw "Microsoft Defender is unavailable or out of date."
+          }
+          Write-Host "Defender signatures $($status.AntivirusSignatureVersion)"
+
+      - name: Package and scan Windows binary
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $name = "crane-$(${env:RELEASE_TAG}.TrimStart('v'))-${{ matrix.platform }}"
+          $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          function Test-ReleaseFile([string]$Path) {
+            $file = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path
+            $before = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+            # Scan only. Any detection or scan failure must stop publication.
+            & $scanner -Scan -ScanType 3 -File $file -DisableRemediation
+            if ($LASTEXITCODE -ne 0) { throw "Defender rejected $file or could not scan it." }
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $before) {
+              throw "File changed during scan: $file"
+            }
+            Write-Host "$file SHA256 $before"
+          }
           New-Item -ItemType Directory -Path $name | Out-Null
           Copy-Item "target\${{ matrix.target }}\release\crane.exe" "$name\crane.exe"
+          Test-ReleaseFile "$name\crane.exe"
           if (Test-Path "README.md") { Copy-Item "README.md" "$name\README.md" }
           Compress-Archive -Path $name -DestinationPath "$name.zip"
+          Test-ReleaseFile "$name.zip"
           $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii "$name.zip.sha256"
 

@@ -13,17 +13,33 @@ async function run() {
     await browser.page("Emulation.setEmulatedMedia", {
       features: [{name:"prefers-reduced-motion", value:"reduce"}]
     });
+    await browser.page("Page.addScriptToEvaluateOnNewDocument", {source: `
+      const originalFetch = window.fetch;
+      window.fetch = (url, options) => String(url).startsWith("https://api.github.com/repos/")
+        ? Promise.resolve(Response.json([{tag_name:"v0.6.3", assets:[{
+            name:"crane-0.6.3-windows.zip", digest:"sha256:"+"a".repeat(64),
+            browser_download_url:"https://example.org/releases/crane-0.6.3-windows.zip", download_count:1
+          }]}]))
+        : originalFetch(url, options);
+    `});
     await browser.open("http://localhost:8000/");
     await browser.until("document.body.classList.contains('in-clouds')", "cloud entrance");
     assert.ok(await browser.eval("getComputedStyle(document.querySelector('#main')).visibility === 'hidden'"));
     const bullets = await browser.eval("[...document.querySelectorAll('#arrival li')].map(item=>item.textContent)");
     assert.ok(bullets.length>0 && bullets.length<=6 && bullets.every(text=>text.trim().split(/\s+/).length<=8));
+    await browser.eval("document.querySelector('#tab-windows').click()");
+    await browser.until("document.querySelector('#download-status').textContent.includes('Cloxer')", "Windows warning");
+    assert.ok(await browser.eval("document.querySelector('#installation').hidden && !document.querySelector('#install-code').textContent"));
     await browser.click("#start-options");
     await browser.until("document.querySelector('#start-sheet').open","start menu");
     const links = await browser.eval("[...document.querySelectorAll('#start-sheet a')].map(a=>a.href)");
     assert.match(links[0], /marketplace.visualstudio.com/);
-    assert.match(links[1], /releases/);
+    assert.equal(links[1], "");
     assert.match(links[2], /dashboard.agentslandscape.cloud/);
+    await browser.eval("document.querySelector('#start-sheet').close()");
+    await browser.eval("document.querySelector('#tab-linux').click()");
+    await browser.click("#start-options");
+    assert.match(await browser.eval("document.querySelector('[data-product=cli]').href"), /releases/);
     await browser.eval("document.querySelector('#start-sheet').close()");
     assert.deepEqual(await browser.eval("[...document.querySelectorAll('#links a')].map(a=>[a.textContent,a.hash])"),
       [["Why Us?","#home"],["How it Works","#why"],["Install","#get"]]);
@@ -125,7 +141,7 @@ async function run() {
     console.log("Header navigation, team and install previews, cloud flights, warehouse billboard, tower navigation, product links, 32 workflow conversations and mobile magnifier passed.");
   } finally {
     browser.close();
-    fs.rmSync(profile, {recursive:true, force:true, maxRetries:5, retryDelay:250});
+    await fs.promises.rm(profile, {recursive:true, force:true, maxRetries:10, retryDelay:250});
   }
 }
 run().catch(error=>{ console.error(error); process.exitCode=1; });

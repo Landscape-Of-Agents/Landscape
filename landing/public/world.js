@@ -911,6 +911,15 @@ $("#start-options").addEventListener("click",()=>{
   for(const item of sheet.querySelectorAll("[data-product]")){
     const product=item.dataset.product;
     const target=product==="cli" ? $("#download-button") : $(`[data-preview="${product}"] a[href^="https"]`);
+    if (product==="cli") {
+      const available=target.hasAttribute("href");
+      item.setAttribute("aria-disabled",String(!available));
+      item.querySelector("span").textContent=available ? "Download package" : $("#download-label").textContent;
+      if (!available) {
+        item.removeAttribute("href");
+        continue;
+      }
+    }
     item.href=target.href;
   }
   sheet.showModal();

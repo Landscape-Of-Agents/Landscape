@@ -181,7 +181,7 @@ jobs:
           set -euo pipefail
           cd bundle
           if [[ "$RUNNER_OS" == Windows ]]; then
-            unzip -q '*.zip'
+            python -m zipfile -e crane-*.zip .
             binary=(crane-*/crane.exe)
           else
             tar xf crane-*.tar.gz

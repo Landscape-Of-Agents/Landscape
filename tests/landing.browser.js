@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
-const {connect, findChrome} = require("./dashboard/cdp.js");
+const {connect, findChrome} = require("./cdp.js");
 
 async function run() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "landscape-browser-"));
@@ -35,7 +35,7 @@ async function run() {
     const links = await browser.eval("[...document.querySelectorAll('#start-sheet a')].map(a=>a.href)");
     assert.match(links[0], /marketplace.visualstudio.com/);
     assert.equal(links[1], "");
-    assert.match(links[2], /dashboard.agentslandscape.cloud/);
+    assert.match(links[2], /releases\/latest/);
     await browser.eval("document.querySelector('#start-sheet').close()");
     await browser.eval("document.querySelector('#tab-linux').click()");
     await browser.click("#start-options");
@@ -67,8 +67,8 @@ async function run() {
     await browser.click('#links a[href="#get"]');
     await browser.until("document.querySelector('#screen [data-key=hooks]')?.getAttribute('opacity')==='1'", "install previews");
     const preview = await browser.eval("document.querySelector('#screen [data-key=install]').textContent");
-    for (const text of ["Visual Studio Code","DataSea","Crane CLI"]) assert.ok(preview.includes(text), text);
-    for (const [id, text] of [["vscode","Choose autonomy"],["datasea","DataSea · Engineering"],["workspace","Install hooks"]]) {
+    for (const text of ["Visual Studio Code","Landscape Desktop","Crane CLI"]) assert.ok(preview.includes(text), text);
+    for (const [id, text] of [["vscode","Choose autonomy"],["desktop","Recent tasks"],["workspace","Install hooks"]]) {
       await browser.click('[data-preview="'+id+'"] summary');
       await browser.until("document.querySelector('#screen').textContent.includes("+JSON.stringify(text)+")", id);
       assert.equal(await browser.eval("document.querySelector('#get [data-preview][open]').dataset.preview"),id);

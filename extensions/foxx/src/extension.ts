@@ -1754,6 +1754,9 @@ function targetsOf(): { kind: "zone" | "flow"; id: string; status: string }[] {
  * @param context extension context
  */
 export function activate(context: vscode.ExtensionContext): void {
+  context.subscriptions.push(vscode.commands.registerCommand("foxx.downloadDesktop", () =>
+    vscode.env.openExternal(vscode.Uri.parse("https://github.com/Landscape-Of-Agents/Landscape/releases/latest"))
+  ));
   output = vscode.window.createOutputChannel("Landscape");
   diagnostics = vscode.languages.createDiagnosticCollection("crane");
   /** Register a command and dispose it with the extension. */

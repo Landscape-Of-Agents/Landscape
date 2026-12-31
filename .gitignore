@@ -2,3 +2,6 @@
 target/
 .vscode/
 .claude/
+
+desktop/__pycache__/
+desktop/google-client.json

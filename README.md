@@ -15,7 +15,7 @@
   <a href="docs/README.md">Docs</a> ·
   <a href="docs/surfaces/cli.md">CLI guide</a> ·
   <a href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">Landscape for VS Code</a> ·
-  <a href="https://dashboard.agentslandscape.cloud">Dashboard</a>
+  <a href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest">Desktop</a>
 </p>
 
 ---
@@ -58,7 +58,7 @@ enforces the policy in Claude Code, Codex, GitHub Copilot CLI, and Gemini CLI.
 | --- | --- |
 | **CLI** | The rules and the referee: signed contracts, tests, and enforcement in the agent's hooks. |
 | **Landscape** | The VS Code extension: protect code, draw zones and flows on a graph, and watch the context agents receive. |
-| **Dashboard** | DataSea: the organization's knowledge by section. Engineering holds every flow of a repository, what it calls, and who watches it. |
+| **Landscape Desktop** | Create tasks, choose a model, and keep a local conversation history on Windows, macOS, or Linux. |
 
 ## Set up a workspace
 
@@ -79,3 +79,7 @@ hooks, disconnect, or rebind after a move.
 ## License
 
 Crane is open source under the [Apache License 2.0](LICENSE.md).
+
+## Landscape Desktop
+
+[Download Landscape Desktop for Windows, macOS, or Linux](https://github.com/Landscape-Of-Agents/Landscape/releases/latest). See [accounts, integrations, and build instructions](desktop/README.md).

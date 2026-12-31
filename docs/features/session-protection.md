@@ -221,8 +221,6 @@ crane verify --base "$BASE" --head "$HEAD" --evidence evidence.json --require-ev
   print `NOT RUN` without bubblewrap and fail when `CRANE_REQUIRE_SANDBOX=1`.
 - Unit tests in `src/protection/tests.rs` (modes, globs, opaque commands, policy problems, the
   evidence chain).
-- `node --test tests/dashboard/sessions.test.js` and `node tests/dashboard/sessions.browser.js`
-  (headless Chrome, stub server): the DataSea page, against a report from a real Linux run.
 - `npm test` in `extensions/foxx`: the status item, explanations, grouping, and the panel's script.
 
 ## Limits

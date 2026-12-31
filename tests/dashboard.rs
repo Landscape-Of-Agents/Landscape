@@ -220,32 +220,17 @@ fn sign_in_scopes_personal_and_organization_accounts() {
     let base = world.service.url.clone();
     let page = get(&format!("{base}/"), None);
     assert_eq!(page.status, 200);
-    assert!(
-        page.body.contains("/app.js")
-            && page.body.contains("/flows.js")
-            && page.body.contains("/anchors.js")
-            && page.body.contains("/network.js"),
-        "{}",
-        page.body
-    );
-    let policy = page
-        .header("content-security-policy")
-        .unwrap_or_default()
-        .to_string();
-    assert!(
-        policy.contains("script-src 'self'") && policy.contains("frame-ancestors 'none'"),
-        "{policy}"
-    );
-    assert_eq!(get(&format!("{base}/app.js"), None).status, 200);
-    assert_eq!(get(&format!("{base}/flows.js"), None).status, 200);
-    assert_eq!(get(&format!("{base}/anchors.js"), None).status, 200);
-    assert_eq!(get(&format!("{base}/network.js"), None).status, 200);
-    for retired in ["/charts.js", "/glossary.js", "/pages.js", "/govern.js"] {
-        assert_eq!(
-            get(&format!("{base}{retired}"), None).status,
-            404,
-            "{retired}"
-        );
+    assert_eq!(page.json()["service"], "Crane");
+    for asset in [
+        "/app.js",
+        "/index.html",
+        "/flows.js",
+        "/anchors.js",
+        "/network.js",
+        "/logo.png",
+        "/favicon.png",
+    ] {
+        assert_eq!(get(&format!("{base}{asset}"), None).status, 404);
     }
     assert_eq!(get(&format!("{base}/api/me"), None).status, 401);
     assert_eq!(
@@ -257,16 +242,6 @@ fn sign_in_scopes_personal_and_organization_accounts() {
         401
     );
     assert_eq!(get(&format!("{base}/health"), None).json()["status"], "ok");
-    // The logo and the tab icon are served as cacheable images
-    for asset in ["/logo.png", "/favicon.png"] {
-        let image = get(&format!("{base}{asset}"), None);
-        assert_eq!(image.status, 200, "{asset}");
-        assert_eq!(image.header("content-type"), Some("image/png"));
-        assert!(image
-            .header("cache-control")
-            .unwrap_or_default()
-            .contains("max-age"));
-    }
     // Every response carries a correlation id; a caller's id is echoed and logged without the
     // query string or the session cookie
     assert_eq!(page.header("x-request-id").map(str::len), Some(16));

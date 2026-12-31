@@ -398,12 +398,12 @@ export function installPreview(s) {
     flat(610,0,590,750,"#0f0f12")+
     rect(625,14,560,370,18,"#19191e")+
     dot(653,49,6)+dot(675,49,6,muted)+dot(697,49,6,line)+
-    flat(720,28,444,42,"#303036",10)+center(942,56,"dashboard.agentslandscape.cloud",21)+
-    label(653,123,"DataSea",32,ink,650)+label(1150,122,"Flows",24,muted,500,"end")+
+    flat(720,28,444,42,"#303036",10)+center(942,56,"Landscape Desktop",21)+
+    label(653,123,"Recent tasks",32,ink,650)+label(1150,122,"Tasks",24,muted,500,"end")+
     ["Checkout","Sign-in","Payouts"].map((name,i)=>{
       const y=182+73*i;
       return path(`M654 ${y-35}H1153`,line,1)+label(655,y+8,name,25)+
-        group("flow"+i,dot(997,y,6,i===2?tones.bad:tones.ok)+label(1019,y+8,i===2?"Drifted":"Healthy",23,i===2?tones.bad:tones.ok),0);
+        group("flow"+i,dot(997,y,6,i===2?tones.bad:tones.ok)+label(1019,y+8,"Saved",23,i===2?tones.bad:tones.ok),0);
     }).join("")+
     rect(625,400,560,336,18,"#141416")+
     icon("workspace",652,428,1)+label(706,457,"Crane CLI",29,ink,600)+
@@ -421,7 +421,7 @@ export function installPreview(s) {
     await reveal("zones");
     await s.wait(1.75);
     s.aim(.87,.27);
-    s.say("Check for drift in DataSea.");
+    s.say("Reopen a recent task on desktop.");
     for(let i=0;i<3;i++) await reveal("flow"+i);
     await s.wait(1.25);
     s.aim(.85,.85);

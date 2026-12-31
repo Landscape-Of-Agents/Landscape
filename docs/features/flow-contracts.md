@@ -286,8 +286,6 @@ isolated trust directory:
 
 - `cargo test --test contracts`: 14 end-to-end cases through the real binary (CI sets
   `CRANE_REQUIRE_NODE=1`, so a missing node fails instead of printing NOT RUN).
-- `node --test tests/dashboard/contracts.test.js` and `node tests/dashboard/contracts.browser.js`
-  (headless Chrome, stub server): the DataSea tabs.
 - `npm test` in `extensions/foxx`: the panel and helpers. `scripts/editor-e2e-contracts.sh`: real
   VS Code, local only, not in CI.
 - Not run: the DataSea service against MongoDB, and any test adapter other than `node`.

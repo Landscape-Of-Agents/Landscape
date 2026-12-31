@@ -236,7 +236,7 @@ function mount({ id, name, x, z }, line, onClick) {
   for (const part of [frame, picture,tower,deck]) { part.userData.pin = entry; part.userData.site = id; clickables.push(part); }
   return { id, name, group, picture, rest };
 }
-const LINES = { reasons: "One request, twice", why: "Three agents, one codebase", products: "CLI, editor, dashboard", trust: "Check it yourself", get: "VS Code, DataSea and Crane" };
+const LINES = { reasons: "One request, twice", why: "Three agents, one codebase", products: "CLI, editor, desktop", trust: "Check it yourself", get: "VS Code, Desktop and Crane" };
 const NAMES = { home: "Main menu", features: "Workflows" };
 const ORDER = ["home", "reasons", "why", "features", "products", "trust", "get"];
 const stations = {}, plinths = {};

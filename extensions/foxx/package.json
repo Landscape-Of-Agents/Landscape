@@ -50,6 +50,12 @@
   "contributes": {
     "commands": [
       {
+        "command": "foxx.downloadDesktop",
+        "title": "Download Landscape Desktop",
+        "category": "Landscape",
+        "icon": "$(desktop-download)"
+      },
+      {
         "command": "foxx.menu",
         "title": "Open Landscape",
         "category": "Landscape",
@@ -434,6 +440,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "foxx.downloadDesktop",
+          "when": "view == foxx.sidebar",
+          "group": "navigation@9"
+        },
         {
           "command": "foxx.bricks.openPanel",
           "when": "view == foxx.bricks",

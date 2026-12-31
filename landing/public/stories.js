@@ -33,10 +33,10 @@ export const stories = {
     step("Connect","Follow the calls","Connect charge() to checkout() so they share context.","Checkout and charge now share one flow.",{
       command:"crane flow trace --from shop/pay.py:checkout --flow checkout",
       saved:[checkout], select:payment, popup:"Add to Checkout", title:"Checkout", rows:[["01   checkout()","pay.py · lines 15–19"],["02   charge()","pay.py · lines 9–12"]], graph:true, action:"Connect regions", result:"2 regions connected"}),
-    step("Context","Attach required reading","Add text, an image, a verified link or a PDF. DataSea records who added it.","I saved the payment guide with Checkout.",{
+    step("Context","Attach required reading","Add text, an image, a verified link or a PDF. Crane records who added it.","I saved the payment guide with Checkout.",{
       saved:[checkout,payment], title:"Attach context", formats:true, rows:["Text","Image","Verified link","PDF document"], pick:3, note:"Reuse the original order ID.", result:"payments.pdf attached"}),
     step("Read first","Check each revision","Compare changes with the approved flow. The agent reads its guidance and follows zone limits.","I’ll reuse the order ID to avoid double charges.",{
-      saved:[checkout,payment], title:"Required reading", rows:[["DataSea · Maya","Attached payments.pdf"],["Checkout → charge","2 linked regions"],["Agent retrieved","Reuse the original order ID."]], action:"Read guidance", result:"Context loaded"})
+      saved:[checkout,payment], title:"Required reading", rows:[["Crane · Maya","Attached payments.pdf"],["Checkout → charge","2 linked regions"],["Agent retrieved","Reuse the original order ID."]], action:"Read guidance", result:"Context loaded"})
   ],
   anchors: [
     step("Select","Select one code region","Highlight charge() to bind a note to that function alone.","This note belongs to charge() alone.",{

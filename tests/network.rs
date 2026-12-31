@@ -2413,7 +2413,7 @@ fn a_wake_wrapper_starts_the_agent_when_work_is_queued() {
     };
     let out = fixture.root.path().join("woken.json");
     let crane = env!("CARGO_BIN_EXE_crane");
-    let wrap = |max: &str| {
+    let wrap = || {
         fixture
             .command(&[
                 "agent",
@@ -2425,7 +2425,7 @@ fn a_wake_wrapper_starts_the_agent_when_work_is_queued() {
                 "--cooldown",
                 "0",
                 "--max-wakes",
-                max,
+                "1",
                 "--",
                 crane,
                 "inbox",
@@ -2453,7 +2453,7 @@ fn a_wake_wrapper_starts_the_agent_when_work_is_queued() {
         &fixture,
         &["agent", "pause", "reviewer", "--reason", "hold"],
     );
-    let mut paused = wrap("1");
+    let mut child = wrap();
     wait_for("the wrapper to connect", &|| {
         row("reviewer")["wakeable"] == json!(true)
     });
@@ -2485,7 +2485,7 @@ fn a_wake_wrapper_starts_the_agent_when_work_is_queued() {
     let request = sent["message"]["message_id"].as_str().unwrap().to_string();
     std::thread::sleep(Duration::from_secs(3));
     assert!(
-        paused.try_wait().unwrap().is_none(),
+        child.try_wait().unwrap().is_none(),
         "a paused node is not woken"
     );
     assert_eq!(
@@ -2494,11 +2494,9 @@ fn a_wake_wrapper_starts_the_agent_when_work_is_queued() {
         "the program did not start while paused"
     );
     assert_eq!(row("reviewer")["pending"], json!(1));
-    let _ = paused.kill();
-    let _ = paused.wait();
-    // Enabled: the wrapper starts the program once, which receives the request, then stops
+    // Resume the connected wrapper. Killing it during a status poll can strand broker.lock.
+    // With --max-wakes 1 it exits normally after delivering the queued request.
     data(&fixture, &["agent", "resume", "reviewer", "--reason", "go"]);
-    let mut child = wrap("1");
     let started = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait().unwrap() {

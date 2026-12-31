@@ -104,13 +104,7 @@ jobs:
       - name: Update Windows Defender signatures
         if: runner.os == 'Windows'
         shell: powershell
-        run: |
-          Update-MpSignature -ErrorAction Stop
-          $status = Get-MpComputerStatus -ErrorAction Stop
-          if (!$status.AntivirusEnabled -or $status.DefenderSignaturesOutOfDate) {
-            throw "Microsoft Defender is unavailable or out of date."
-          }
-          Write-Host "Defender signatures $($status.AntivirusSignatureVersion)"
+        run: ./scripts/prepare-defender.ps1
 
       - name: Package and scan Windows binary
         if: runner.os == 'Windows'
@@ -152,6 +146,7 @@ jobs:
   desktop:
     name: Landscape Desktop (${{ matrix.platform }})
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -201,7 +196,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Update-MpSignature -ErrorAction Stop
+          ./scripts/prepare-defender.ps1
           $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
           $zip = (Resolve-Path downloads/Landscape-Windows.zip).Path
           & $scanner -Scan -ScanType 3 -File $zip -DisableRemediation

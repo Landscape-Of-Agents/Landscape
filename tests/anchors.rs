@@ -407,7 +407,11 @@ fn bindings_follow_identity_not_names() {
         "policy.sla.minutes"
     );
     assert!(
-        !field.to_string().contains("240"),
+        // A request ID, digest or timestamp can contain those digits by chance.
+        !field
+            .to_string()
+            .split(|ch: char| !ch.is_ascii_alphanumeric())
+            .any(|token| token == "240"),
         "literal values are withheld: {field}"
     );
 

@@ -29,8 +29,10 @@ async function run() {
     assert.ok(bullets.length>0 && bullets.length<=6 && bullets.every(text=>text.trim().split(/\s+/).length<=8));
     await browser.click("#start-options");
     const links = await browser.eval("[...document.querySelectorAll('#start-sheet a')].map(a=>a.href)");
-    assert.equal(links.length, 2);
+    assert.equal(links.length, 3);
     assert.match(links[0], /marketplace.visualstudio.com/);
+    assert.match(links[2], /releases\/latest/);
+    assert.equal(await browser.eval("document.querySelectorAll('[data-cli-asset]').length"),4);
     assert.match(links[1], /actions.*artifacts/);
     assert.equal(await browser.eval("document.querySelectorAll('[data-preview=desktop] a[href*=artifacts]').length"),4);
     await browser.eval("document.querySelector('#start-sheet').close()");

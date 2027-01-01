@@ -4,4 +4,8 @@ target/
 .claude/
 
 desktop/__pycache__/
+desktop/node_modules/
+desktop/dist/
+desktop/bundle/
 desktop/google-client.json
+/downloads/

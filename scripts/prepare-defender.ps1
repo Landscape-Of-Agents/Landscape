@@ -9,7 +9,12 @@ if ($service.Status -ne 'Running') {
     Set-Service WinDefend -StartupType Automatic
     Start-Service WinDefend
 }
-Set-MpPreference -DisableArchiveScanning $false
+try {
+    Set-MpPreference -DisableArchiveScanning $false
+} catch {
+    Write-Warning "Could not change Defender archive scanning preferences: $($_.Exception.Message)"
+    Write-Warning 'The release scan will still run; publication requires Defender to report active, current signatures and a successful file scan.'
+}
 foreach ($excluded in (Get-MpPreference).ExclusionPath) {
     if ($excluded -in @('C:\', 'D:\')) { Remove-MpPreference -ExclusionPath $excluded }
 }

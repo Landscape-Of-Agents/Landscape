@@ -20,6 +20,10 @@
 
 ---
 
+## Code signing policy
+
+The SignPath Foundation application is pending, and the current Windows installer is unsigned. If approved, the planned policy is: “Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).” Authors and committers, reviewers, and signing approver: [@VishuKalier2003](https://github.com/VishuKalier2003). See the [full code signing and privacy policy](https://agentslandscape.cloud/code-signing.html).
+
 ## Why Crane exists
 
 AI agents now read, write, and run code faster than anyone can review it. They are capable, but

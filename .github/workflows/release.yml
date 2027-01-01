@@ -24,8 +24,65 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  preflight:
+    name: Validate release configuration
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Google Desktop OAuth client
+        if: ${{ !inputs.build_only }}
+        env:
+          GOOGLE_CLIENT: ${{ secrets.LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON }}
+        run: |
+          node <<'NODE'
+          let client;
+          try {
+            client = JSON.parse(process.env.GOOGLE_CLIENT || "").installed;
+          } catch {
+            console.error("Missing or invalid LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON.");
+            process.exit(1);
+          }
+          if (!client?.client_id || !client?.client_secret) {
+            console.error("Google OAuth JSON must include installed.client_id and installed.client_secret.");
+            process.exit(1);
+          }
+          console.log("Google Desktop OAuth client is configured.");
+          NODE
+      - name: Validate SignPath configuration
+        if: ${{ !inputs.build_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        env:
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          SIGNPATH_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          node <<'NODE'
+          const required = [
+            "SIGNPATH_ORGANIZATION_ID",
+            "SIGNPATH_PROJECT_SLUG",
+            "SIGNPATH_SIGNING_POLICY_SLUG",
+            "SIGNPATH_ARTIFACT_CONFIGURATION_SLUG",
+            "SIGNPATH_API_TOKEN"
+          ];
+          const missing = required.filter((name) => !process.env[name]);
+          if (missing.length) {
+            console.error("Incomplete SignPath setup; configure all required repository variables and the API-token secret.");
+            process.exit(1);
+          }
+          console.log("SignPath signing is configured.");
+          NODE
+      - name: Note unsigned Windows installer
+        if: ${{ !inputs.build_only && vars.SIGNPATH_ORGANIZATION_ID == '' }}
+        run: echo "::notice::SignPath is not configured; this release's Windows installer will be unsigned."
+
   build:
     name: Build ${{ matrix.target }}
+    needs: preflight
     permissions:
       contents: read
     runs-on: ${{ matrix.os }}
@@ -149,6 +206,7 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     permissions:
+      actions: read
       contents: read
     strategy:
       fail-fast: false
@@ -167,58 +225,101 @@ jobs:
         with:
           name: crane-${{ matrix.target }}
           path: bundle
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.13'
-      - run: python -m pip install -r desktop/requirements.txt
+          node-version: 22
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
       - name: Test desktop accounts and history
-        run: python -m unittest discover -s desktop
-      - name: Locate the Windows installer compiler
+        working-directory: desktop
+        run: npm test
+      - name: Extract Windows Crane binary
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-          if (!$compiler) {
-            $path = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
-            if (!(Test-Path $path)) {
-              choco install innosetup --version=6.4.3 --yes --no-progress
-              if ($LASTEXITCODE) { throw "Installer compiler setup failed." }
-            }
-          } else { $path = $compiler.Source }
-          "ISCC=$path" >> $env:GITHUB_ENV
-      - name: Build native desktop package
+          New-Item -ItemType Directory -Force desktop/bundle | Out-Null
+          $archive = Get-ChildItem bundle/crane-*.zip | Select-Object -First 1
+          if (!$archive) { throw "The matching Windows Crane archive is missing." }
+          $expanded = Join-Path $env:RUNNER_TEMP 'crane-package'
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath $expanded -Force
+          $binary = Get-ChildItem -LiteralPath $expanded -Filter crane.exe -Recurse | Select-Object -First 1
+          if (!$binary) { throw "The Windows Crane executable is missing from the release archive." }
+          Copy-Item -LiteralPath $binary.FullName -Destination desktop/bundle/crane.exe
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          Set-Content -NoNewline -Path desktop/bundle/crane-version.txt -Value $version
+      - name: Extract Unix Crane binary
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p desktop/bundle
+          tar xf bundle/crane-*.tar.gz -C "$RUNNER_TEMP"
+          binary="$(find "$RUNNER_TEMP" -path '*/crane-*/crane' -type f -print -quit)"
+          test -n "$binary"
+          cp "$binary" desktop/bundle/crane
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          printf '%s' "$version" > desktop/bundle/crane-version.txt
+      - name: Package the Electron desktop app
         shell: bash
         env:
           BUILD_ONLY: ${{ inputs.build_only }}
           GOOGLE_CLIENT: ${{ secrets.LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON }}
         run: |
           set -euo pipefail
-          cd bundle
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            python -m zipfile -e crane-*.zip .
-            binary=(crane-*/crane.exe)
-          else
-            tar xf crane-*.tar.gz
-            binary=(crane-*/crane)
-          fi
           if [[ -z "$GOOGLE_CLIENT" && "$BUILD_ONLY" != "true" ]]; then
             echo "::error::Configure LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON before publishing Landscape Desktop."
             exit 1
           fi
           if [[ -n "$GOOGLE_CLIENT" ]]; then
-            printf '%s' "$GOOGLE_CLIENT" > google-client.json
-            export LANDSCAPE_GOOGLE_CLIENT_FILE="google-client.json"
+            printf '%s' "$GOOGLE_CLIENT" > desktop/google-client.json
           fi
-          python ../desktop/build.py "${binary[0]}" ../downloads
+          npm --prefix desktop run package
+      - name: Smoke test Electron on Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm --prefix desktop run smoke-test
+      - name: Smoke test Electron on Windows and macOS
+        if: runner.os != 'Linux'
+        run: npm --prefix desktop run smoke-test
+      - name: Upload unsigned Windows installer for signing
+        if: ${{ runner.os == 'Windows' && !inputs.build_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        id: upload-unsigned-installer
+        uses: actions/upload-artifact@v7
+        with:
+          path: downloads/Landscape-Windows-Setup.exe
+          archive: false
+      - name: Sign Windows installer with SignPath
+        if: ${{ runner.os == 'Windows' && !inputs.build_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-installer
+          skip-decompress: true
+      - name: Replace installer with SignPath-signed file
+        if: ${{ runner.os == 'Windows' && !inputs.build_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        shell: pwsh
+        run: |
+          $signedFiles = @(Get-ChildItem -LiteralPath signed-installer -File)
+          if ($signedFiles.Count -ne 1 -or $signedFiles[0].Extension -ne '.exe') {
+            throw "SignPath did not return exactly one signed executable."
+          }
+          Copy-Item -LiteralPath $signedFiles[0].FullName -Destination downloads/Landscape-Windows-Setup.exe -Force
       - name: Scan Windows desktop package
         if: runner.os == 'Windows'
         shell: powershell
         run: |
           ./scripts/prepare-defender.ps1
           $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
-          $zip = (Resolve-Path downloads/Landscape-Windows-Setup.exe).Path
-          & $scanner -Scan -ScanType 3 -File $zip -DisableRemediation
-          if ($LASTEXITCODE -ne 0) { throw "Desktop package scan failed." }
+          $installer = (Resolve-Path downloads/Landscape-Windows-Setup.exe).Path
+          & $scanner -Scan -ScanType 3 -File $installer -DisableRemediation
+          if ($LASTEXITCODE -ne 0) { throw "Desktop installer scan failed." }
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.platform }}

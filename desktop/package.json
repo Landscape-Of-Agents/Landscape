@@ -1,0 +1,27 @@
+{
+  "name": "landscape-desktop",
+  "productName": "Landscape",
+  "version": "0.1.0",
+  "private": true,
+  "author": "Landscape of Agents",
+  "description": "Landscape Desktop task workspace",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke-test": "node smoke-test.js",
+    "test": "node --test test/*.test.js",
+    "package": "electron-builder --config electron-builder.config.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "extract-zip": "2.0.1",
+    "tar": "8.2.4"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  }
+}

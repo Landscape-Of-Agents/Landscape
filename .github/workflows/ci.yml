@@ -1,21 +1,23 @@
 # Continuous integration for every push and pull request. Each job is one check with one meaning,
 # named so a red check says what broke without opening its log. There are two kinds:
 #
-# Testing checks: always run, whatever changed.
+# Testing checks: the shared checks always run; the desktop package check runs on desktop/build
+# changes and main/manual runs.
 #   Testing: Rust formatting         the code is laid out the way rustfmt lays it out
 #   Testing: Clippy lint (CLI)       the CLI compiles with the locked dependencies; Clippy finds nothing
 #   Testing: Clippy lint (DataSea)   the same with the hosted service compiled in (--features server)
 #   Testing: Rust unit tests         the unit tests inside the binary, and every integration test
 #                                    target belongs to exactly one feature check below
 #   Testing: Release binary build    the optimized binary builds; the smoke test and demos use it
+#   Testing: Linux desktop package   the Electron app and Debian installer package successfully
 #   Testing: Release smoke test      the built binary connects, protects code, and fails broken policy
 #   Testing: Extension package build the VS Code extension compiles and packages into a .vsix
 #
 # Feature checks: one per feature, each running that feature's integration tests (and its demo).
-# Path filters decide which run: a feature check runs when its own code, tests, fixtures or
-# scripts change, or when shared core code changes (see the 'core' filter). Pushes to main and
-# manual runs always run every feature check. A feature check that did not need to run shows as
-# skipped, which counts as passing.
+# Path filters decide which feature and desktop package checks run. A feature check runs when its
+# own code, tests, fixtures or scripts change, or when shared core code changes (see the 'core'
+# filter). Pushes to main and manual runs always run every feature check. A check that did not need
+# to run shows as skipped, which counts as passing.
 #   Feature: Policy and scope        compiling policy, scope, zones, selections, families, teams,
 #                                    discovery, and evolution
 #   Feature: Agent hooks and capture the agent hooks, capture, capabilities, invocation, the lab,
@@ -87,6 +89,7 @@ jobs:
       impact: ${{ steps.filter.outputs.impact }}
       datasea: ${{ steps.filter.outputs.datasea }}
       extension: ${{ steps.filter.outputs.extension }}
+      desktop: ${{ steps.filter.outputs.desktop }}
     steps:
       - uses: actions/checkout@v4
       # main and manual runs test every feature, so main is always fully checked
@@ -242,6 +245,11 @@ jobs:
               - tests/fixtures/**
             extension:
               - extensions/foxx/**
+            desktop:
+              - desktop/**
+              - Cargo.toml
+              - .github/workflows/ci.yml
+              - .github/workflows/release.yml
 
   # ------------------------------------------------------------------ testing checks (always run)
 
@@ -348,6 +356,36 @@ jobs:
           path: target/release/crane
           retention-days: 1
           if-no-files-found: error
+
+  desktop_package:
+    name: "Testing: Linux desktop package"
+    needs: [changes, build]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: crane-ci
+          path: desktop/bundle
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Electron dependencies
+        run: npm ci --prefix desktop --no-audit --no-fund
+      - name: Test desktop accounts and integrations
+        run: npm test --prefix desktop
+      - name: Prepare the bundled Crane CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x desktop/bundle/crane
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          printf '%s' "$version" > desktop/bundle/crane-version.txt
+      - name: Build the Linux Debian installer
+        run: npm --prefix desktop run package
+      - name: Smoke test Electron sign-in and workspace
+        run: xvfb-run -a npm --prefix desktop run smoke-test
 
   smoke:
     name: "Testing: Release smoke test"
@@ -733,7 +771,7 @@ jobs:
   result:
     name: CI result summary
     if: ${{ !cancelled() }}
-    needs: [changes, format, lint, lint_server, unit, build, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, contracts, protection, impact, datasea, extension]
+    needs: [changes, format, lint, lint_server, unit, build, desktop_package, smoke, extension_package, policy, hooks, cli, anchors, network, bricks, flows, contracts, protection, impact, datasea, extension]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -747,6 +785,7 @@ jobs:
           FORMAT: ${{ needs.format.result }}
           LINT: ${{ needs.lint.result }} ${{ needs.lint_server.result }}
           TESTS: ${{ needs.unit.result }} ${{ needs.policy.result }} ${{ needs.hooks.result }} ${{ needs.cli.result }} ${{ needs.bricks.result }} ${{ needs.flows.result }} ${{ needs.datasea.result }}
+          DESKTOP: ${{ needs.desktop_package.result }}
           SMOKE: ${{ needs.build.result }} ${{ needs.smoke.result }} ${{ needs.anchors.result }} ${{ needs.network.result }} ${{ needs.contracts.result }} ${{ needs.protection.result }} ${{ needs.impact.result }}
           EXTENSION: ${{ needs.extension.result }} ${{ needs.extension_package.result }}
         run: |
@@ -766,11 +805,12 @@ jobs:
           elif failed "$FORMAT"; then core=FORMAT
           elif failed "$LINT"; then core=LINT
           elif failed "$TESTS"; then core=TESTS
+          elif failed "$DESKTOP"; then core=DESKTOP_PACKAGE
           elif failed "$SMOKE"; then core=SMOKE_TEST
           fi
           extension=NA
           if failed "$EXTENSION"; then extension=EXTENSION; fi
           event CORE "$core" "CI checks"
           event EXTENSION "$extension" "Extension checks"
-          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | build, smoke, anchors, network, contracts, protection, impact: $SMOKE | extension: $EXTENSION"
+          echo "changes: $CHANGES | format: $FORMAT | lint: $LINT | tests: $TESTS | desktop package: $DESKTOP | build, smoke, anchors, network, contracts, protection, impact: $SMOKE | extension: $EXTENSION"
           [ "$core" = NA ] && [ "$extension" = NA ]

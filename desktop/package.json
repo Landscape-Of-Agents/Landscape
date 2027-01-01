@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "private": true,
   "author": "Landscape of Agents",
+  "homepage": "https://agentslandscape.cloud",
   "description": "Landscape Desktop task workspace",
   "main": "main.js",
   "scripts": {

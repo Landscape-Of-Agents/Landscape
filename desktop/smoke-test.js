@@ -5,7 +5,10 @@ const path = require("node:path");
 
 const dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "landscape-electron-smoke-"));
 const executable = require("electron");
-const child = spawn(executable, [__dirname, "--smoke-test"], {
+// GitHub's headless Linux runner cannot use Electron's setuid sandbox helper.
+const args = process.platform === "linux" ? ["--no-sandbox"] : [];
+args.push(__dirname, "--smoke-test");
+const child = spawn(executable, args, {
   env: { ...process.env, LANDSCAPE_SMOKE_TEST_DATA_DIR: dataDirectory },
   stdio: "inherit",
   windowsHide: true

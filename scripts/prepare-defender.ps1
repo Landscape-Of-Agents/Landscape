@@ -15,7 +15,20 @@ try {
     Write-Warning "Could not change Defender archive scanning preferences: $($_.Exception.Message)"
     Write-Warning 'The release scan will still run; publication requires Defender to report active, current signatures and a successful file scan.'
 }
-foreach ($excluded in (Get-MpPreference).ExclusionPath) {
+$preferences = $null
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+    try {
+        $preferences = Get-MpPreference
+        break
+    } catch {
+        if ($attempt -eq 3) {
+            throw "Could not read Defender preferences after $attempt attempts: $($_.Exception.Message)"
+        }
+        Write-Warning "Defender preference provider is not ready (attempt $attempt); retrying in 10 seconds."
+        Start-Sleep -Seconds 10
+    }
+}
+foreach ($excluded in $preferences.ExclusionPath) {
     if ($excluded -in @('C:\', 'D:\')) { Remove-MpPreference -ExclusionPath $excluded }
 }
 # On fresh runner VMs the Defender WMI provider can take a few seconds to initialize.

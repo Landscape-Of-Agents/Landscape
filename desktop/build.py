@@ -6,10 +6,8 @@ import platform
 import shutil
 import subprocess
 import sys
-import tarfile
 import tomllib
 import tempfile
-import zipfile
 
 
 def build(crane, output):
@@ -42,19 +40,32 @@ def build(crane, output):
         if system == "Linux" and not os.environ.get("DISPLAY"):
             smoke = ["xvfb-run", "-a", *smoke]
         subprocess.run(smoke, check=True, timeout=45)
+        version = version_file.read_text()
         if system == "Darwin":
             folder = folder.with_suffix(".app")
             arch = "apple-silicon" if platform.machine() == "arm64" else "intel"
-            subprocess.run(["ditto", "-c", "-k", "--keepParent", str(folder),
-                            str(output / f"Landscape-macOS-{arch}.zip")], check=True)
+            subprocess.run(["pkgbuild", "--component", str(folder), "--install-location", "/Applications",
+                            "--identifier", "cloud.agentslandscape.desktop", "--version", version,
+                            str(output / f"Landscape-macOS-{arch}.pkg")], check=True)
         elif system == "Windows":
-            with zipfile.ZipFile(output / "Landscape-Windows.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-                for file in folder.rglob("*"):
-                    if file.is_file():
-                        archive.write(file, file.relative_to(folder.parent))
+            compiler = os.environ.get("ISCC") or shutil.which("iscc") or str(
+                Path(os.environ["ProgramFiles(x86)"]) / "Inno Setup 6/ISCC.exe")
+            subprocess.run([compiler, f"/DAppVersion={version}", f"/DSourceDir={folder}",
+                            f"/O{output}", str(here / "windows.iss")], check=True)
         else:
-            with tarfile.open(output / "Landscape-Linux.tar.gz", "w:gz") as archive:
-                archive.add(folder, arcname=name)
+            package = work / "deb"
+            shutil.copytree(folder, package / "opt/landscape", symlinks=True)
+            applications = package / "usr/share/applications"
+            applications.mkdir(parents=True)
+            (applications / "landscape.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=Landscape Desktop\n"
+                "Exec=/opt/landscape/Landscape\nIcon=/opt/landscape/_internal/logo.png\nCategories=Development;\n")
+            control = package / "DEBIAN/control"
+            control.parent.mkdir()
+            control.write_text(f"Package: landscape-desktop\nVersion: {version}\nArchitecture: amd64\n"
+                               "Maintainer: Landscape of Agents\nDescription: Landscape desktop task workspace\n")
+            subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(package),
+                            str(output / "Landscape-Linux.deb")], check=True)
 
 
 if __name__ == "__main__":

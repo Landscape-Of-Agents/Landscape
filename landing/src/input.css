@@ -637,10 +637,15 @@ body:not([data-station="home"]) .hint { opacity: 0; pointer-events: none }
 #start-sheet { position:fixed; margin:auto auto 16px; width:min(880px,94vw); padding:22px; background:#121215dc; color:white }
 #start-sheet::backdrop { background:#0009; backdrop-filter:blur(5px) }
 #start-sheet header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px }
-#start-sheet ul { display:grid; grid-template-columns:repeat(3,1fr); gap:9px }
-#start-sheet a { display:grid; gap:2px; border:1px solid #ffffff25; border-radius:13px; padding:16px; background:#ffffff08 }
+#start-sheet ul { display:grid; grid-auto-rows:1fr; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px }
+#start-sheet ul a { display:grid; height:100%; align-content:center; grid-template-columns:1fr auto; gap:2px; border:1px solid #ffffff25; border-radius:13px; padding:16px; background:#ffffff08 }
 #start-sheet a:hover { background:#ffffff18 }
-#start-sheet a::after { content:"↗"; grid-area:1/2; justify-self:end }
+#start-sheet ul a::after { content:"↗"; grid-area:1/2; justify-self:end }
+#start-sheet .desktop-platforms { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin-top:18px }
+#start-sheet .desktop-platforms h3 { grid-column:1/-1; font-size:14px }
+#start-sheet .desktop-platforms a { display:grid; place-items:center; min-height:44px; padding:8px; border:1px solid #ffffff35; border-radius:9px; font-size:14px; text-align:center }
+#start-sheet .desktop-platforms a[aria-current="true"] { border-color:#ffa873; color:#ffa873 }
+#start-sheet { max-height:90dvh; overflow:auto }
 #start-sheet span { font-size:13px; color:#c4c4cb; grid-column:1/-1 }
 @media (prefers-reduced-motion:no-preference) {
   #start-sheet[open] { animation:sheet-in .35s ease-out }

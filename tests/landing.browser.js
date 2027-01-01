@@ -28,7 +28,11 @@ async function run() {
     const bullets = await browser.eval("[...document.querySelectorAll('#arrival li')].map(item=>item.textContent)");
     assert.ok(bullets.length>0 && bullets.length<=6 && bullets.every(text=>text.trim().split(/\s+/).length<=8));
     await browser.click("#start-options");
-    const links = await browser.eval("[...document.querySelectorAll('#start-sheet a')].map(a=>a.href)");
+    const links = await browser.eval("[...document.querySelectorAll('#start-sheet [data-product]')].map(a=>a.href)");
+    assert.deepEqual(await browser.eval("[...document.querySelectorAll('.desktop-platforms a')].map(a=>a.href.split('/').pop())"),
+      ["Landscape-Windows-Setup.exe","Landscape-macOS-apple-silicon.pkg","Landscape-macOS-intel.pkg","Landscape-Linux.deb"]);
+    const sizes = await browser.eval("[...document.querySelectorAll('#start-sheet [data-product]')].map(a=>[a.offsetWidth,a.offsetHeight])");
+    assert.deepEqual(sizes[0], sizes[1]);
     assert.equal(links.length, 2);
     assert.match(links[0], /releases\/latest\/download\/Landscape-|#get$/);
     assert.equal(links[1], "vscode:extension/agentscript.foxx");

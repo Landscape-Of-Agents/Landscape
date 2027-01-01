@@ -36,7 +36,7 @@ def google_login(client_file=None):
     path = Path(client_file or os.environ.get("LANDSCAPE_GOOGLE_CLIENT_FILE",
                 Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "google-client.json"))
     if not path.is_file():
-        raise ValueError("Google sign-in needs a Google Desktop OAuth client. Set LANDSCAPE_GOOGLE_CLIENT_FILE to its JSON file or use a local account.")
+        raise ValueError("Google sign-in is not configured in this build. Configure a Google Desktop OAuth client with LANDSCAPE_GOOGLE_CLIENT_FILE, or create a local account.")
     config = json.loads(path.read_text(encoding="utf-8-sig"))["installed"]
     flow = InstalledAppFlow.from_client_config({"installed": {
         "client_id": config["client_id"], "client_secret": config["client_secret"],
@@ -44,7 +44,8 @@ def google_login(client_file=None):
         "token_uri": "https://oauth2.googleapis.com/token"}},
         scopes=["openid", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"],
         autogenerate_code_verifier=True)
-    flow.run_local_server(host="127.0.0.1", port=0, timeout_seconds=120, authorization_prompt_message=None)
+    flow.run_local_server(host="127.0.0.1", port=0, timeout_seconds=120,
+                          authorization_prompt_message=None, open_browser=True)
     response = flow.authorized_session().get("https://openidconnect.googleapis.com/v1/userinfo", timeout=20)
     response.raise_for_status()
     info = response.json()

@@ -131,17 +131,18 @@ async function configureDesktopDownload() {
       return;
     }
     const arm = /arm/i.test(arch);
-    name = arm ? "Landscape-macOS-apple-silicon.zip" : "Landscape-macOS-intel.zip";
+    name = arm ? "Landscape-macOS-apple-silicon.pkg" : "Landscape-macOS-intel.pkg";
     label = arm ? "macOS ? Apple silicon" : "macOS ? Intel";
   } else if (/Win/i.test(platform)) {
-    name = "Landscape-Windows.zip";
+    name = "Landscape-Windows-Setup.exe";
     label = "Windows x64";
   } else if (/Linux/i.test(platform) && !/arm|aarch/i.test(arch + platform)) {
-    name = "Landscape-Linux.tar.gz";
+    name = "Landscape-Linux.deb";
     label = "Linux x64";
   } else return;
   link.href = RELEASES + "/latest/download/" + name;
   link.querySelector("span").textContent = label;
+  document.querySelector(`.desktop-platforms a[href$="/${name}"]`)?.setAttribute("aria-current", "true");
 }
 configureDesktopDownload();
 

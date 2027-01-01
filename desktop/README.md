@@ -1,19 +1,19 @@
 ﻿# Landscape Desktop
 
-[Download the latest release](https://github.com/Landscape-Of-Agents/Landscape/releases/latest). Choose the archive for your computer.
+[Download the latest release](https://github.com/Landscape-Of-Agents/Landscape/releases/latest). Choose the installer for your computer.
 
-| Platform | Download | Open after extracting the entire archive |
+| Platform | Download | Installation |
 | --- | --- | --- |
-| Windows x64 | Landscape-Windows.zip | Landscape.exe |
-| macOS Apple silicon | Landscape-macOS-apple-silicon.zip | Landscape.app |
-| macOS Intel | Landscape-macOS-intel.zip | Landscape.app |
-| Linux x64 | Landscape-Linux.tar.gz | ./Landscape/Landscape |
+| Windows x64 | Landscape-Windows-Setup.exe | Run the setup wizard |
+| macOS Apple silicon | Landscape-macOS-apple-silicon.pkg | Open the package installer |
+| macOS Intel | Landscape-macOS-intel.pkg | Open the package installer |
+| Linux x64 | Landscape-Linux.deb | Open with your Debian or Ubuntu package installer |
 
 On first launch the app installs its bundled Crane CLI in the user's Landscape data directory. It adds the bin directory to the user's PATH and sets CRANE_HOME to the existing trust directory or the standard ~/.crane-trust location. Open a new terminal to pick up the settings. At startup the app checks the official GitHub release and installs a newer stable CLI after verifying the archive's SHA-256 digest. The bundled CLI works offline. Profile shows the installed version and update status.
 
 ## Accounts and task history
 
-Create a local name/password account or choose **Continue with Google**. Google opens the system browser. The release builder can supply a Google OAuth **Desktop app** client with the repository secret LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON. For a build without a bundled client, select a Desktop client JSON when prompted or set LANDSCAPE_GOOGLE_CLIENT_FILE to its path.
+Create a local account with a password of at least 12 characters, or choose **Continue with Google**. Google sign-in opens the system browser when the release includes a Google OAuth **Desktop app** client. Configure the repository secret LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON for release builds, or set LANDSCAPE_GOOGLE_CLIENT_FILE to a Desktop client JSON file before launching a development build. If no client is configured, the app explains how to continue with a local account or configure Google sign-in; it does not open a file picker.
 
 Create a task, select a provider and model, and send a message with the button or Ctrl+Enter. The model field accepts an ID available to your provider account. Recent tasks reopen with their transcript, model, timestamps, and delivery errors. Profile lets you change your display name, model instructions, and light or dark theme.
 
@@ -27,7 +27,7 @@ Messaging connections use a Slack incoming webhook, a Microsoft Teams Workflow w
 
 ## Build and verify
 
-Use Python 3.13 with Tk on each target OS. Build Crane from the same source checkout. On Linux a headless build needs Xvfb and xauth for the packaged UI smoke test.
+Use Python 3.13 with Tk on each target OS. Build Crane from the same source checkout. Packaging requires Inno Setup on Windows (set ISCC to its compiler path), pkgbuild on macOS, or dpkg-deb on Linux. On Linux a headless build needs Xvfb and xauth for the packaged UI smoke test.
 
 ```sh
 cargo build --release --locked

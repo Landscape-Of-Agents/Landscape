@@ -173,6 +173,19 @@ jobs:
       - run: python -m pip install -r desktop/requirements.txt
       - name: Test desktop accounts and history
         run: python -m unittest discover -s desktop
+      - name: Locate the Windows installer compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if (!$compiler) {
+            $path = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+            if (!(Test-Path $path)) {
+              choco install innosetup --version=6.4.3 --yes --no-progress
+              if ($LASTEXITCODE) { throw "Installer compiler setup failed." }
+            }
+          } else { $path = $compiler.Source }
+          "ISCC=$path" >> $env:GITHUB_ENV
       - name: Build native desktop package
         shell: bash
         env:
@@ -198,7 +211,7 @@ jobs:
         run: |
           ./scripts/prepare-defender.ps1
           $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
-          $zip = (Resolve-Path downloads/Landscape-Windows.zip).Path
+          $zip = (Resolve-Path downloads/Landscape-Windows-Setup.exe).Path
           & $scanner -Scan -ScanType 3 -File $zip -DisableRemediation
           if ($LASTEXITCODE -ne 0) { throw "Desktop package scan failed." }
       - uses: actions/upload-artifact@v7

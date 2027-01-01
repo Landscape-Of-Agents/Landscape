@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from connections import chat, share, validate
+from connections import chat, google_login, share, validate
 from runtime import configure_unix
 from store import Store
 from updates import install_version
@@ -50,6 +50,25 @@ class DesktopTests(unittest.TestCase):
                 configure_unix(Path(folder, "my bin"), str(Path(folder, ".crane-trust")))
             self.assertEqual(profile.read_text().count("# Landscape Desktop"), 1)
             self.assertTrue(profile.read_text().startswith("export EXISTING=1\n"))
+
+    def test_google_sign_in_reports_missing_client_without_opening_a_picker(self):
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {"LANDSCAPE_GOOGLE_CLIENT_FILE": ""}):
+            with self.assertRaisesRegex(ValueError, "Google sign-in is not configured"):
+                google_login(Path(folder) / "missing-client.json")
+
+    @patch("connections.InstalledAppFlow.from_client_config")
+    def test_google_sign_in_opens_the_system_browser(self, from_client_config):
+        with TemporaryDirectory() as folder:
+            client = Path(folder) / "client.json"
+            client.write_text('{"installed":{"client_id":"test","client_secret":"test"}}')
+            flow = from_client_config.return_value
+            response = flow.authorized_session.return_value.get.return_value
+            response.json.return_value = {"sub": "123", "email": "test@example.com", "email_verified": True}
+            info = google_login(client)
+        from_client_config.assert_called_once()
+        flow.run_local_server.assert_called_once_with(host="127.0.0.1", port=0, timeout_seconds=120,
+                                                     authorization_prompt_message=None, open_browser=True)
+        self.assertEqual(info["sub"], "123")
 
     @patch("connections.post")
     @patch("connections.credentials", return_value=["secret"])

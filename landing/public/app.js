@@ -144,6 +144,19 @@ async function loadReleases() {
   }
   if (!releases?.length) return;
   const published = releases.filter((release) => !release.draft);
+  const stable = published.filter(release => !release.prerelease);
+  for (const link of $$("[data-desktop-asset], [data-cli-asset]")) {
+    for (const release of stable) {
+      const version = release.tag_name.replace(/^v/, "");
+      if (version === "0.6.3" && link.dataset.cliAsset === "windows.zip") continue;
+      const name = link.dataset.desktopAsset || `crane-${version}-${link.dataset.cliAsset}`;
+      const asset = release.assets.find(item => item.name === name);
+      if (asset) {
+        link.href = asset.browser_download_url;
+        break;
+      }
+    }
+  }
   setStat("releases", published.length);
   setStat("downloads", published.reduce((sum, release) => sum + release.assets.filter((asset) => !asset.name.endsWith(".sha256") && asset.name !== "checksums.txt").reduce((total, asset) => total + asset.download_count, 0), 0));
 

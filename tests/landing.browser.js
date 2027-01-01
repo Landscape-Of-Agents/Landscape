@@ -27,19 +27,12 @@ async function run() {
     assert.ok(await browser.eval("getComputedStyle(document.querySelector('#main')).visibility === 'hidden'"));
     const bullets = await browser.eval("[...document.querySelectorAll('#arrival li')].map(item=>item.textContent)");
     assert.ok(bullets.length>0 && bullets.length<=6 && bullets.every(text=>text.trim().split(/\s+/).length<=8));
-    await browser.eval("document.querySelector('#tab-windows').click()");
-    await browser.until("document.querySelector('#download-status').textContent.includes('Cloxer')", "Windows warning");
-    assert.ok(await browser.eval("document.querySelector('#installation').hidden && !document.querySelector('#install-code').textContent"));
     await browser.click("#start-options");
-    await browser.until("document.querySelector('#start-sheet').open","start menu");
     const links = await browser.eval("[...document.querySelectorAll('#start-sheet a')].map(a=>a.href)");
+    assert.equal(links.length, 2);
     assert.match(links[0], /marketplace.visualstudio.com/);
-    assert.equal(links[1], "");
-    assert.match(links[2], /releases\/latest/);
-    await browser.eval("document.querySelector('#start-sheet').close()");
-    await browser.eval("document.querySelector('#tab-linux').click()");
-    await browser.click("#start-options");
-    assert.match(await browser.eval("document.querySelector('[data-product=cli]').href"), /releases/);
+    assert.match(links[1], /actions.*artifacts/);
+    assert.equal(await browser.eval("document.querySelectorAll('[data-preview=desktop] a[href*=artifacts]').length"),4);
     await browser.eval("document.querySelector('#start-sheet').close()");
     assert.deepEqual(await browser.eval("[...document.querySelectorAll('#links a')].map(a=>[a.textContent,a.hash])"),
       [["Why Us?","#home"],["How it Works","#why"],["Install","#get"]]);
@@ -67,14 +60,12 @@ async function run() {
     await browser.click('#links a[href="#get"]');
     await browser.until("document.querySelector('#screen [data-key=hooks]')?.getAttribute('opacity')==='1'", "install previews");
     const preview = await browser.eval("document.querySelector('#screen [data-key=install]').textContent");
-    for (const text of ["Visual Studio Code","Landscape Desktop","Crane CLI"]) assert.ok(preview.includes(text), text);
-    for (const [id, text] of [["vscode","Choose autonomy"],["desktop","Recent tasks"],["workspace","Install hooks"]]) {
+    for (const text of ["Visual Studio Code","Landscape Desktop","Task composer"]) assert.ok(preview.includes(text), text);
+    for (const [id, text] of [["vscode","Choose autonomy"],["desktop","Recent tasks"]]) {
       await browser.click('[data-preview="'+id+'"] summary');
       await browser.until("document.querySelector('#screen').textContent.includes("+JSON.stringify(text)+")", id);
       assert.equal(await browser.eval("document.querySelector('#get [data-preview][open]').dataset.preview"),id);
     }
-    await browser.click('#get [data-action="init"]');
-    await browser.until("document.querySelector('#screen').textContent.includes('crane workspace init')","CLI preview follows workspace picker");
     await browser.click('#links a[href="#home"]');
     await browser.until("!!"+ready,"plaza from Install");
     const ids = await browser.eval("[...document.querySelectorAll('.tower-links a')].map(a=>a.hash.slice(1))");

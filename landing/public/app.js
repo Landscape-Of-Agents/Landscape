@@ -113,6 +113,38 @@ async function copy(text, button) {
 }
 for (const button of $$("[data-copy]")) button.addEventListener("click", () => copy(document.getElementById(button.dataset.copy).textContent, button));
 
+// macOS browsers can report MacIntel on either architecture.
+async function configureDesktopDownload() {
+  const link = document.querySelector('[data-product="desktop"]');
+  const hints = navigator.userAgentData;
+  const platform = hints?.platform || navigator.platform || "";
+  if (/Android|iPhone|iPad/i.test(navigator.userAgent) ||
+      (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)) return;
+  let arch = "";
+  try {
+    arch = (await hints?.getHighEntropyValues?.(["architecture"]))?.architecture || "";
+  } catch { /* Client hints are optional. */ }
+  let name, label;
+  if (/Mac/i.test(platform)) {
+    if (!arch) {
+      link.querySelector("span").textContent = "Choose your Mac processor";
+      return;
+    }
+    const arm = /arm/i.test(arch);
+    name = arm ? "Landscape-macOS-apple-silicon.zip" : "Landscape-macOS-intel.zip";
+    label = arm ? "macOS ? Apple silicon" : "macOS ? Intel";
+  } else if (/Win/i.test(platform)) {
+    name = "Landscape-Windows.zip";
+    label = "Windows x64";
+  } else if (/Linux/i.test(platform) && !/arm|aarch/i.test(arch + platform)) {
+    name = "Landscape-Linux.tar.gz";
+    label = "Linux x64";
+  } else return;
+  link.href = RELEASES + "/latest/download/" + name;
+  link.querySelector("span").textContent = label;
+}
+configureDesktopDownload();
+
 // Only show counters when data is available.
 function setStat(name, value) {
   if (!Number.isSafeInteger(value) || value < 0) return;

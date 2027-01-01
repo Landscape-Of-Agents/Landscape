@@ -113,104 +113,6 @@ async function copy(text, button) {
 }
 for (const button of $$("[data-copy]")) button.addEventListener("click", () => copy(document.getElementById(button.dataset.copy).textContent, button));
 
-// Reuse the same controls for the 3D monitor and the accessible flat page.
-const workspaceButtons = $$(".workspace-picker button");
-const agents = $$("#get [data-agent]");
-function showWorkspace(action,profile) {
-  for (const button of workspaceButtons) button.setAttribute("aria-pressed", String(button.dataset.action === action));
-  for (const button of agents) button.setAttribute("aria-pressed", String(button.dataset.agent === profile));
-  $("#get .agents").hidden = action !== "setup";
-  const suffix = action === "setup" ? " --profile " + profile : action === "rebind" ? " OLD_REMOTE" : "";
-  $("#setup-code").replaceChildren("crane workspace " + action, make("span", {}, suffix));
-  $("#workspace-note").textContent = action === "setup"
-    ? "Connect to origin, verify signed rules and install hooks. Only new repositories get a baseline at HEAD."
-    : WORKSPACE[action];
-  $("#get").dispatchEvent(new Event("workspace-change"));
-}
-for (const button of workspaceButtons) button.addEventListener("click", () => showWorkspace(button.dataset.action, $('#get [data-agent][aria-pressed="true"]').dataset.agent));
-for (const button of agents) button.addEventListener("click", () => showWorkspace("setup",button.dataset.agent));
-showWorkspace("setup","claude");
-
-// ------------------------------------------------------------------ download and install
-// Downloads are named by platform (crane-0.5.10-windows.zip); releases before 0.5.11 used Rust's
-// target names, which the second entry still finds
-const TARGETS = { linux: ["-linux.", "x86_64-unknown-linux-gnu"], macos: ["-macos-apple-silicon.", "aarch64-apple-darwin"], windows: ["-windows.", "x86_64-pc-windows-msvc"] };
-/** A version tag without its leading v. */
-const plain = (tag) => tag.replace(/^v/, "");
-const INSTALL = {
-  linux: (tag) => `curl -LO ${RELEASES}/download/${tag}/crane-${plain(tag)}-linux.tar.gz
-tar -xzf crane-${plain(tag)}-linux.tar.gz
-sudo mv crane-${plain(tag)}-linux/crane /usr/local/bin/
-crane --version`,
-  macos: (tag) => `# Apple silicon. For Intel, choose the macos-intel archive.
-curl -LO ${RELEASES}/download/${tag}/crane-${plain(tag)}-macos-apple-silicon.tar.gz
-tar -xzf crane-${plain(tag)}-macos-apple-silicon.tar.gz
-sudo mv crane-${plain(tag)}-macos-apple-silicon/crane /usr/local/bin/
-crane --version`,
-  windows: (tag, hash) => `& {
-$ErrorActionPreference = "Stop"
-$zip = Join-Path $env:TEMP "crane-$(New-Guid).zip"
-Invoke-WebRequest ${RELEASES}/download/${tag}/crane-${plain(tag)}-windows.zip -OutFile $zip
-if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne "${hash}") { throw "Crane checksum mismatch" }
-Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\\Crane"
-Remove-Item -LiteralPath $zip
-$bin = "$env:LOCALAPPDATA\\Crane\\crane-${plain(tag)}-windows"
-& "$bin\\crane.exe" --version
-if ($LASTEXITCODE -ne 0) { throw "Crane version check failed" }
-$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-[Environment]::SetEnvironmentVariable("Path", "$userPath;$bin", "User")
-$env:Path += ";$bin"
-}`,
-};
-// Checksums are not downloads
-const isChecksum = (name) => name.endsWith(".sha256") || name === "checksums.txt";
-const NAMES = { linux: "Linux", macos: "macOS", windows: "Windows" };
-let latest = null;
-function detect() {
-  const agent = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "";
-  return /win/i.test(agent) ? "windows" : /mac|iphone|ipad/i.test(agent) ? "macos" : "linux";
-}
-let os = detect();
-function formatSize(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB"; }
-function showOs(next) {
-  os = next;
-  for (const tab of $$("#os-tabs [role=tab]")) { const on = tab.dataset.os === os; tab.setAttribute("aria-selected", String(on)); tab.tabIndex = on ? 0 : -1; }
-  const tag = latest ? latest.tag_name : "v0.6.2";
-  $("#installation").setAttribute("aria-labelledby", "tab-" + os);
-  $("#install-caption").textContent = os === "macos" ? "Install on macOS · Apple silicon" : "Install on " + NAMES[os];
-  const asset = latest && latest.assets.find((item) => item.name.startsWith("crane-") && TARGETS[os].some((part) => item.name.includes(part)) && !isChecksum(item.name));
-  const button = $("#download-button");
-  const status = $("#download-status");
-  const hash = asset?.digest?.match(/^sha256:([a-f0-9]{64})$/i)?.[1];
-  const paused = os === "windows" && plain(tag) === "0.6.3";
-  const unavailable = os === "windows" && (paused || !hash || asset.name !== `crane-${plain(tag)}-windows.zip`);
-  status.hidden = !unavailable;
-  $("#installation").hidden = unavailable;
-  $("#install-code").textContent = unavailable ? "" : INSTALL[os](tag, hash);
-  button.setAttribute("aria-disabled", String(unavailable));
-  if (unavailable) {
-    button.removeAttribute("href");
-    $("#download-label").textContent = "Windows download unavailable";
-    status.textContent = paused
-      ? "Microsoft Defender flagged Crane 0.6.3 for Windows as Trojan:Win32/Cloxer. Do not run this version."
-      : "Windows installation requires a release with a published SHA-256 checksum.";
-    return;
-  }
-  button.href = asset ? asset.browser_download_url : RELEASES + "/latest";
-  $("#download-label").textContent = "Download for " + NAMES[os] + (asset ? " · " + formatSize(asset.size) : "");
-}
-$$("#os-tabs [role=tab]").forEach((tab, index, tabs) => {
-  tab.addEventListener("click", () => showOs(tab.dataset.os));
-  tab.addEventListener("keydown", (event) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    const next = tabs[(index + step + tabs.length) % tabs.length];
-    showOs(next.dataset.os);
-    next.focus();
-  });
-});
-showOs(os);
-
 // Only show counters when data is available.
 function setStat(name, value) {
   if (!Number.isSafeInteger(value) || value < 0) return;
@@ -240,19 +142,11 @@ async function loadReleases() {
       releases = cached && cached.releases;
     }
   }
-  if (!releases || !releases.length) { $("#release-meta").textContent = "Showing downloads for Crane v0.6.2. See GitHub for the latest build."; return; }
+  if (!releases?.length) return;
   const published = releases.filter((release) => !release.draft);
   setStat("releases", published.length);
-  setStat("downloads", published.reduce((sum, release) => sum + release.assets.filter((asset) => !isChecksum(asset.name)).reduce((total, asset) => total + asset.download_count, 0), 0));
-  // The newest stable release that carries binaries (a release whose build failed has none)
-  const stable = releases.filter((release) => !release.draft && !release.prerelease);
-  latest = stable.find((release) => /^v?\d+\.\d+\.\d+$/.test(release.tag_name) &&
-    release.assets.some((asset) => /^crane-.*\.(tar\.gz|zip)$/.test(asset.name)));
-  if (!latest) return;
-  const date = latest.published_at ? new Date(latest.published_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
-  $("#release-meta").textContent = "Crane " + latest.tag_name + (date ? " · released " + date : "");
-  $("#release-page").href = latest.html_url;
-  showOs(os);
+  setStat("downloads", published.reduce((sum, release) => sum + release.assets.filter((asset) => !asset.name.endsWith(".sha256") && asset.name !== "checksums.txt").reduce((total, asset) => total + asset.download_count, 0), 0));
+
 }
 /** Count this visit once per browser session and show the total visits. */
 async function loadVisits() {

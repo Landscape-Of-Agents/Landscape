@@ -11,6 +11,8 @@ Flows retired with that change are marked in place.
   every event with all 13 groups.
 - Part 3 says where events appear now that DataSea no longer receives them.
 
+> Landscape Desktop has replaced the DataSea browser interface. The event specification and historical records below are preserved.
+
 > **Status (2026-11-02, DataSea revamp, service schema 14).** DataSea is now a landing page and
 > the organization's sections, with Flows under Engineering
 > ([docs/surfaces/dashboard.md](docs/surfaces/dashboard.md)). Machines still record and upload

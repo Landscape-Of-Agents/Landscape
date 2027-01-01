@@ -15,14 +15,12 @@ use crate::trust::crypto::{hex, random_bytes};
     - status: u16 - HTTP status
     - content_type: &'static str - media type
     - body: Vec<u8> - body
-    - cacheable: bool - may be cached for a day (static assets); otherwise no-store
     - headers: Vec<(String, String)> - extra headers
 */
 pub(crate) struct Reply {
     pub(crate) status: u16,
     content_type: &'static str,
     body: Vec<u8>,
-    cacheable: bool,
     headers: Vec<(String, String)>,
 }
 
@@ -40,7 +38,6 @@ impl Reply {
             status,
             content_type,
             body,
-            cacheable: false,
             headers: Vec::new(),
         }
     }
@@ -85,20 +82,6 @@ impl Reply {
         .with_header("X-Content-Type-Options", "nosniff")
     }
 
-    /** A static image, cacheable for a day
-     * Input
-        - bytes: &[u8] - image
-        - content_type: &'static str - media type
-     * Output
-        - Reply
-    */
-    pub(crate) fn image(bytes: &[u8], content_type: &'static str) -> Self {
-        let mut reply = Self::new(200, content_type, bytes.to_vec())
-            .with_header("X-Content-Type-Options", "nosniff");
-        reply.cacheable = true;
-        reply
-    }
-
     /** A redirect
      * Input
         - location: &str - target
@@ -132,14 +115,9 @@ impl Reply {
 */
 pub(crate) fn send(request: Request, reply: Reply, request_id: &str) {
     let mut response = Response::from_data(reply.body).with_status_code(reply.status);
-    let cache = if reply.cacheable {
-        "public, max-age=86400"
-    } else {
-        "no-store"
-    };
     let common = [
         ("Content-Type".to_string(), reply.content_type.to_string()),
-        ("Cache-Control".to_string(), cache.to_string()),
+        ("Cache-Control".to_string(), "no-store".to_string()),
         ("X-Request-Id".to_string(), request_id.to_string()),
     ];
     for (field, value) in common.into_iter().chain(reply.headers) {

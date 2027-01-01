@@ -22,29 +22,24 @@
 #                                    telemetry, and alerting
 #   Feature: CLI and integrations    CLI basics, repository and integrations, the operator switch
 #   Feature: Semantic anchors        the anchor tests and the anchors walkthrough (MER-184)
-#   Feature: Agent network           the multi-process network tests, the review-workflow demo, and
-#                                    the DataSea Agents pages (unit tests and headless Chrome)
+#   Feature: Agent network           the multi-process network tests, the review-workflow demo
 #   Feature: Bricks and residents    Bricks and resident agents
 #   Feature: Governed flows          Flows, their requests and watchers
 #   Feature: Flow contracts          the contract tests (every bypass variant, gaps, exceptions,
-#                                    approval, rollback, hooks), the contracts demo with its stable
-#                                    PR report, and the DataSea Contracts and Runs tabs (unit tests
-#                                    and headless Chrome)
+#                                    approval, rollback, hooks), the contracts demo and its stable PR report
 #   Feature: Session protection      the six layers of agent enforcement: leases, per-operation
 #                                    decisions and owner approvals, real isolation with bubblewrap
 #                                    (required here, never simulated), the delta check, the
 #                                    independent verifier, and the evidence chain; the MER-184 demo
-#                                    with its verdict in the job summary and the pre-check timings;
-#                                    the DataSea Sessions page (unit tests and headless Chrome)
+#                                    with its verdict in the job summary and the pre-check timings
 #   Feature: Change impact           what an edit, a staged diff, a patch, or a PR may affect: the
 #                                    engine's acceptance tests (goldens of the two MER-184 patches,
 #                                    removed parameter, unresolved rename, formatting only, diamond,
 #                                    cycle, every incomplete-coverage cause, redaction, the 5-line and
 #                                    90-word limit), the CLI/JSON/Markdown/agent/upload agreement,
 #                                    the demo with the PR report and latency in the job summary, the
-#                                    DataSea Impact tab (unit tests and headless Chrome), and the
 #                                    editor's impact helpers
-#   Feature: DataSea service         the ingestion service, hosted dashboard and operator service
+#   Feature: DataSea service         the ingestion service, repository APIs and operator service
 #                                    against a live MongoDB
 #   Feature: VS Code extension       the extension type-checks and its unit tests pass
 #
@@ -183,7 +178,6 @@ jobs:
               - src/cli/agent.rs
               - src/server/dashboard/**
               - tests/network.rs
-              - tests/dashboard/**
               - tests/fixtures/network/**
               - scripts/demo-network.sh
             bricks:
@@ -211,24 +205,15 @@ jobs:
               - src/cli/contract.rs
               - src/cli/flow.rs
               - src/anchor/extract/**
-              - src/server/dashboard/contracts.js
-              - src/server/dashboard/flows.js
               - tests/contracts.rs
-              - tests/dashboard/contracts.test.js
-              - tests/dashboard/contracts.browser.js
-              - tests/dashboard/cdp.js
               - tests/fixtures/contracts/**
               - scripts/demo-contracts.sh
             protection:
               - src/protection/**
               - src/cli/session.rs
               - src/foxx/status.rs
-              - src/server/dashboard/sessions.js
               - src/server/dashboard/data.rs
               - tests/protection.rs
-              - tests/dashboard/sessions.test.js
-              - tests/dashboard/sessions.browser.js
-              - tests/dashboard/cdp.js
               - tests/fixtures/protection/**
               - scripts/demo-protection.sh
             impact:
@@ -239,13 +224,8 @@ jobs:
               - src/flow/agent.rs
               - src/foxx/status.rs
               - src/scope/**
-              - src/server/dashboard/impact.js
-              - src/server/dashboard/flows.js
               - src/server/dashboard/data.rs
               - tests/impact.rs
-              - tests/dashboard/impact.test.js
-              - tests/dashboard/impact.browser.js
-              - tests/dashboard/cdp.js
               - tests/fixtures/impact/**
               - scripts/demo-impact.sh
               - extensions/foxx/src/core/impact.ts
@@ -313,7 +293,7 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-lint-server-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-lint-server-
-      - name: Run Clippy with the ingestion service and dashboard
+      - name: Run Clippy with the ingestion service and repository APIs
         run: cargo clippy --locked --all-targets --features server -- -D warnings
 
   unit:
@@ -515,8 +495,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test the DataSea Agents page functions
-        run: node --test tests/dashboard/*.test.js
       - uses: actions/download-artifact@v4
         with:
           name: crane-ci
@@ -525,10 +503,6 @@ jobs:
         run: |
           chmod +x bin/crane
           CRANE="$PWD/bin/crane" REPORT="$RUNNER_TEMP/network-report.json" bash scripts/demo-network.sh
-      - name: Drive the DataSea Agents pages in headless Chrome (the demo's report)
-        run: REQUIRE_BROWSER=1 NETWORK_REPORT="$RUNNER_TEMP/network-report.json" node tests/dashboard/network.browser.js
-      - name: Drive the DataSea Agents pages in headless Chrome (the checked-in fixtures)
-        run: REQUIRE_BROWSER=1 node tests/dashboard/network.browser.js
 
   bricks:
     name: "Feature: Bricks and residents"
@@ -593,8 +567,6 @@ jobs:
         env:
           CRANE_REQUIRE_NODE: "1"
         run: cargo test --locked --test contracts
-      - name: Test the DataSea contract functions
-        run: node --test tests/dashboard/contracts.test.js
       - uses: actions/download-artifact@v4
         with:
           name: crane-ci
@@ -603,10 +575,6 @@ jobs:
         run: |
           chmod +x bin/crane
           CRANE="$PWD/bin/crane" REQUIRE_NODE=1 FLOW_REPORT="$RUNNER_TEMP/flow-report.json" bash scripts/demo-contracts.sh
-      - name: Drive the DataSea Contracts and Runs tabs in headless Chrome (the demo's report)
-        run: REQUIRE_BROWSER=1 FLOW_REPORT="$RUNNER_TEMP/flow-report.json" node tests/dashboard/contracts.browser.js
-      - name: Drive the DataSea Contracts and Runs tabs in headless Chrome (the checked-in fixture)
-        run: REQUIRE_BROWSER=1 node tests/dashboard/contracts.browser.js
 
   # Session protection: the sandbox tests and the isolated part of the demo must run here
   # (CRANE_REQUIRE_SANDBOX / REQUIRE_SANDBOX turn a missing sandbox into a failure, never a skip).
@@ -647,8 +615,6 @@ jobs:
         env:
           CRANE_REQUIRE_SANDBOX: "1"
         run: cargo test --locked --test protection
-      - name: Test the DataSea Sessions functions
-        run: node --test tests/dashboard/sessions.test.js
       - uses: actions/download-artifact@v4
         with:
           name: crane-ci
@@ -665,10 +631,6 @@ jobs:
             echo "### Local pre-check (release build, 30 runs; sandbox startup and verification measured apart, no network)"
             python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; p=d["local_precheck"]; s=d.get("sandbox_startup",{}); print("- guard p50 %.3f ms, p95 %.3f ms" % (p["guard"]["p50_ms"], p["guard"]["p95_ms"])); print("- protection p50 %.3f ms, p95 %.3f ms" % (p["protection"]["p50_ms"], p["protection"]["p95_ms"])); print("- sandbox startup " + (("p50 %.1f ms, p95 %.1f ms" % (s["p50_ms"], s["p95_ms"])) if "p50_ms" in s else str(s)))' "$RUNNER_TEMP/protection/bench.json"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Drive the DataSea Sessions page in headless Chrome (the demo's report)
-        run: REQUIRE_BROWSER=1 SESSION_REPORT="$RUNNER_TEMP/protection/session-report.json" node tests/dashboard/sessions.browser.js
-      - name: Drive the DataSea Sessions page in headless Chrome (the checked-in fixture)
-        run: REQUIRE_BROWSER=1 node tests/dashboard/sessions.browser.js
 
   # Change impact: deterministic and offline (no provider, no network); the demo's PR report and
   # its latency and peak memory go to the job summary
@@ -697,8 +659,6 @@ jobs:
         run: "cargo test --locked --bins -- impact:: trust::agent_commands::tests::only_read_only_commands_match"
       - name: Run the change impact integration tests (CLI, JSON, Markdown, agent, upload)
         run: cargo test --locked --test impact -- --nocapture
-      - name: Test the DataSea impact functions
-        run: node --test tests/dashboard/impact.test.js
       - uses: actions/download-artifact@v4
         with:
           name: crane-ci
@@ -715,10 +675,6 @@ jobs:
             echo "### Measured on this runner (release build, merchant fixture)"
             grep -E "cold [0-9]+ ms|peak memory" "$RUNNER_TEMP/impact-demo.log" | sed 's/^ */- /'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Drive the DataSea Impact tab in headless Chrome (the demo's report)
-        run: REQUIRE_BROWSER=1 FLOW_REPORT="$RUNNER_TEMP/impact-flow-report.json" node tests/dashboard/impact.browser.js
-      - name: Drive the DataSea Impact tab in headless Chrome (the checked-in fixture)
-        run: REQUIRE_BROWSER=1 node tests/dashboard/impact.browser.js
       - name: Test the editor's impact helpers and panel session
         working-directory: extensions/foxx
         run: |
@@ -747,7 +703,7 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-datasea-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-datasea-
-      - name: Test the ingestion service, dashboard, and operator service against MongoDB
+      - name: Test the ingestion service, repository APIs, and operator service against MongoDB
         env:
           CRANE_TEST_MONGODB_URI: mongodb://127.0.0.1:27017
         run: cargo test --locked --features server --test ingestion --test dashboard --test operator_service

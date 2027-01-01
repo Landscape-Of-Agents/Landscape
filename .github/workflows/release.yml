@@ -8,15 +8,19 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to release (for example v0.1.0)"
+        description: "Release tag, or a branch for a build-only run"
         required: true
         type: string
+      build_only:
+        description: "Build downloadable artifacts without publishing a release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: crane-release
+  group: crane-release-${{ inputs.build_only && inputs.tag || 'publish' }}
   cancel-in-progress: true
 
 jobs:
@@ -88,7 +92,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name="crane-${RELEASE_TAG#v}-${{ matrix.platform }}"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          name="crane-${version}-${{ matrix.platform }}"
           mkdir "$name"
           cp "target/${{ matrix.target }}/release/crane" "$name/crane"
           cp README.md "$name/"
@@ -99,19 +104,14 @@ jobs:
       - name: Update Windows Defender signatures
         if: runner.os == 'Windows'
         shell: powershell
-        run: |
-          Update-MpSignature -ErrorAction Stop
-          $status = Get-MpComputerStatus -ErrorAction Stop
-          if (!$status.AntivirusEnabled -or $status.DefenderSignaturesOutOfDate) {
-            throw "Microsoft Defender is unavailable or out of date."
-          }
-          Write-Host "Defender signatures $($status.AntivirusSignatureVersion)"
+        run: ./scripts/prepare-defender.ps1
 
       - name: Package and scan Windows binary
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $name = "crane-$(${env:RELEASE_TAG}.TrimStart('v'))-${{ matrix.platform }}"
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $name = "crane-$version-${{ matrix.platform }}"
           $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
           function Test-ReleaseFile([string]$Path) {
             $file = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path
@@ -143,9 +143,74 @@ jobs:
             crane-*.sha256
           if-no-files-found: error
 
-  publish:
-    name: Publish GitHub Release
+  desktop:
+    name: Landscape Desktop (${{ matrix.platform }})
     needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, platform: windows, target: x86_64-pc-windows-msvc}
+          - {os: ubuntu-latest, platform: linux, target: x86_64-unknown-linux-gnu}
+          - {os: macos-15-intel, platform: macos-intel, target: x86_64-apple-darwin}
+          - {os: macos-15, platform: macos-apple-silicon, target: aarch64-apple-darwin}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: crane-${{ matrix.target }}
+          path: bundle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r desktop/requirements.txt
+      - name: Test desktop accounts and history
+        run: python -m unittest discover -s desktop
+      - name: Build native desktop package
+        shell: bash
+        env:
+          GOOGLE_CLIENT: ${{ secrets.LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON }}
+        run: |
+          set -euo pipefail
+          cd bundle
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m zipfile -e crane-*.zip .
+            binary=(crane-*/crane.exe)
+          else
+            tar xf crane-*.tar.gz
+            binary=(crane-*/crane)
+          fi
+          if [[ -n "$GOOGLE_CLIENT" ]]; then
+            printf '%s' "$GOOGLE_CLIENT" > google-client.json
+            export LANDSCAPE_GOOGLE_CLIENT_FILE="google-client.json"
+          fi
+          python ../desktop/build.py "${binary[0]}" ../downloads
+      - name: Scan Windows desktop package
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          ./scripts/prepare-defender.ps1
+          $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          $zip = (Resolve-Path downloads/Landscape-Windows.zip).Path
+          & $scanner -Scan -ScanType 3 -File $zip -DisableRemediation
+          if ($LASTEXITCODE -ne 0) { throw "Desktop package scan failed." }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: downloads/Landscape-*
+          if-no-files-found: error
+
+  publish:
+    if: ${{ !inputs.build_only }}
+    name: Publish GitHub Release
+    needs: [build, desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -176,6 +241,12 @@ jobs:
         with:
           path: dist
           pattern: crane-*
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: desktop-*
           merge-multiple: true
 
       - name: Run packaged Linux binary smoke test
@@ -274,7 +345,7 @@ jobs:
           cd dist
           cat crane-*.sha256 > checksums.txt
           rm crane-*.sha256
-          sha256sum landscape-vscode-*.vsix >> checksums.txt
+          sha256sum Landscape-* landscape-vscode-*.vsix >> checksums.txt
           cat checksums.txt
 
       - name: Create release

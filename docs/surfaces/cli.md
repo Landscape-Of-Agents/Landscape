@@ -70,7 +70,7 @@ crane validate          # integrity, syntax, and markers
 crane test .            # run every preserve/target command
 ```
 
-Then open the dashboard at <https://dashboard.agentslandscape.cloud> and sign in with GitHub.
+[Download Landscape Desktop](https://github.com/Landscape-Of-Agents/Landscape/releases/latest) to create tasks and chat with your models.
 
 Commit `.crane/` with your code. Policies live in `.crane/policies/*.crane`:
 
@@ -1191,27 +1191,14 @@ analyses, signals, proposals, plans, and runs:
   issue named in the PR title or branch. Set the repository secrets `SLACK_WEBHOOK_URL`,
   `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`.
 
-## Dashboard
+## Landscape Desktop
 
-DataSea, one dashboard for individuals and teams: <https://dashboard.agentslandscape.cloud>. A
-landing page lists the organization's sections (Engineering, Product, Sales, Marketing, Finance,
-Human Resources, Operations, Legal). Engineering holds **Flows**; the other sections have no
-subsections yet. See [dashboard.md](dashboard.md).
-
-- **Sign-in:** Flows needs a GitHub sign-in. A personal account sees the repositories it owns; an
-  organization member sees the organization's repositories (organizations appear when they allow
-  this app in their third-party access settings). Choose the repository in the top bar.
-- **Scoped access:** the dashboard reads MongoDB through a handle that cannot write. Its only
-  writes are GitHub-confirmed approvals (a machine's link, the owner key) and the change requests
-  made in Flows, which a person applies on a machine. Dashboard API access requires a signed-in
-  person with access to the selected repository. A repository appears only after an upload proves
-  its GitHub remote, so nobody can attach their uploads to someone else's repository.
+[Landscape Desktop](../../desktop/README.md) provides a local task workspace for Windows, macOS and Linux.
 
 ## Repository status sync (DataSea service)
 
 Crane sends each repository's status to the DataSea service
-(`https://agentscript-service.onrender.com`): the flows and the Bricks on them, which DataSea's
-Flows section shows. The service keeps the repository, its verified remote, and each member's latest
+(`https://agentscript-service.onrender.com`): the flows and the Bricks on them, available through the repository API. The service keeps the repository, its verified remote, and each member's latest
 status in MongoDB. Events, ledger entries, governance changes, and alerts stay on the machine.
 Nothing needs to be set up: a background sync runs when a tool call ends, when a session ends, after
 every command, and every 60 seconds, and sends the status when it is due (every two minutes, or when

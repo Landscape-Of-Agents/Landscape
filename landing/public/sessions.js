@@ -86,23 +86,12 @@ export const SESSIONS = {
     ],
   },
   vscode: WORKFLOWS.zones,
-  datasea: {
+  desktop: {
     open(s) {
-      s.open({ project: "dashboard.agentslandscape.cloud", term: false });
-      s.view("DataSea · Engineering", `${heading("Flows", "all repositories")}${table([["a", "checkout", "shop · 5 functions · 3 Bricks", "healthy"], ["b", "escalation", "support · 4 functions · contract v1", "healthy"], ["c", "payouts", "ledger · 9 functions · 2 Bricks", "drifted"], ["d", "sign-in", "accounts · 6 functions · 4 Bricks", "healthy"]])}`, "example data");
+      s.open({ project: "Landscape Desktop", term: false });
+      s.view("Recent tasks", heading("Create task", "Choose a provider and model"));
     },
-    tries: [
-      async (s) => {
-        s.say("All your flows in one place.");
-        for (const id of ["a", "b", "d"]) { s.part(id, "ok"); await s.wait(0.5); }
-        await s.read();
-        s.part("c", "warn");
-        s.say("This one drifted.");
-        await s.read();
-        s.say("You see what needs you.", "ok");
-        await s.read();
-      },
-    ],
+    tries: [async s => { s.say("Start a task in Landscape Desktop."); await s.read(); }],
   },
 
   // ------------------------------------------------------------------ trust

@@ -6,9 +6,7 @@
 // timestamp within five minutes of the service clock, and a signature over the method, path,
 // timestamp, and body digest (see telemetry/ingest.rs). The public key is the installation's
 // identity: every stored record is tagged with it and every /v1 read is filtered by it, so an
-// installation can upload without an account. People open DataSea, the hosted dashboard at the
-// service's root (dashboard/): a landing page and the organization's sections, of which
-// Engineering holds Flows, after signing in with GitHub.
+// installation can upload without an account. The service also hosts repository APIs, GitHub approvals, and the operator console.
 //
 // Configuration comes from the service's environment only: CRANE_MONGODB_URI (required),
 // CRANE_MONGODB_DB (default foxx), the limits, CRANE_GITHUB_CLIENT_ID and

@@ -1,6 +1,5 @@
 "use strict";
-// A Chrome DevTools Protocol client with no extra packages, shared by the DataSea browser tests
-// (network.browser.js, contracts.browser.js): find Chrome or Edge, start it headless on one page,
+// A Chrome DevTools Protocol client for the landing page browser tests: find Chrome or Edge, start it headless on one page,
 // evaluate expressions, wait for conditions, and send real mouse and keyboard events. Script errors
 // and console errors on the page are collected in 'errors'.
 

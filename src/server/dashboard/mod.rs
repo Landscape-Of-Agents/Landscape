@@ -1,17 +1,4 @@
-// The hosted DataSea dashboard, served by the ingestion service at its root: a landing page and
-// the organization's sections (Engineering, Product, Sales, Finance, Human Resources, ...), of which
-// Engineering holds the Flows section. People sign in with GitHub; a personal account sees the
-// repositories it owns, and an organization member sees the organization's repositories. Reads use
-// a read-only database handle (data.rs); the only writes (approve.rs) are approvals of a machine's
-// link or the owner key, and the change requests made in the Flows section, which GitHub authorizes
-// and a person applies on a machine. The GitHub token of a sign-in is used once and never kept.
-//
-// Routes: GET /, /app.js, /flows.js, /contracts.js, /impact.js, /anchors.js, /network.js, /sessions.js, /logo.png, /favicon.png, /auth/login, /auth/approve,
-// /auth/bricks, /auth/callback, /auth/logout, /api/me (the viewer, accounts, and repositories),
-// /api/flows?repository=ID, /api/anchors?repository=ID (the review queue, structure only),
-// /api/network?repository=ID (the Agents section: topology, presence, inbox, runs; no payloads),
-// /api/sessions?repository=ID (the Sessions section: protected sessions and their timelines), and
-// POST /api/flows?repository=ID (probe an address, stage or cancel a request). Responses carry a strict Content-Security-Policy; the page loads only its own scripts.
+// Repository APIs and GitHub authorization shared by Crane clients and the operator console.
 
 pub(crate) mod approve;
 pub(crate) mod auth;
@@ -29,35 +16,6 @@ use crate::trust::crypto::{hex, is_digest, random_bytes};
 use approve::Approvals;
 use auth::{Auth, Intent, Viewer, SESSION_MILLIS};
 use data::ReadOnly;
-
-/** The page: the landing page and the sections */
-const PAGE: &str = include_str!("app.html");
-
-/** The page's script */
-const SCRIPT: &str = include_str!("app.js");
-
-/** The Flows section (flows as a knowledge base), under Engineering */
-const FLOWS: &str = include_str!("flows.js");
-
-/** The Anchors section (the review queue of reviewed code meaning), under Engineering */
-const ANCHORS: &str = include_str!("anchors.js");
-
-/** The Contracts and Runs tabs of the Flow page (pure functions; flows.js draws them) */
-const CONTRACTS: &str = include_str!("contracts.js");
-/** The change impact functions of the Flow page */
-const IMPACT: &str = include_str!("impact.js");
-
-/** The Agents section (Network, Inbox, Runs of the governed agent network) */
-const NETWORK: &str = include_str!("network.js");
-
-/** The Sessions section (session protection: sessions, outcomes, and correlated timelines) */
-const SESSIONS: &str = include_str!("sessions.js");
-
-/** The fox logo (256 px, transparent background) */
-const LOGO: &[u8] = include_bytes!("logo.png");
-
-/** The browser tab icon (64 px) */
-const FAVICON: &[u8] = include_bytes!("favicon.png");
 
 /** The largest change request (a draft and a context text) */
 const MAX_REQUEST_BODY: usize = 192 * 1024;
@@ -184,16 +142,10 @@ impl Dashboard {
             }
         }
         match path.as_str() {
-            "/" | "/index.html" => Reply::page(PAGE),
-            "/app.js" => Reply::script(SCRIPT),
-            "/flows.js" => Reply::script(FLOWS),
-            "/anchors.js" => Reply::script(ANCHORS),
-            "/network.js" => Reply::script(NETWORK),
-            "/sessions.js" => Reply::script(SESSIONS),
-            "/contracts.js" => Reply::script(CONTRACTS),
-            "/impact.js" => Reply::script(IMPACT),
-            "/logo.png" => Reply::image(LOGO, "image/png"),
-            "/favicon.png" | "/favicon.ico" => Reply::image(FAVICON, "image/png"),
+            "/" => Reply::json(
+                200,
+                json!({"service": "Crane", "approval": query.get("approval"), "ok": query.get("ok")}),
+            ),
             "/auth/login" => self.login(request, &query),
             "/auth/approve" => self.approve(request, &query),
             "/auth/bricks" => self.start_bricks(request, &query),
@@ -591,12 +543,7 @@ impl Dashboard {
                         } else {
                             self.carry_out(auth, &intent, &viewer, &token)
                         };
-                        format!(
-                            "/?approval={}&ok={}#/{}",
-                            auth::encode(&message),
-                            u8::from(ok),
-                            if bricks { "engineering/flows" } else { "" }
-                        )
+                        format!("/?approval={}&ok={}", auth::encode(&message), u8::from(ok))
                     }
                     // A sign-in started from the operator dashboard returns there
                     None if http::cookie(request, "foxx_next").as_deref()

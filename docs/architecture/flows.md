@@ -386,7 +386,7 @@ Code: [server/ingest.rs](../../src/server/ingest.rs), [server/limits.rs](../../s
 - **How to fix safely.** A documented self-host profile using the same binary.
 
 ## 18. Dashboard sign-in and viewing
-Code: [server/dashboard/auth.rs](../../src/server/dashboard/auth.rs), [server/dashboard/data.rs](../../src/server/dashboard/data.rs), [server/dashboard/flows.js](../../src/server/dashboard/flows.js). Events: F00.
+Code: [server/dashboard/auth.rs](../../src/server/dashboard/auth.rs), [server/dashboard/data.rs](../../src/server/dashboard/data.rs). Events: F00.
 
 - **Problem.** Show a team its repository's flows, with GitHub-native permissions and no write path
   beyond change requests.

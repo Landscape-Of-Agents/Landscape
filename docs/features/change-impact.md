@@ -229,7 +229,6 @@ It is deterministic and offline: no provider, no network.
   - supersede;
   - a repository without Crane;
   - unknown revision, bad patch, no entity.
-- `node --test tests/dashboard/impact.test.js` and `node tests/dashboard/impact.browser.js`.
 - `npm test` in `extensions/foxx` (`src/test/impact.test.ts`: arguments, supersede and cancel,
   labels, groups, paths, copy text, runners, the panel session).
 

@@ -5,7 +5,6 @@
 #   scripts/demo-impact.sh                  # run it; every step checks its expected outcome
 #   KEEP=1 scripts/demo-impact.sh           # keep the temporary repository to explore it afterwards
 #   CRANE=/path/to/crane scripts/demo-impact.sh
-#   REQUIRE_NODE=1 scripts/demo-impact.sh   # fail instead of skipping the node suite (CI)
 #   FLOW_REPORT=out.json scripts/demo-impact.sh   # also save what the upload would carry for the
 #                                                 # DataSea Flow page ('crane flow report')
 #   MARKDOWN=out.md scripts/demo-impact.sh  # also save the PR report of the clock change
@@ -39,9 +38,6 @@ unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT CODEX_SANDBOX CODEX_SANDBOX_NETWORK_DISA
 export GIT_AUTHOR_NAME=Demo GIT_AUTHOR_EMAIL=demo@example.com GIT_COMMITTER_NAME=Demo GIT_COMMITTER_EMAIL=demo@example.com
 export GIT_AUTHOR_DATE="2026-12-01T09:00:00Z" GIT_COMMITTER_DATE="2026-12-01T09:00:00Z"
 mkdir -p "$CRANE_HOME"
-NODE=0
-command -v node >/dev/null 2>&1 && NODE=1
-[ "$NODE" = "1" ] || [ "${REQUIRE_NODE:-0}" != "1" ] || { echo "REQUIRE_NODE=1 but node is not on PATH"; exit 2; }
 PATCHES="$ROOT/tests/fixtures/impact/patches"
 
 STEP=0
@@ -137,12 +133,6 @@ fi
 absent "EscalationWorker|src/jobs/" -- cat "$DEMO/flow-report.json"
 [ -z "${FLOW_REPORT:-}" ] || cp "$DEMO/flow-report.json" "$FLOW_REPORT"
 [ "${UPDATE:-0}" != "1" ] || cp "$DEMO/flow-report.json" "$ROOT/tests/fixtures/impact/dashboard/flow-report.json"
-# 8. The DataSea functions on this upload
-if [ "$NODE" = "1" ]; then
-  expect 0 "# fail 0" -- env FLOW_REPORT="$DEMO/flow-report.json" node --test --test-reporter=tap "$ROOT/tests/dashboard/impact.test.js"
-else
-  STEP=$((STEP + 1)); echo; echo "── $STEP. NOT RUN (node is not on PATH): the DataSea impact functions"
-fi
 
 echo
 echo "Demo complete: $STEP steps passed."

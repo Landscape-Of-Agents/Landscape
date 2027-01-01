@@ -147,9 +147,8 @@
 <dialog id="start-sheet" aria-labelledby="start-title">
   <header><h2 id="start-title">Get started</h2><form method="dialog"><button class="icon-btn" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></form></header>
   <ul>
-    <li><a data-product="vscode"><b>Landscape</b><span>VS Code Marketplace</span></a></li>
-    <li><a data-product="cli"><b>Crane</b><span>Download package</span></a></li>
-    <li><a data-product="datasea"><b>DataSea</b><span>Open dashboard</span></a></li>
+    <li><a data-product="vscode" href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx"><b>Landscape</b><span>VS Code Marketplace</span></a></li>
+    <li><a data-product="desktop" href="https://github.com/Landscape-Of-Agents/Landscape/actions/runs/53006993804#artifacts"><b>Landscape Desktop</b><span>Download app</span></a></li>
   </ul>
 </dialog>
 
@@ -202,24 +201,19 @@
   </section>
 
   <section class="station" id="products" aria-labelledby="products-title" hidden>
-    <h2 id="products-title">Three ways in</h2>
-    <p class="lede">Use Crane in your terminal, editor or browser.</p>
+    <h2 id="products-title">Get Landscape</h2>
+    <p class="lede">Choose Landscape Desktop or the VS Code extension.</p>
     <div class="choices">
-      <details name="products" data-focus="cli">
-        <summary>Crane CLI</summary>
-        <div><p>Set the rules and test them. Free and open source.</p>
-        <a class="text-link" href="#commands">Commands →</a></div>
-      </details>
       <details name="products" data-focus="vscode">
         <summary>VS Code extension</summary>
         <div><p>Protect code and draw zones without commands.</p>
         <a class="text-link" href="#zones">Watch the full workflow →</a><br>
         <a class="text-link" href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">Get it <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
       </details>
-      <details name="products" data-focus="datasea">
-        <summary>DataSea dashboard</summary>
-        <div><p>See every flow and rule in one place.</p>
-        <a class="text-link" href="https://dashboard.agentslandscape.cloud">Open it <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
+      <details name="products" data-focus="desktop">
+        <summary>Landscape Desktop</summary>
+        <div><p>Create tasks and chat with your preferred model.</p>
+        <a class="text-link" href="https://github.com/Landscape-Of-Agents/Landscape/actions/runs/53006993804#artifacts">Download <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></div>
       </details>
     </div>
   </section>
@@ -247,64 +241,13 @@
       <summary><svg viewBox="0 0 38 36" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 11L7 7L15 14L29 1L36 4V32L29 35L15 22L7 29L2 25L10 18ZM6 12V24L12 18ZM20 18L29 25V11Z"/></svg><span>VS Code extension<small>Mark zones in your editor</small></span></summary>
       <a class="btn-ghost" href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">Get the extension ↗</a>
     </details>
-    <details class="install-option" name="install" data-preview="datasea">
-      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M9 9v11"/></svg><span>DataSea dashboard<small>Monitor flows in your browser</small></span></summary>
-      <a class="btn-ghost" href="https://dashboard.agentslandscape.cloud">Open DataSea ↗</a>
-    </details>
-    <details class="install-option" name="install" data-preview="workspace">
-      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 7 7-7 7M12 19h10"/></svg><span>Crane CLI<small>Set up in your terminal</small></span></summary>
-      <p class="lede">Download Crane, then run one command in your clone.</p>
-      <p id="release-meta" aria-live="polite">Binaries for Linux, macOS, and Windows</p>
-      <div class="panel">
-        <div class="install-head">
-          <div role="tablist" aria-label="Operating system" id="os-tabs">
-            <button role="tab" id="tab-linux" data-os="linux" aria-controls="installation">Linux</button>
-            <button role="tab" id="tab-macos" data-os="macos" aria-controls="installation">macOS</button>
-            <button role="tab" id="tab-windows" data-os="windows" aria-controls="installation">Windows</button>
-          </div>
-          <a id="download-button" class="btn-light">
-            <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
-            <span id="download-label">Download</span>
-          </a>
-        </div>
-        <p id="download-status" role="status" hidden></p>
-        <details class="install-script" role="tabpanel" id="installation">
-          <summary>Install from the terminal</summary>
-          <div class="panel-head">
-            <span id="install-caption">Install</span>
-            <button type="button" class="icon-btn" data-copy="install-code" aria-label="Copy install commands"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
-          </div>
-          <pre id="install-code"></pre>
-        </details>
-      </div>
-      <div class="workspace-actions">
-        <h3>Workspace</h3>
-        <div class="workspace-picker" role="group" aria-label="Workspace action">
-          <button type="button" data-action="setup" aria-pressed="true">Setup</button>
-          <button type="button" data-action="init" aria-pressed="false">Init</button>
-          <button type="button" data-action="rebind" aria-pressed="false">Rebind</button>
-          <button type="button" data-action="delete" aria-pressed="false">Delete</button>
-        </div>
-      <div class="agents" role="group" aria-label="Set up Crane for your coding agent">
-            <button type="button" data-agent="claude" aria-pressed="true" aria-label="Set up Claude Code"><svg aria-hidden="true"><use href="#claude"/></svg>Claude Code</button>
-            <button type="button" data-agent="codex" aria-pressed="false" aria-label="Set up Codex"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
-          <path id="knot" d="m11.3 18.72 0-10.1a7.1 7.1 0 0 1 13.37-2.49M11.3 10.6l6.7-3.87a7.1 7.1 0 0 1 9.7 9.79"/>
-          <use href="#knot" transform="rotate(120 16 16)"/><use href="#knot" transform="rotate(240 16 16)"/>
-        </svg>Codex</button>
-            <button type="button" data-agent="copilot" aria-pressed="false" aria-label="Set up Copilot CLI"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round">
-          <path d="M4 14v9q12 9 24 0v-9M4 15l-2 2v5l2 1m24-8 2 2v5l-2 1M12 18v3m8-3v3" stroke-linecap="round"/>
-          <path d="M4 12q0-8 7-8 4 0 4 3t-2 6q-1 1-6 1-3 0-3-2Zm24 0q0-8-7-8-4 0-4 3t2 6q1 1 6 1 3 0 3-2ZM15 8h2M4 14l2-1m22 1-2-1"/>
-        </svg>Copilot CLI</button>
-            <button type="button" data-agent="gemini" aria-pressed="false" aria-label="Set up Gemini CLI"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M16 0c.6 8.8 6.7 15.1 16 16-9.3.9-15.4 7.2-16 16C15.1 23.2 8.8 16.9 0 16 8.8 15.1 15.1 8.8 16 0Z"/></svg>Gemini CLI</button>
-          </div>
-        <div class="panel workspace-command">
-          <pre id="setup-code" aria-live="polite">crane workspace setup --profile claude</pre>
-          <button type="button" class="icon-btn" data-copy="setup-code" aria-label="Copy workspace command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
-        </div>
-        <p id="workspace-note" aria-live="polite"></p>
-        <p class="install-note">Check <code>crane workspace --help</code> for support. Older releases may require a <a href="https://github.com/Landscape-Of-Agents/Landscape/blob/main/docs/surfaces/cli.md">source build</a>.</p>
-      </div>
-      <p class="install-note"><a id="release-page" href="https://github.com/Landscape-Of-Agents/Landscape/releases/latest">Checksums &amp; other builds ↗</a></p>
+    <details class="install-option" name="install" data-preview="desktop">
+      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M9 9v11"/></svg><span>Landscape Desktop<small>Windows, macOS and Linux</small></span></summary>
+      <p>Sign in to GitHub to download a test build.</p>
+      <a class="btn-ghost" href="https://github.com/Landscape-Of-Agents/Landscape/actions/runs/53006993804/artifacts/18348331350">Windows x64</a>
+      <a class="btn-ghost" href="https://github.com/Landscape-Of-Agents/Landscape/actions/runs/53006993804/artifacts/18347923201">macOS Apple silicon</a>
+      <a class="btn-ghost" href="https://github.com/Landscape-Of-Agents/Landscape/actions/runs/53006993804/artifacts/18348556503">macOS Intel</a>
+      <a class="btn-ghost" href="https://github.com/Landscape-Of-Agents/Landscape/actions/runs/53006993804/artifacts/18348540645">Linux x64</a>
     </details>
     <details id="commands" class="resource">
       <summary>Setup and workflow commands</summary>
@@ -338,7 +281,8 @@
       </details>
     <footer class="station-foot">
       <nav aria-label="Footer">
-        <a href="https://dashboard.agentslandscape.cloud">Dashboard</a>
+        <a href="https://marketplace.visualstudio.com/items?itemName=agentscript.foxx">VS Code Marketplace</a>
+        <a href="https://github.com/Landscape-Of-Agents/Landscape/actions/runs/53006993804#artifacts">Desktop</a>
       </nav>
       <p><span>© <span id="year">2026</span> Landscape of Agents</span>
         <span id="stats"><span hidden><b data-stat="downloads"></b> downloads</span> <span hidden><b data-stat="releases"></b> releases</span> <span hidden><b data-stat="visits"></b> visits</span></span></p>

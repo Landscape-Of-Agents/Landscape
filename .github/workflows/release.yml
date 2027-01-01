@@ -189,6 +189,7 @@ jobs:
       - name: Build native desktop package
         shell: bash
         env:
+          BUILD_ONLY: ${{ inputs.build_only }}
           GOOGLE_CLIENT: ${{ secrets.LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON }}
         run: |
           set -euo pipefail
@@ -199,6 +200,10 @@ jobs:
           else
             tar xf crane-*.tar.gz
             binary=(crane-*/crane)
+          fi
+          if [[ -z "$GOOGLE_CLIENT" && "$BUILD_ONLY" != "true" ]]; then
+            echo "::error::Configure LANDSCAPE_GOOGLE_DESKTOP_CLIENT_JSON before publishing Landscape Desktop."
+            exit 1
           fi
           if [[ -n "$GOOGLE_CLIENT" ]]; then
             printf '%s' "$GOOGLE_CLIENT" > google-client.json

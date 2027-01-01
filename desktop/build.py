@@ -1,4 +1,5 @@
 """Build a native desktop download around the matching Crane release binary."""
+import json
 import argparse
 import os
 from pathlib import Path
@@ -26,9 +27,16 @@ def build(crane, output):
                 "--distpath", str(work / "dist"), "--add-binary", f"{crane}{os.pathsep}.",
                 "--add-data", f"{here / 'logo.png'}{os.pathsep}.", "--collect-all", "keyring",
                 "--add-data", f"{version_file}{os.pathsep}.", "--copy-metadata", "keyring", "--copy-metadata", "jaraco.classes"]
+        for mark in here.glob("mark-*.png"):
+            args += ["--add-data", f"{mark}{os.pathsep}."]
+        if system in ("Darwin", "Windows"):
+            args += ["--icon", str(here / ("landscape.icns" if system == "Darwin" else "landscape.ico"))]
         google = os.environ.get("LANDSCAPE_GOOGLE_CLIENT_FILE")
         if google:
-            shutil.copyfile(Path(google).resolve(), work / "google-client.json")
+            client = json.loads(Path(google).read_text(encoding="utf-8-sig")).get("installed", {})
+            if not all(client.get(k) for k in ("client_id", "client_secret")):
+                raise ValueError("Expected a Google Desktop app OAuth client JSON.")
+            (work / "google-client.json").write_text(json.dumps({"installed": client}))
             args += ["--add-data", f"{work / 'google-client.json'}{os.pathsep}."]
         subprocess.run(args + [str(here / "landscape.py")], check=True)
         folder = work / "dist" / name

@@ -33,7 +33,9 @@ class App:
         self.root.minsize(790, 550)
         self.logo = tk.PhotoImage(file=str(Path(__file__).with_name("logo.png")))
         self.root.iconphoto(True, self.logo)
-        self.mark = self.logo.subsample(max(1, self.logo.width() // 48))
+        dpi = self.root.winfo_fpixels("1i")
+        size = min((40, 80, 120), key=lambda pixels: abs(pixels - 40 * dpi / 96))
+        self.mark = tk.PhotoImage(file=str(Path(__file__).with_name(f"mark-{size}.png")))
         self.theme("Light")
         self.login()
         self.poll()
@@ -148,11 +150,15 @@ class App:
         box = tk.Frame(self.root, bg=self.panel, padx=42, pady=34,
                        highlightthickness=1, highlightbackground=self.line)
         box.place(relx=.5, rely=.5, anchor="center")
-        tk.Label(box, image=self.mark, bg=self.panel).pack(anchor="w")
-        self.label(box, "Create your account" if register else "Welcome to Landscape",
-                   23, bold=True).pack(pady=(12, 5))
-        self.label(box, "Your workspace for thoughtful AI work", 10, self.muted).pack(anchor="w", pady=(0, 18))
-        self.button(box, "Continue with Google", self.google).pack(fill="x")
+        brand = tk.Frame(box, bg=self.panel)
+        brand.pack(fill="x", pady=(0, 12))
+        tk.Label(brand, image=self.mark, bg=self.panel).pack(side="left")
+        self.label(brand, "Landscape", 15, bold=True).pack(side="left", padx=10)
+        self.label(box, "Create your account" if register else "Sign in",
+                   24, bold=True).pack(anchor="w", pady=(6, 12))
+        if api.google_client_path().is_file():
+            self.button(box, "Continue with Google", self.google).pack(fill="x", pady=(0, 10))
+            tk.Frame(box, height=1, bg=self.line).pack(fill="x", pady=8)
         fields = []
         for title in ["Name", "Password"]:
             self.label(box, title).pack(anchor="w", pady=(12, 3))
@@ -202,7 +208,10 @@ class App:
         rail = tk.Frame(self.root, bg=self.rail, width=234, padx=14, pady=18)
         rail.pack(side="left", fill="y")
         rail.pack_propagate(False)
-        self.label(rail, "Landscape", 19, "#e6e9ef", True).pack(anchor="w", pady=(0, 22))
+        brand = tk.Frame(rail, bg=self.rail)
+        brand.pack(fill="x", pady=(0, 22))
+        tk.Label(brand, image=self.mark, bg=self.rail).pack(side="left")
+        self.label(brand, "Landscape", 16, "#e6e9ef", True).pack(side="left", padx=8)
         self.button(rail, "+   Create task", lambda: self.workspace(None), primary=True).pack(fill="x")
         self.label(rail, "Recent tasks", 10, "#949cab", True).pack(anchor="w", pady=(24, 6))
         recent = tk.Listbox(rail, bg=self.rail, fg="#e6e9ef", relief="flat", bd=0, activestyle="none",
@@ -377,6 +386,9 @@ class App:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     root = tk.Tk()
     root.withdraw()
     try:

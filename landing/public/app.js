@@ -132,7 +132,7 @@ async function configureDesktopDownload() {
     }
     const arm = /arm/i.test(arch);
     name = arm ? "Landscape-macOS-apple-silicon.pkg" : "Landscape-macOS-intel.pkg";
-    label = arm ? "macOS ? Apple silicon" : "macOS ? Intel";
+    label = arm ? "macOS (Apple silicon / M-series)" : "macOS (Intel processor)";
   } else if (/Win/i.test(platform)) {
     name = "Landscape-Windows-Setup.exe";
     label = "Windows x64";

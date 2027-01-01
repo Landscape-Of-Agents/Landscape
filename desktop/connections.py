@@ -32,9 +32,13 @@ def credentials(account, name, values=None):
     return json.loads(keyring.get_password(namespace, name) or "[]")
 
 
+def google_client_path():
+    return Path(os.environ.get("LANDSCAPE_GOOGLE_CLIENT_FILE") or
+                Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "google-client.json")
+
+
 def google_login(client_file=None):
-    path = Path(client_file or os.environ.get("LANDSCAPE_GOOGLE_CLIENT_FILE",
-                Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "google-client.json"))
+    path = Path(client_file) if client_file else google_client_path()
     if not path.is_file():
         raise ValueError("Google sign-in is not configured in this build. Configure a Google Desktop OAuth client with LANDSCAPE_GOOGLE_CLIENT_FILE, or create a local account.")
     config = json.loads(path.read_text(encoding="utf-8-sig"))["installed"]

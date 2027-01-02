@@ -8,11 +8,13 @@ const state = {
   profile: null,
   tasks: [],
   messages: [],
+  attachments: [],
   task: null,
   theme: localStorage.getItem("landscape-theme") || "Light",
   register: false,
-  provider: "ChatGPT",
-  model: "gpt-4.1",
+  project: null,
+  provider: "Gemini",
+  model: "gemini-2.5-flash",
   modal: null,
   integrations: {},
   crane: "Checking Crane installation…",
@@ -24,19 +26,10 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[character]);
 
-const brand = (small = false) => `
-  <div class="brand">
-    <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none">
-        <path d="M4.2 17.8 9.5 6.4l2.4 5.2 2.2-4.7 5.7 10.9h-3.1l-2.7-5.2-2.2 4.7-2.4-5.1-2.2 5.6H4.2Z" fill="currentColor"/>
-        <path d="M3.3 20.2h17.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-      </svg>
-    </span>
-    <span>${small ? "Landscape" : "Landscape"}</span>
-  </div>`;
+const brand = () => `<div class="brand"><img src="logo.svg" width="38" height="38" alt=""><span>Landscape</span></div>`;
 
 function setTheme(theme) {
-  state.theme = theme === "Dark" ? "Dark" : "Light";
+  state.theme = theme === "System" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "Dark" : "Light") : theme === "Dark" ? "Dark" : "Light";
   document.documentElement.dataset.theme = state.theme.toLowerCase();
   localStorage.setItem("landscape-theme", state.theme);
 }
@@ -77,11 +70,12 @@ function renderLogin() {
   setTheme(state.theme);
   app.innerHTML = `
     <section class="auth-layout">
+      <button class="login-help btn btn-quiet" type="button" id="login-help" aria-label="Help about Landscape">?</button>
       <aside class="auth-aside">
         ${brand()}
         <div class="aside-copy">
-          <div class="eyebrow">A calmer workspace for AI</div>
-          <h1>Keep your thinking in one place.</h1>
+
+          <h1>Landscape Desktop</h1>
           <p>Bring your models, conversations, and project context together in a private desktop workspace.</p>
         </div>
         <div class="aside-foot">Your profile and task history stay on this device.</div>
@@ -126,6 +120,7 @@ function renderLogin() {
     </section>`;
 
   document.querySelector("#theme-toggle").addEventListener("click", toggleTheme);
+  document.querySelector("#login-help").onclick = openWorkspaceHelp;
   document.querySelector("#switch-auth").addEventListener("click", () => {
     state.register = !state.register;
     renderLogin();
@@ -147,11 +142,12 @@ function renderLogin() {
     }
   });
   document.querySelector("#google-login")?.addEventListener("click", async (event) => {
-    event.currentTarget.disabled = true;
+    const button = event.currentTarget;
+    button.disabled = true;
     try {
       await enterAccount(await api.googleLogin());
     } catch (error) {
-      event.currentTarget.disabled = false;
+      button.disabled = false;
       notify(error.message);
     }
   });
@@ -159,7 +155,14 @@ function renderLogin() {
 
 async function enterAccount(result) {
   const tasks = await api.tasks(result.account);
+  state.setup.providers = await api.models(result.account);
+  const preferred = await api.defaultModel({account:result.account});
+  state.provider = preferred && state.setup.providers[preferred.provider]?.includes(preferred.model) ? preferred.provider : "Gemini";
+  state.model = state.provider === preferred?.provider ? preferred.model : state.setup.providers.Gemini[0];
+  state.project = null;
+  state.report = null;
   state.requestId += 1;
+  state.agent = null;
   state.account = result.account;
   state.profile = result.profile;
   setTheme(state.profile.theme);
@@ -168,20 +171,36 @@ async function enterAccount(result) {
   state.busy = false;
   state.tasks = tasks;
   state.messages = [];
+  state.attachments = [];
   renderWorkspace();
 }
 
 async function selectTask(task) {
   const account = state.account;
   const selected = task === null ? null : Number(task);
+  state.agent = null;
+  state.project = null;
+  state.report = null;
+  draftGeneration += 1;
+  state.busy = selected !== null && [...pendingChats.values()].some(r => r.task === selected && r.account === account);
   state.task = selected;
   state.messages = [];
+  state.attachments = [];
   renderWorkspace();
   if (selected === null) return;
   try {
     const messages = await api.messages(account, selected);
+    const report = await workspaceCall("report",{task:selected});
+    const attachments = await workspaceCall("attachments",{task:selected});
+    const projectId = state.tasks.find(t => t.id === selected)?.project;
+    const project = projectId ? (await workspaceCall("details",{id:projectId})).project : null;
     if (state.account === account && state.task === selected) {
       state.messages = messages;
+      state.attachments = attachments;
+      const latest = [...messages].reverse().find(m => state.setup.providers[m.provider]?.includes(m.model));
+      if (latest) {state.provider = latest.provider;state.model = latest.model;}
+      state.report = report;
+      state.project = project;
       renderWorkspace();
     }
   } catch (error) {
@@ -209,7 +228,7 @@ function messageMarkup(message) {
 function renderWorkspace() {
   if (!state.account || !state.profile) return renderLogin();
   setTheme(state.profile.theme);
-  const title = state.tasks.find((task) => Number(task.id) === Number(state.task))?.title || "New conversation";
+  const title = state.tasks.find((task) => Number(task.id) === Number(state.task))?.title || state.agent?.name || "New conversation";
   const history = state.messages.length
     ? state.messages.map(messageMarkup).join("")
     : `<div class="empty-state">
@@ -220,28 +239,35 @@ function renderWorkspace() {
           </svg>
         </div>
         <h2>What would you like to work on?</h2>
-        <p>Start a conversation with your chosen model. Your task history is saved locally on this device.</p>
+        <p>${state.project ? "Describe the task. Your project instructions and approved memory will accompany the message." : "Ask a question or inspect a folder on this computer."}</p>
+        <div><button class="btn" id="starter-project">Open projects</button> <button class="btn" id="starter-connect">Connect a model</button></div>
       </div>`;
   const tasks = state.tasks.map((task) => `
     <button class="task-item ${Number(task.id) === Number(state.task) ? "active" : ""}" type="button" data-task="${task.id}" title="${escapeHtml(task.title)}">
       <span class="task-dot" aria-hidden="true"></span><span>${escapeHtml(task.title)}</span>
     </button>`).join("");
-  const providers = Object.keys(state.setup.providers);
+  const providers = Object.keys(state.setup.providers).filter(name => ["ChatGPT","Claude","Gemini","Ollama"].includes(name) && state.setup.providers[name].length);
   const models = state.setup.providers[state.provider] || [];
   const model = models.includes(state.model) ? state.model : models[0];
   state.model = model;
   const latestReply = [...state.messages].reverse().find((message) => message.role === "assistant");
 
   app.innerHTML = `
-    <section class="workspace">
+    <section class="workspace ${localStorage.getItem("sidebar-collapsed") === "1" ? "sidebar-collapsed" : ""}">
       <aside class="sidebar">
         ${brand(true)}
         <button class="btn btn-primary btn-wide" id="new-task" type="button">＋ &nbsp; New task</button>
+        <button class="task-item" id="projects-open">Projects</button>
+        <button class="task-item" id="connections-open">Connections</button>
+        <button class="task-item" id="activity-open">Activity</button>
+        <button class="task-item" id="memory-open">Memory</button>
+        <button class="task-item" id="approvals-open">Approvals</button>
+        <button class="task-item" type="button" id="agent-library">Agent library</button>
         <div class="sidebar-label">Recent tasks</div>
         <nav class="task-list" aria-label="Recent tasks">
           ${tasks || '<div class="runtime-label">Your conversations will appear here.</div>'}
         </nav>
-        <div class="sidebar-bottom">
+        <div class="sidebar-bottom"><button class="task-item" type="button" id="workspace-help" aria-label="Help about Landscape">? &nbsp; Help</button>
           <div class="runtime-label" id="runtime-label">${escapeHtml(state.crane)}</div>
           <button class="user-button" id="profile-open" type="button">
             <span class="avatar">${escapeHtml((state.profile.name || "L").slice(0, 1).toUpperCase())}</span>
@@ -251,8 +277,8 @@ function renderWorkspace() {
       </aside>
       <section class="main-area">
         <header class="topbar">
-          <div class="topbar-title"><strong>Landscape workspace</strong><span>Thoughtful tools for your AI workflow</span></div>
-          <div class="topbar-actions">
+          <button class="btn" id="sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="${localStorage.getItem("sidebar-collapsed") !== "1"}">&#9776;</button><div class="topbar-title"><strong>Landscape workspace</strong><span>One workspace for your AI agents.</span></div>
+          <div class="topbar-actions"><button class="btn" id="find-command" aria-label="Search commands and tasks">Search</button>
             ${latestReply ? '<button class="btn" id="share-toggle" type="button">Share reply</button>' : ""}
             <button class="btn" id="extension-open" type="button">Get VS Code extension ↗</button>
             <button class="btn" id="vscode-open" type="button">Open in VS Code</button>
@@ -261,9 +287,18 @@ function renderWorkspace() {
         </header>
         <section class="chat-wrap">
           <h1 class="chat-title">${escapeHtml(title)}</h1>
+          ${state.task ? '<button class="inline-link" id="contexts-open">Inspect model requests</button>' : ""}
+          ${state.project ? `<details class="project-context"><summary>${escapeHtml(state.project.name)} &middot; Included context</summary><pre>${escapeHtml([state.project.name,state.project.instructions,state.project.memory].filter(Boolean).join("\n"))}</pre></details>` : ""}
+          ${state.report ? `<details class="project-context" open><summary>Assessment &middot; ${escapeHtml(state.report.status)}</summary><pre>${escapeHtml(state.report.result || "Inspection in progress.")}</pre><button class="btn" id="view-assessment">Review in Activity</button></details>` : ""}
           <div class="messages" id="messages">${history}</div>
+          ${state.task && !state.busy && state.messages.at(-1)?.role==="error"?'<button class="btn" id="retry-message">Retry last model request</button>':""}
           <form class="composer" id="composer">
             <textarea name="body" id="message-input" placeholder="Message your model…" aria-label="Message your model" maxlength="100000"></textarea>
+            ${state.project ? '<button class="btn" id="attach-project-document" type="button">Attach project document</button>' : ""}
+            ${state.attachments.length ? `<div class="attachment-list" aria-label="Project documents included in future messages">
+              <span class="attachment-disclosure">These documents will be included in future messages to ${escapeHtml(state.provider)}. Removing one cancels an active request when possible but cannot recall content already sent.</span>
+              ${state.attachments.map(item=>`<div class="attachment-row"><span>${escapeHtml(item.filename)} · Crane read approved</span><button class="inline-link" type="button" data-remove-attachment="${item.id}" aria-label="Remove ${escapeHtml(item.filename)}">Remove</button></div>`).join("")}
+            </div>` : ""}
             <div class="composer-bar">
               <div class="composer-selects">
                 <select id="provider-select" aria-label="Model provider">
@@ -282,6 +317,11 @@ function renderWorkspace() {
       ${state.modal ? renderModal() : ""}
     </section>`;
 
+  document.querySelector("#sidebar-toggle").onclick = event => {
+    const hidden = document.querySelector(".workspace").classList.toggle("sidebar-collapsed");
+    localStorage.setItem("sidebar-collapsed",hidden ? "1" : "0");
+    event.currentTarget.setAttribute("aria-expanded",String(!hidden));
+  };
   document.querySelector("#new-task").addEventListener("click", () => selectTask(null));
   document.querySelectorAll("[data-task]").forEach((button) => {
     button.addEventListener("click", () => selectTask(button.dataset.task));
@@ -292,6 +332,7 @@ function renderWorkspace() {
   document.querySelector("#extension-open").addEventListener("click", () => openLink("extension"));
   document.querySelector("#vscode-open").addEventListener("click", () => openLink("vscode"));
   document.querySelector("#provider-select").addEventListener("change", (event) => {
+    if (state.messages.length && !window.confirm("Send this conversation and its included context to " + event.target.value + " with your next message?")) {event.target.value = state.provider;return;}
     state.provider = event.target.value;
     state.model = state.setup.providers[state.provider][0];
     renderWorkspace();
@@ -300,7 +341,19 @@ function renderWorkspace() {
   document.querySelector("#model-select").addEventListener("change", (event) => {
     state.model = event.target.value;
   });
+  document.querySelector("#retry-message")?.addEventListener("click",event=>sendMessage(event,true));
   document.querySelector("#composer").addEventListener("submit", sendMessage);
+  document.querySelector("#attach-project-document")?.addEventListener("click",()=>attachProjectDocument().catch(error=>notify(error.message)));
+  document.querySelectorAll("[data-remove-attachment]").forEach(button=>button.addEventListener("click",async()=>{
+    const body=document.querySelector("#message-input").value;
+    try {
+      await workspaceCall("removeAttachment",{task:state.task,attachment:Number(button.dataset.removeAttachment)});
+      state.attachments=await workspaceCall("attachments",{task:state.task});
+      renderWorkspace();
+      document.querySelector("#message-input").value=body;
+      document.querySelector("#message-input").focus();
+    } catch(error) {notify(error.message);}
+  }));
   document.querySelector("#message-input").addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
@@ -311,17 +364,61 @@ function renderWorkspace() {
   document.querySelector("#message-input").focus();
   const messagePane = document.querySelector("#messages");
   messagePane.scrollTop = messagePane.scrollHeight;
+  document.querySelector("#view-assessment")?.addEventListener("click",() => activityView(state.report.id));
+  document.querySelector("#starter-project")?.addEventListener("click",projectLibrary);
+  document.querySelector("#starter-connect")?.addEventListener("click",() => openProfile("integrations"));
+  document.querySelector("#projects-open").onclick = projectLibrary;
+  document.querySelector("#memory-open").onclick = memoryLibrary;
+  document.querySelector("#contexts-open")?.addEventListener("click",() => requestContexts().catch(error=>notify(error.message)));
+  document.querySelector("#approvals-open").onclick = approvalCenter;
+  document.querySelector("#activity-open").onclick = () => activityView();
+  document.querySelector("#connections-open").onclick = () => openProfile("integrations");
+  document.querySelector("#find-command").onclick = commandPalette;
+  document.querySelector("#agent-library").onclick = () => openAgents();
+  document.querySelector("#workspace-help").onclick = () => openWorkspaceHelp();
   if (state.modal) bindModal();
 }
 
-async function sendMessage(event) {
+const pendingChats = new Map();
+let draftGeneration = 0;
+api.onChatStarted(async ({task,clientId}) => {
+  const request = pendingChats.get(clientId);
+  if (!request || state.account !== request.account) return;
+  request.task = task;
+  if (request.generation === draftGeneration && (state.task === null || state.task === task)) {
+    state.task = task;
+    if(!request.retry)state.messages = [...state.messages,{role:"user",body:request.body,provider:request.provider,model:request.model}];
+    state.busy = true;
+    renderWorkspace();
+  }
+  const tasks = await api.tasks(request.account).catch(() => null);
+  if (tasks && state.account === request.account) {state.tasks = tasks;refreshTaskList();}
+});
+
+function refreshTaskList() {
+  const list = document.querySelector(".task-list");
+  if (!list) return;
+  list.replaceChildren();
+  for (const task of state.tasks) {
+    const button = document.createElement("button");
+    button.className = "task-item" + (task.id === state.task ? " active" : "");
+    button.textContent = task.title;
+    button.onclick = () => selectTask(task.id);
+    list.append(button);
+  }
+}
+
+async function sendMessage(event,retry=false) {
   event.preventDefault();
   if (state.busy) return;
   const input = document.querySelector("#message-input");
-  const body = input.value.trim();
+  const body = retry ? state.messages.findLast(m=>m.role==="user")?.body : input.value.trim();
   if (!body) return;
   const account = state.account;
   const taskAtSend = state.task;
+  const clientId = crypto.randomUUID();
+  const request = {account,retry,task:taskAtSend,generation:draftGeneration,body,provider:state.provider,model:state.model};
+  pendingChats.set(clientId,request);
   const requestId = state.requestId;
   const isCurrentRequest = () => state.account === account && state.requestId === requestId;
   input.value = "";
@@ -330,7 +427,10 @@ async function sendMessage(event) {
   try {
     const result = await api.sendMessage({
       account,
+      clientId,retry,
       task: taskAtSend,
+      project: state.project?.id,
+      agent: state.agent?.id,
       provider: state.provider,
       model: state.model,
       body
@@ -338,14 +438,15 @@ async function sendMessage(event) {
     const tasks = await api.tasks(account);
     if (!isCurrentRequest()) return;
     state.tasks = tasks;
-    if (state.task === taskAtSend) {
+    if (state.task === result.task || (state.task === taskAtSend && draftGeneration === request.generation)) {
       const messages = await api.messages(account, result.task);
-      if (!isCurrentRequest() || state.task !== taskAtSend) return;
+      if (!isCurrentRequest() || (state.task !== result.task && draftGeneration !== request.generation)) return;
       state.task = Number(result.task);
       state.messages = messages;
     }
     if (!isCurrentRequest()) return;
-    state.busy = false;
+    pendingChats.delete(clientId);
+    state.busy = [...pendingChats.values()].some(r => r.task === state.task && r.account === account);
     const draft = document.querySelector("#message-input")?.value || "";
     renderWorkspace();
     const currentInput = document.querySelector("#message-input");
@@ -353,11 +454,12 @@ async function sendMessage(event) {
     if (result.error) notify(result.error);
   } catch (error) {
     if (isCurrentRequest()) {
-      state.busy = false;
+      pendingChats.delete(clientId);
+      state.busy = [...pendingChats.values()].some(r => r.task === state.task && r.account === account);
       renderWorkspace();
       notify(error.message);
     }
-  }
+  } finally { pendingChats.delete(clientId); }
 }
 
 async function openProfile(tab = "profile") {
@@ -387,57 +489,36 @@ async function openShareDialog() {
 }
 
 const integrationNames = [
-  ["ChatGPT", "OpenAI API", "API key"],
-  ["Claude", "Anthropic API", "API key"],
-  ["Grok", "xAI API", "API key"],
-  ["Gemini", "Google AI API", "API key"],
-  ["Copilot", "GitHub Copilot CLI", "Uses your local CLI sign-in"],
-  ["Slack", "Slack messaging", "Incoming webhook URL"],
-  ["Microsoft Teams", "Teams messaging", "Workflow webhook URL"],
-  ["WhatsApp", "WhatsApp Business", "Cloud API credentials"]
+  ["ChatGPT", "OpenAI"], ["Claude", "Anthropic"], ["Ollama","Models on this computer"], ["Grok", "xAI"], ["Gemini", "Google"],
+  ["GitHub","Repository pull requests"], ["Copilot", "GitHub"], ["Slack", "Slack messaging"], ["Microsoft Teams", "Teams messaging"],
+  ["WhatsApp", "WhatsApp Business"]
 ];
 
 function renderIntegrations() {
   if (state.modal.editing) return renderIntegrationForm(state.modal.editing);
-  return `
-    <p class="hint">Connections are encrypted with your operating system’s credential protection and are never sent to Landscape.</p>
-    ${integrationNames.map(([name, description, detail]) => {
+  const email = state.profile.email;
+  return `<p class="hint">${email ? `Connect using ${escapeHtml(email)}.` : "Sign in to Landscape with Google to connect a verified email account."}</p>
+    ${integrationNames.map(([name, description]) => {
+      const available = ["ChatGPT","Claude","Ollama"].includes(name) || name==="GitHub" && email || name === "Gemini" && email && state.setup.googleAvailable;
       const connected = Boolean(state.integrations[name]);
       return `<div class="integration-row">
-        <div class="integration-copy">
-          <strong>${escapeHtml(name)} <span class="status-pill ${connected ? "connected" : ""}">${connected ? "Connected" : "Not connected"}</span></strong>
-          <span>${escapeHtml(description)} · ${escapeHtml(detail)}</span>
+        <div class="integration-copy"><strong>${escapeHtml(name)}</strong>
+          <span>${escapeHtml(description)} &middot; ${connected ? "Configured" : available ? "Ready to configure" : "Unavailable"}</span>
         </div>
-        <button class="btn" type="button" data-connect="${escapeHtml(name)}">${name === "Copilot" ? "Setup" : connected ? "Manage" : "Connect"}</button>
+        <button class="btn" type="button" data-connect="${escapeHtml(name)}" ${available || connected ? "" : "disabled"}>${connected ? "Manage" : "Connect"}</button>
       </div>`;
     }).join("")}`;
 }
 
 function renderIntegrationForm(service) {
-  if (service === "Copilot") {
-    return `<p class="hint">Landscape runs the GitHub Copilot CLI using your existing local sign-in. Install the CLI, then run <code>copilot login</code> in a terminal.</p>
-      <div class="form-actions"><button class="btn" type="button" id="integration-back">Back to integrations</button></div>`;
-  }
-  const fields = {
-    ChatGPT: ["API key"],
-    Claude: ["API key"],
-    Grok: ["API key"],
-    Gemini: ["API key"],
-    Slack: ["Incoming webhook URL"],
-    "Microsoft Teams": ["Workflow webhook URL"],
-    WhatsApp: ["Access token", "Phone number ID", "Recipient with country code", "Graph API version"]
-  }[service];
-  return `<p class="hint">Credentials are stored locally using your operating system’s credential protection. Existing values are not displayed.</p>
+  const keyBased = ["ChatGPT","Claude","GitHub"].includes(service);
+  return `<p class="hint">${service==="GitHub" ? "Use a fine-grained GitHub token with read access to email addresses and pull requests on the repositories you choose." : keyBased ? "Use a provider API key with model access. The key is saved for this Landscape profile after a successful model check." : service === "Ollama" ? "Discover models served by Ollama on this computer." : `Continue with ${escapeHtml(state.profile.email)} in your browser.`}</p>
     <form id="integration-form" data-service="${escapeHtml(service)}">
-      ${fields.map((field, index) => `<div class="field">
-        <label for="integration-${index}">${escapeHtml(field)}</label>
-        <input id="integration-${index}" name="value" ${service === "WhatsApp" && index > 0 ? "" : 'type="password"'}
-          autocomplete="off" required placeholder="${escapeHtml(field)}">
-      </div>`).join("")}
+      ${keyBased ? '<label class="field">Provider API key<input name="key" type="password" autocomplete="off" required></label>' : ""}
       <div class="form-actions">
         <button class="btn" id="integration-back" type="button">Back</button>
         ${state.integrations[service] ? '<button class="btn btn-danger" id="integration-disconnect" type="button">Disconnect</button>' : ""}
-        <button class="btn btn-primary" type="submit">Save connection</button>
+        <button class="btn btn-primary" type="submit">${service === "Gemini" ? "Continue with Google" : "Test and connect"}</button>
       </div>
     </form>`;
 }
@@ -474,12 +555,14 @@ function renderModal() {
               <div class="field"><label for="theme-select">Appearance</label>
                 <select id="theme-select" name="theme">
                   <option ${state.profile.theme === "Light" ? "selected" : ""}>Light</option>
+                  <option ${state.profile.theme === "System" ? "selected" : ""}>System</option>
                   <option ${state.profile.theme === "Dark" ? "selected" : ""}>Dark</option>
                 </select></div>
               <div class="field"><label for="instructions">Instructions for your model</label>
                 <textarea id="instructions" name="instructions" maxlength="10000" placeholder="Add preferences that should apply to your conversations">${escapeHtml(state.profile.instructions)}</textarea>
                 <span class="hint">These instructions are sent to the provider you select.</span></div>
               <div class="form-actions">
+                <button class="btn" type="button" id="export-account">Export workspace</button><button type="button" class="btn" id="history-settings">History settings</button><button type="button" class="btn" id="preferred-model">Default model</button>
                 <button class="btn btn-danger" id="sign-out" type="button">Sign out</button>
                 <button class="btn btn-primary" type="submit">Save changes</button>
               </div>
@@ -526,19 +609,22 @@ function bindModal() {
   });
   document.querySelector("#integration-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const values = [...new FormData(event.currentTarget).getAll("value")];
+    const submit = event.currentTarget.querySelector('[type="submit"]');
+    submit.disabled = true;
     const account = state.account;
     const requestId = state.requestId;
     try {
       await api.saveConnection({
         account,
-        service: event.currentTarget.dataset.service,
-        values
+        key: event.currentTarget.elements.key?.value,
+        service: event.currentTarget.dataset.service
       });
       if (state.account !== account || state.requestId !== requestId) return;
-      notify("Connection saved.", "success");
+      state.setup.providers = await api.models(account);
+      notify("Account connected.", "success");
       await openProfile("integrations");
     } catch (error) {
+      submit.disabled = false;
       if (state.account === account && state.requestId === requestId) notify(error.message);
     }
   });
@@ -548,6 +634,7 @@ function bindModal() {
     try {
       await api.disconnect({ account, service: state.modal.editing });
       if (state.account !== account || state.requestId !== requestId) return;
+      state.setup.providers = await api.models(account);
       notify("Connection removed.", "success");
       await openProfile("integrations");
     } catch (error) {
@@ -576,15 +663,28 @@ function bindModal() {
       if (state.account === account && state.requestId === requestId) notify(error.message);
     }
   });
-  document.querySelector("#sign-out")?.addEventListener("click", () => {
-    state.requestId += 1;
-    state.busy = false;
-    state.account = null;
-    state.profile = null;
-    state.modal = null;
-    state.register = false;
-    renderLogin();
+  document.querySelector("#preferred-model")?.addEventListener("click",()=>modelPreference(null).catch(error=>notify(error.message)));
+  document.querySelector("#history-settings")?.addEventListener("click",()=>historySettings().catch(error=>notify(error.message)));
+  document.querySelector("#export-account")?.addEventListener("click",() => workspaceCall("accountExport").catch(error => notify(error.message)));
+  document.querySelector("#sign-out")?.addEventListener("click", async () => {
+    try {
+      await api.logout();
+      leaveAccount();
+    } catch (error) {
+      notify(error.message);
+    }
   });
+}
+
+function leaveAccount() {
+  pendingChats.clear();
+  for (const dialog of document.querySelectorAll("dialog")) dialog.close();
+  state.project = null;
+  state.report = null;
+  state.requestId += 1;
+  Object.assign(state, { busy: false, account: null, profile: null, modal: null,
+    register: false, agent: null, task: null, tasks: [], messages: [], integrations: {} });
+  renderLogin();
 }
 
 function closeModal() {
@@ -604,7 +704,9 @@ async function initialize() {
   try {
     state.setup = await api.setup();
     state.crane = state.setup.crane;
-    renderLogin();
+    const session = await api.restore();
+    if (session) await enterAccount(session);
+    else renderLogin();
   } catch (error) {
     app.innerHTML = `<section class="auth-layout"><section class="auth-main"><div class="auth-card"><h2>Landscape couldn’t start</h2><p>${escapeHtml(error.message)}</p></div></section></section>`;
   }
@@ -615,4 +717,9 @@ api.onRuntimeStatus((status) => {
   document.querySelector("#runtime-label")?.replaceChildren(document.createTextNode(status));
 });
 
+api.onWorkspaceChange(status => {
+  if (state.account) {document.dispatchEvent(new Event("assessment-update"));if(status !== "updated") notify("Assessment " + status.toLowerCase());}
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",() => {if (state.profile?.theme === "System") setTheme("System");});
+api.onExpired(leaveAccount);
 initialize();

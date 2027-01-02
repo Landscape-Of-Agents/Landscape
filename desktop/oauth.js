@@ -19,7 +19,16 @@ function readClient(filename) {
   }
 }
 
-async function googleLogin(client, openExternal) {
+const GEMINI_SCOPE = "https://www.googleapis.com/auth/cloud-platform";
+
+function verifyIdentity(info, expected) {
+  if (!info?.sub || !info.email || info.email_verified !== true) throw new Error("Google could not verify this account.");
+  if (expected && (expected.id !== `google:${info.sub}` || expected.email.toLowerCase() !== info.email.toLowerCase())) {
+    throw new Error("Choose the Google account you used to sign in to Landscape.");
+  }
+}
+
+async function googleLogin(client, openExternal, expected) {
   if (!client) {
     throw new Error("Google sign-in is not configured in this build. You can create a local account instead.");
   }
@@ -61,11 +70,11 @@ async function googleLogin(client, openExternal) {
       client_id: client.client_id,
       redirect_uri: redirectUri,
       response_type: "code",
-      scope: SCOPES.join(" "),
+      scope: (expected ? [...SCOPES, GEMINI_SCOPE] : SCOPES).join(" "),
       state,
       code_challenge: challenge,
       code_challenge_method: "S256",
-      access_type: "online"
+      ...(expected ? { access_type: "offline", prompt: "consent", login_hint: expected.email } : { access_type: "online" })
     }).toString();
     await openExternal(authorization.toString());
     const code = await callback;
@@ -90,7 +99,13 @@ async function googleLogin(client, openExternal) {
     });
     if (!userResponse.ok) throw new Error("Google could not verify this account.");
     const info = await userResponse.json();
-    if (!info.email_verified || !info.sub) throw new Error("Google could not verify this account.");
+    verifyIdentity(info, expected);
+    if (expected) {
+      if (!token.refresh_token || !token.scope?.split(" ").includes(GEMINI_SCOPE)) {
+        throw new Error("Grant Gemini access to finish connecting.");
+      }
+      return { email: info.email, refreshToken: token.refresh_token };
+    }
     return info;
   } finally {
     clearTimeout(timer);
@@ -98,4 +113,20 @@ async function googleLogin(client, openExternal) {
   }
 }
 
-module.exports = { googleLogin, readClient };
+async function geminiCredentials(client, connection) {
+  if (!client) throw new Error("Google OAuth is unavailable in this build.");
+  const response = await fetch(client.token_uri || "https://oauth2.googleapis.com/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      client_id: client.client_id, client_secret: client.client_secret,
+      grant_type: "refresh_token", refresh_token: connection.refreshToken
+    }),
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) throw new Error("Gemini authorization failed. Reconnect Gemini in Integrations.");
+  const token = await response.json();
+  if (!token.access_token) throw new Error("Google did not return a Gemini access token.");
+  return [token.access_token, client.project_id];
+}
+
+module.exports = { googleLogin, readClient, geminiCredentials, verifyIdentity };

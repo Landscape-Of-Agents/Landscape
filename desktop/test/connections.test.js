@@ -93,3 +93,13 @@ test("Slack webhook text acknowledgments count as successful shares", async () =
     global.fetch = originalFetch;
   }
 });
+
+test("integration authorization requires the same verified Google subject and email", () => {
+  const { verifyIdentity } = require("../oauth");
+  const profile = { id: "google:123", email: "Person@example.com" };
+  const info = { sub: "123", email: "person@example.com", email_verified: true };
+  verifyIdentity(info, profile);
+  for (const change of [{sub: "456"}, {email: "other@example.com"}, {email_verified: false}]) {
+    assert.throws(() => verifyIdentity({...info, ...change}, profile));
+  }
+});

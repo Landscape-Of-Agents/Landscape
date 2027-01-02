@@ -21,9 +21,29 @@ Profiles and conversations are local to the OS user. The desktop SQLite database
 
 ## Integrations
 
-In **Profile → Integrations**, enter API credentials for ChatGPT (OpenAI API), Claude, Grok, or Gemini. Copilot uses the separately installed native GitHub Copilot CLI and its signed-in session. Chat sends the current task's conversation and personalization instructions to the selected provider.
+Both password and Google sign-in last seven days from login on this device. Signing out ends the session immediately.
 
-Messaging connections use a Slack incoming webhook, a Microsoft Teams Workflow webhook, or a WhatsApp Business Cloud API token, phone number ID, recipient, and Graph API version. **Share reply** sends the most recent assistant response to the selected channel. Integration credentials are encrypted with Electron `safeStorage` using the operating system's credential protection. Linux requires an unlocked Secret Service or another supported credential backend.
+To connect Gemini, sign in to Landscape with Google. Open **Profile > Integrations > Gemini** and continue with the same Google account in your browser. Landscape checks the verified email and Google account ID before saving the grant. Enable the Generative Language API and configure OAuth consent for the Google Cloud project used by the desktop client. The account needs permission to use that quota project.
+
+Use **Agent library ? Create agent** to save instructions, a provider and a model. **Start** creates a conversation with that agent. Editing a definition applies to future conversations. The **Help** button opens searchable guidance.
+
+OpenAI and Anthropic connections accept an explicitly supplied API key and check the provider's model directory before saving the configuration. Ollama discovers models at `127.0.0.1:11434`. The profile's credential file is encrypted using Electron safeStorage. The model selector shows the last discovered catalog. Model access and service availability can change after setup. Other messaging and provider integrations currently have no active desktop authorization adapter.
+
+## Projects and assessments
+
+1. Open **Projects**, choose **Create project**, and save a name. Instructions and approved memory appear in the conversation's context disclosure.
+2. Connect a local folder. Under **Inspect folder and run checks**, choose **Inspect structure** for top-level names or **Discover project context** for a bounded directory scan and root package-manifest summary. Review the exact folder and information scope in the permission prompt. Discovery does not execute code, read source/instruction contents, or add results to memory automatically.
+3. Open the report in **Activity**. You can export a new text file, add an inventory report to project memory, or save an eligible operation as a workflow. Adding to memory explicitly authorizes that text to accompany future project messages.
+4. Choose **Start project task** to ask a configured model about the approved context. A conversation can be moved to a project from the project details screen. The command palette can branch the current conversation.
+5. To repeat an assessment, open the project's saved workflow. Manual runs ask each time. An inventory workflow can also receive specific approval for a daily or weekly interval on that folder. The scheduler operates while the account is signed in and the app is running. On return it catches up one overdue run. Review or disable active schedules in Activity.
+
+In a project conversation, choose **Attach project document** to select a root-level `.md`, `.rst` or `.txt` file from a connected folder. Landscape asks before saving a local snapshot, checks read access with Crane, and includes the approved contents in future messages to the selected provider until you remove the attachment. Up to eight documents and 96 KB total may be attached to a conversation. Removing the project folder or denying document access removes its active attachments and cancels in-flight local requests when possible; content already sent to a provider cannot be recalled. Original files are never modified.
+
+Project deletion removes its folder connections and workflows. The source folders remain on disk. Open **Profile > Export workspace** for an account-scoped JSON export containing personal information, conversations, agents, projects, attached document snapshots and assessment results. Keep exports private. Native file exports require a new filename.
+
+**Activity** shows local assessment outcomes, model request states and scheduled workflows, with filters for project, agent, model, status, tool, event type and date. Completed chat means the provider returned text. A verification report can separately record incomplete evidence or required changes. Closing the application stops local execution. An unfinished run is marked interrupted on the next launch.
+
+See [desktop architecture and implementation checklist](IMPLEMENTATION.md) for coverage, migration details and remaining work.
 
 ## Crane CLI
 

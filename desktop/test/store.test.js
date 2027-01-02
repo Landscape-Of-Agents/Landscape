@@ -103,3 +103,28 @@ test("the Electron app opens existing desktop account and conversation databases
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("desktop sessions survive restart and end at the seven-day boundary or logout", t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "landscape-session-"));
+  const filename = path.join(directory, "desktop.sqlite3");
+  let store = new Store(filename);
+  try {
+    const account = store.password("Avery", "a long test password", true);
+    const now = t.mock.method(Date, "now", () => 1000);
+    const token = store.startSession(account);
+    store.close();
+    store = new Store(filename);
+    const deadline = 1000 + 7 * 86400000;
+    now.mock.mockImplementation(() => deadline - 1);
+    assert.deepEqual(store.session(token), { account, expires: deadline });
+    now.mock.mockImplementation(() => deadline);
+    assert.equal(store.session(token), null);
+    const fresh = store.startSession(account);
+    assert.equal(store.session(token), null);
+    store.endSession();
+    assert.equal(store.session(fresh), null);
+  } finally {
+    store.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

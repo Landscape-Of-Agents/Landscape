@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const Database = require("better-sqlite3");
+const { Projects } = require("./projects");
 
 class Store {
   constructor(filename) {
@@ -10,16 +11,32 @@ class Store {
         id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT DEFAULT '',
         salt BLOB, digest BLOB, theme TEXT DEFAULT 'Light', instructions TEXT DEFAULT ''
       );
+      CREATE TABLE IF NOT EXISTS desktop_session(
+        slot INTEGER PRIMARY KEY CHECK(slot=1), token_hash TEXT NOT NULL,
+        account TEXT NOT NULL REFERENCES account, expires INTEGER NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS task(
         id INTEGER PRIMARY KEY, account TEXT NOT NULL REFERENCES account,
         title TEXT NOT NULL, updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS agent(
+        id INTEGER PRIMARY KEY, account TEXT NOT NULL REFERENCES account,
+        name TEXT NOT NULL, instructions TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS agent_settings(agent INTEGER PRIMARY KEY REFERENCES agent ON DELETE CASCADE, archived INTEGER DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS agent_revision(id INTEGER PRIMARY KEY, agent INTEGER NOT NULL REFERENCES agent ON DELETE CASCADE,
+        name TEXT NOT NULL,instructions TEXT NOT NULL,provider TEXT NOT NULL,model TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
+      INSERT INTO agent_revision(agent,name,instructions,provider,model)
+        SELECT a.id,a.name,a.instructions,a.provider,a.model FROM agent a WHERE NOT EXISTS(SELECT 1 FROM agent_revision r WHERE r.agent=a.id);
+      CREATE TABLE IF NOT EXISTS task_agent(
+        task INTEGER PRIMARY KEY REFERENCES task, instructions TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS message(
         id INTEGER PRIMARY KEY, task INTEGER NOT NULL REFERENCES task,
         role TEXT NOT NULL, body TEXT NOT NULL, provider TEXT NOT NULL,
         model TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    this.projects = new Projects(this.db);
+    this.memory = new (require("./memory").Memory)(this.db);
   }
 
   password(name, password, register = false) {
@@ -84,16 +101,72 @@ class Store {
   updateProfile(account, name, theme, instructions) {
     const displayName = String(name || "").trim();
     if (!displayName) throw new Error("Enter a display name.");
-    if (!["Light", "Dark"].includes(theme)) throw new Error("Choose a valid theme.");
+    if (!["Light", "Dark", "System"].includes(theme)) throw new Error("Choose a valid theme.");
     const changed = this.db.prepare(
       "UPDATE account SET name=?,theme=?,instructions=? WHERE id=?"
     ).run(displayName, theme, String(instructions || ""), account);
     if (!changed.changes) throw new Error("Account unavailable.");
   }
 
+  startSession(account) {
+    const token = crypto.randomBytes(32).toString("hex");
+    const hash = crypto.createHash("sha256").update(token).digest("hex");
+    const expires = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    this.db.prepare("INSERT OR REPLACE INTO desktop_session VALUES(1,?,?,?)").run(hash, account, expires);
+    return token;
+  }
+
+  session(token) {
+    if (!token) return null;
+    const hash = crypto.createHash("sha256").update(token).digest("hex");
+    return this.db.prepare("SELECT account, expires FROM desktop_session WHERE token_hash=? AND expires>?")
+      .get(hash, Date.now()) || null;
+  }
+
+  endSession() {
+    this.db.prepare("DELETE FROM desktop_session").run();
+  }
+
+  agents(account) {
+    return this.db.prepare(`SELECT a.*,COALESCE(m.archived,0) AS archived FROM agent a
+      LEFT JOIN agent_settings m ON a.id=m.agent WHERE a.account=? ORDER BY archived,a.name,a.id`).all(account);
+  }
+
+  saveAgent({account,id,name,instructions,provider,model}) {
+    return this.db.transaction(() => {
+      if (!id) id = this.db.prepare("INSERT INTO agent(account,name,instructions,provider,model) VALUES(?,?,?,?,?)")
+        .run(account,name,instructions,provider,model).lastInsertRowid;
+      else {
+        const update = this.db.prepare("UPDATE agent SET name=?,instructions=?,provider=?,model=? WHERE account=? AND id=?")
+          .run(name,instructions,provider,model,account,id);
+        if (!update.changes) throw new Error("Agent unavailable.");
+      }
+      this.db.prepare("INSERT INTO agent_revision(agent,name,instructions,provider,model) VALUES(?,?,?,?,?)")
+        .run(id,name,instructions,provider,model);
+      return id;
+    })();
+  }
+
+  pruneHistory(account,days) {
+    if (![0,30,90,365].includes(days)) throw new Error("Invalid retention period.");
+    const filter = days ? "AND updated < datetime('now',?)" : "";
+    const cutoff = days ? ["-"+days+" days"] : [];
+    return this.db.transaction(() => {
+      const tasks = this.db.prepare(`SELECT t.id FROM task t WHERE t.account=? ${filter}
+        AND NOT EXISTS(SELECT 1 FROM chat_run WHERE task=t.id AND status='Running')
+        AND NOT EXISTS(SELECT 1 FROM assessment WHERE task=t.id AND status IN ('Running','Queued','Waiting for approval'))
+        AND NOT EXISTS(SELECT 1 FROM edit_proposal WHERE task=t.id AND status IN ('Running','Queued','Waiting for approval'))`).all(account,...cutoff);
+      for (const {id} of tasks) {
+        for (const table of ["edit_proposal","assessment","chat_run","task_agent","message"]) this.db.prepare(`DELETE FROM ${table} WHERE task=?`).run(id);
+        this.db.prepare("DELETE FROM task WHERE account=? AND id=?").run(account,id);
+      }
+      return tasks.length;
+    })();
+  }
+
   recent(account) {
     return this.db.prepare(
-      "SELECT id,title,updated FROM task WHERE account=? ORDER BY updated DESC,id DESC"
+      "SELECT t.id,t.title,t.updated,pt.project FROM task t LEFT JOIN project_task pt ON pt.task=t.id WHERE t.account=? ORDER BY t.updated DESC,t.id DESC"
     ).all(account);
   }
 
